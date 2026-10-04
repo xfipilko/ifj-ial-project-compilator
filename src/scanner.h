@@ -41,6 +41,16 @@ typedef enum {
   TOKEN_KW_VAR,    // var
   TOKEN_KW_WHILE,  // while
 
+  // 3.1 Additional Keywords
+  TOKEN_KW_BOOL,   // Boolean
+  TOKEN_KW_CASE,   // Case
+  TOKEN_KW_CLASS,  // Class
+  TOKEN_KW_EXTENS, // Extension
+  TOKEN_KW_FOR,    // For
+  TOKEN_KW_LIST,   // List
+  TOKEN_KW_MATCH,  // Match
+  TOKEN_KW_TYPE,   // Type
+
   // 4. Operators
   TOKEN_PLUS,   // +
   TOKEN_MINUS,  // -
@@ -72,7 +82,7 @@ typedef enum {
  * Struktura udavajuca typ hodnoty long/double/char*.
  */
 typedef union {
-  long int_val;
+  int int_val;
   double double_val;
   char *str_val;
 } TokenValue;

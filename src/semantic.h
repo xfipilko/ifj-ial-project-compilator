@@ -4,4 +4,16 @@
  * Autor: Dominik Tatarko xtatard00
 */
 
-#pragma once
+#ifndef SEMATIC_H
+#define SEMATIC_H
+
+/* ----------- Libraries --------------*/
+#include<stdio.h>
+#include<stdlib.h>
+#include<stdbool.h>
+
+/* ----------- Data Stractures ---------------*/
+
+/* ----------- Functions --------------*/
+
+#endif 

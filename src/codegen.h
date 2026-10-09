@@ -13,3 +13,8 @@
  * @return true pri uspechu, false pri chybe alokacii.
  */
 bool codegen_init(void);
+
+/**
+ * @brief Vygeneruje kod pre vstavane funkcie IFJ26 (print, readInt, ...)
+ */
+void codegen_gen_builtin_functions(void);

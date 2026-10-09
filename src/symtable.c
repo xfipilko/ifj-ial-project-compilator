@@ -3,3 +3,4 @@
  * Subor: hashtable.c
  * Autor: Dominik Tatarko xtatard00
 */
+

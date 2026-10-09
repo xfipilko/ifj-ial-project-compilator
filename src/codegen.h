@@ -1,8 +1,9 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.h
- * Autor: Aleš Gruber xgrubea00
+ * Autor: Ales Gruber xgrubea00
  */
+
 #pragma once
 
 #include <stdbool.h>
@@ -18,3 +19,8 @@ bool codegen_init(void);
  * @brief Vygeneruje kod pre vstavane funkcie IFJ26 (print, readInt, ...)
  */
 void codegen_gen_builtin_functions(void);
+
+/**
+ * @brief uvolni pamat a ukoncenie prace generatora kodu.
+ */
+void codegen_cleanup(void);

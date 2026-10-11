@@ -1,0 +1,8 @@
+import ifj26.*
+
+@main def run(): Unit =
+	val x = 5
+	if x > 0 then
+		print("Kladne\n")
+	else
+		print("Zaporne alebo nula\n:")

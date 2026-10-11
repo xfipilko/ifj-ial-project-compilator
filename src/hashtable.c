@@ -9,24 +9,32 @@
 #include<string.h>
 
 
-
+/**
+ * @brief State of the hash table item (used for open addressing or tracking).
+ */
 typedef enum Item_State{
     EMPTY,
     TAKEN,
     DELETED
 }Item_State;
 
+/**
+ * @brief Structure representing a single item stored in the hash table.
+ */
 typedef struct Table_Item{
-    void *data;
-    char *key;
-    Item_State state;
+    void *data; // Pointer to the stored data/symbol
+    char *key; // String key 
+    Item_State state; // Cuerent state of the item
 }Table_Item;
 
+/**
+ * @brief Main hash table structure.
+ */
 struct Hash_Table{
-    Table_Item *items;
-    size_t numOfElements;
-    size_t numOfPlaces;
+    Table_Item *items; // Array of pointers to table items
+    size_t numOfElements; // Current number of active elements
+    size_t numOfPlaces; // Total capacity/size of the table
 };
 
-void HT_Rehash(Hash_Table *table);
+static void HT_Rehash(Hash_Table *table);
 

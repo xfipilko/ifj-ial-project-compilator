@@ -1,0 +1,10 @@
+import ifj26.*
+
+fun sum(a: i32, b: i32): i32 {
+    return a + b;
+}
+
+fun main() {
+    // Posielame iba 1 argument namiesto 2
+    let vysledok = sum(5);
+}

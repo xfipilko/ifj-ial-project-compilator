@@ -1,0 +1,8 @@
+import ifj26.*
+
+fun main() {
+    let text = "Ahoj";
+    let cislo = 42;
+    // Sčítavanie reťazca a celého čísla bez implicitnej/explicitnej konverzie
+    let zmes = text + cislo;
+}

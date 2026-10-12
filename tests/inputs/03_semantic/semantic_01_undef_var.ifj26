@@ -1,0 +1,6 @@
+import ifj26.*
+
+fun main() {
+    // Premenná 'x' nebola nikdy deklarovaná
+    let y = x + 10;
+}

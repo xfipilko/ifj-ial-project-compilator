@@ -1,0 +1,7 @@
+// In the basic assignment the else branch of if is mandatory.
+import ifj26.*
+
+@main def run(): Unit =
+  val x = readInt()
+  if x < 5 then
+    print("small\n")

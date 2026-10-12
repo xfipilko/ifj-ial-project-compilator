@@ -1,0 +1,6 @@
+// Two statements on one logical line without a semicolon.
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 1 val b = 2
+  print(a)

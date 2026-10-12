@@ -1,0 +1,9 @@
+// The "=" after the function header is missing.
+import ifj26.*
+
+def twice(n: Int): Int
+  n * 2
+
+@main def run(): Unit =
+  val a = twice(4)
+  print(a)

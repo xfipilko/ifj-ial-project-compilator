@@ -1,0 +1,7 @@
+// Only function definitions are allowed at the top level.
+import ifj26.*
+
+val x = 1
+
+@main def run(): Unit =
+  print("hello\n")

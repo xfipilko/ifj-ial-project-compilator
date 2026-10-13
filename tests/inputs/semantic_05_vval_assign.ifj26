@@ -1,7 +1,0 @@
-import ifj26.*
-
-fun main() {
-    val pi = 3.14;
-    // Pokus o zmenu hodnoty konštanty (val)
-    pi = 3.14159;
-}

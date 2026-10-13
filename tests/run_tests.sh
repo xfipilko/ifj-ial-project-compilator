@@ -41,4 +41,4 @@ done
 #final summary of the test results
 echo "----------------------------------------"
 echo "Vysledok: $PASSED / $TOTAL testov preslo."
-[ "$PASSED" -eq "$TOTAL" ] && exit0 || exit 1
+[ "$PASSED" -eq "$TOTAL" ] && exit 0 || exit 1

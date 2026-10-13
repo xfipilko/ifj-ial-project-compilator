@@ -4,7 +4,7 @@ CFLAGS = -Wall -Wextra -std=c11 -pedantic
 .PHONY: all clean test
 
 all:
-		$(CC) $(CFLAGS) src/main.c -o ifj26
+		$(CC) $(CFLAGS) src/main.c src/error.c -o ifj26
 
 clean:
 		rm -f ifj26

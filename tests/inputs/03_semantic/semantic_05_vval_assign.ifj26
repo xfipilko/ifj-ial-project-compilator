@@ -1,0 +1,5 @@
+import ifj26.*
+
+@main def run(): Unit =
+    // Premenná 'x' nebola nikdy deklarovaná
+    val y = x + 10

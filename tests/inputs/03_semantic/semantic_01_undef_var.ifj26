@@ -1,0 +1,5 @@
+import ifj26.*
+
+@main def run(): Unit =
+    // Premenná 'x' nebola nikdy deklarovaná
+    let y = x + 10;

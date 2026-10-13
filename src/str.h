@@ -14,7 +14,7 @@
  */
 typedef struct {
     char *data;
-    size_t lenght;
+    size_t length;
     size_t capacity;
 } DynamicString;
 
@@ -26,7 +26,7 @@ typedef struct {
 bool str_init(DynamicString *string);
 
 /**
- * Uplne uvolni alokovanu pamat retazca.
+ * Vyprazdni retazec (nastavi dlzku na 0), ale ponecha alokovanu pamat pre dalsie pouzitie.
  * @param string Ukazovatel na retazec.
  */
 void str_clear(DynamicString *string);
@@ -49,8 +49,9 @@ bool str_add_char(DynamicString *string, char character);
  */
 int str_cmp_kw(DynamicString *string, const char *keyword);
 
+
 /**
- * Vyprazdni retazec (nastavi dlzku na 0), ale ponecha alokovanu pamat pre dalsie pouzitie.
+ * Uplne uvolni alokovanu pamat retazca.
  * @param string Ukazovatel na retazec.
  */
 void str_free(DynamicString *string);

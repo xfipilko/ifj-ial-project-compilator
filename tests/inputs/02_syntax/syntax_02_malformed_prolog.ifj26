@@ -1,0 +1,5 @@
+// The prolog has no ".*" part, so it is not the exact required form.
+import ifj26
+
+@main def run(): Unit =
+  print("hello\n")

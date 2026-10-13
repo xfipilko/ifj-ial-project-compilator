@@ -6,16 +6,19 @@
 
 #pragma once
 
+#include "ast.h"
 #include "error.h"
 #include "scanner.h"
 
 /**
- * Spracuje matematický, relačný alebo logický výraz pomocou precedenčnej analýzy.
+ * Spracuje matematický, relačný alebo logický výraz pomocou precedenčnej analýzy
+ * a vytvorí jeho syntaktický strom.
  *
  * @param current_token Ukazovateľ na token.
  *                      Vstup: Prvý token výrazu.
  *                      Výstup: Token, na ktorom sa výraz ukončil (napr. TOKEN_KW_THEN,
  *                              TOKEN_KW_DO, TOKEN_EOL), aby hlavný parser vedel pokračovať.
- * @return ERR_OK pri úspešnom spracovaní výrazu, alebo príslušný ErrorCode pri chybe.
+ * @return Koreň stromu výrazu (uvoľňuje sa spolu s celým stromom programu).
+ *         Pri chybe sa prekladač ukončí cez error_exit, takže vrátený ukazovateľ je vždy platný.
  */
-int parse_expression(Token *current_token);
+AstExpr *parse_expression(Token *current_token);

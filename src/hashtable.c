@@ -38,3 +38,14 @@ struct Hash_Table{
 
 static void HT_Rehash(Hash_Table *table);
 
+int hash_function(unsigned char *str, size_t table_size){
+    unsigned long hash = 5381;
+    int c;
+
+    while((c = *str++)){
+        hash = ((hash << 5) + hash) + c;
+    }
+
+    return hash % table_size;
+}
+

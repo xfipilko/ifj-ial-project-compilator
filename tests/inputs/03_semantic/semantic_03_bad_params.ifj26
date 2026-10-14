@@ -1,0 +1,10 @@
+import ifj26.*
+
+fun sum(a: i32, b: i32): i32 {
+    return a + b;
+}
+
+@main def run(): Unit =
+    // Posielame iba 1 argument namiesto 2
+    let vysledok = sum(5);
+}

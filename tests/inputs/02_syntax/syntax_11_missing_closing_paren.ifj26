@@ -1,0 +1,5 @@
+// The closing parenthesis of the call is missing.
+import ifj26.*
+
+@main def run(): Unit =
+  print("hello\n"

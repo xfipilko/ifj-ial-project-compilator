@@ -1,0 +1,27 @@
+import ifj26.*
+
+@main def runStringTest(): Unit =
+  val part1 = "Hello" + " "
+  val greetings = part1 + "World"
+  val len = strLength(greetings)
+  val startIdx = 0
+  val endIdx = 4
+  val sub = subStr(greetings, startIdx, endIdx)
+  val firstCharAscii = ord(greetings, 0)
+  val reconstructed = chr(firstCharAscii)
+
+  val PI: Double = 3.14159265359
+  val piStr = toStr(PI)
+
+  print(greetings)
+  print("\nLength: ")
+  print(len)
+  print("\nSubstring: ")
+  print(sub)
+  print("\nFirst character ascii value: ")
+  print(firstCharAscii)
+  print("\nReconstructed first char: ")
+  print(reconstructed)
+  print("\nPI as string: ")
+  print(piStr)
+  print("\n")

@@ -1,0 +1,25 @@
+import ifj26.*
+
+def gcd(a: Int, b: Int): Int =
+  var x = a
+  var y = b
+  while y != 0 do
+    val temp = y
+    val divRes = x / y
+    val mulRes = divRes * y
+    y = x - mulRes
+    x = temp
+  x
+
+@main def runGcdTest(): Unit =
+  val num1 = 48
+  val num2 = 18
+  val result = gcd(num1, num2)
+  
+  print("GCD of ")
+  print(num1)
+  print(" and ")
+  print(num2)
+  print(" is: ")
+  print(result)
+  print("\n")

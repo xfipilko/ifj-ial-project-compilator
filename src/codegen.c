@@ -1,7 +1,5 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.c
- * Autor: Ales Gruber xgrubea00
- *
- *
+ * Autor: Gruber Ales xgrubea00
  */

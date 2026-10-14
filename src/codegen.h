@@ -1,7 +1,7 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.h
- * Autor: Ales Gruber xgrubea00
+ * Autor: Gruber Ales xgrubea00
  */
 
 #pragma once
@@ -14,6 +14,12 @@
  * @return true pri uspechu, false pri chybe alokacii.
  */
 bool codegen_init(void);
+
+/**
+ * @brief Hlavna funkcia generatora: prejde cely AST strom a vygeneruje IFJcode26 na stdout.
+ * @param program Ukazovatel na koren AST stromu.
+ */
+void codegen_generate(const AstProgram *program);
 
 /**
  * @brief Vygeneruje kod pre vstavane funkcie IFJ26 (print, readInt, ...)

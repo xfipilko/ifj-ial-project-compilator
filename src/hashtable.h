@@ -23,7 +23,7 @@ typedef struct Hash_Table Hash_Table;
  * @param size Initial number of buckets/places in the table.
  * @return Hash_Table* Pointer to the newly created hash table, or NULL on failure.
  */
-Hash_Table *HT_Init(size_t size);
+Hash_Table *HT_Init();
 
 /**
  * @brief Inserts a key-data pair into the hash table.

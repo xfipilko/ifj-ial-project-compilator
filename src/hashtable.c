@@ -84,7 +84,7 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
         return false;
     }
 
-    if(table->numOfElements == table->numOfPlaces){
+    if(table->numOfElements >= table->numOfPlaces * 0.7){
         HT_Rehash(table);
     }
 
@@ -105,16 +105,68 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
     return true;
 }
 
-void * HT_FindItem(Hash_Table *table,const char *key);
+void * HT_FindItem(Hash_Table *table,const char *key){
+    if(table == NULL || key == NULL){
+        return;
+    }
 
-bool HT_DeleteItem(Hash_Table *table,const char *key);
+    int positon = hash_function(key,table->numOfPlaces);
 
-void HT_Dispose(Hash_Table *table);
+    int start_position = position - 1;
+
+    while(start_positon != position){
+        if(strcmp(table->items[position].key,0) == 0){
+            return true;
+        }
+        position = (position + 1)%table->numOfPlaces;
+    }
+
+    return false
+
+}
+
+bool HT_DeleteItem(Hash_Table *table,const char *key){
+    if(table == NULL || key == NULL){
+        return false;   
+    }
+
+    int position = hash_function((unsigned char *)key, table–>numOfPlaces);
+    int start_position = position
+
+    while(table->items[position].state != EMPTY){
+        if(table->items[position].state = TAKEN && strcmp(table->items[i].key == key) == 0){
+            table->items[position].key = NULL;
+            table->items[position].data =  NULL;
+            table->items[position].state = DELETED;
+
+            table->numOfElements--;
+            return true;
+        }
+
+        position = (position + 1) % table->numOfElements;
+
+        if(position == start_posiotion){
+            break;
+        }
+    }
+
+    return false
+}
+
+void HT_Dispose(Hash_Table *table){
+    if(table == NULL){
+        return;
+    }
+
+    free(table->items);
+
+    free(table);
+}
 
 
 static void HT_Rehash(Hash_Table *table){
     size_t old_size = table->numOfPlaces;
-    Table_Item *old_items = table->items
+    Table_Item *old_items = table->items;
 
     table->primeIndex++;
     int new_size = prime_sizes[table->primeIndex];
@@ -131,7 +183,7 @@ static void HT_Rehash(Hash_Table *table){
         table->items[i].state = EMPTY;
     }
 
-    table->numOfElement = 0;
+    table->numOfElements = 0;
 
     for(size_t i = 0; i < old_size; i++){
         if(old_items[i].state == TAKEN){

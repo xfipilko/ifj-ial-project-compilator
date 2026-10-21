@@ -106,3 +106,150 @@ AstParam *ast_param_new(const char *name, AstType type) {
     param->type = type;
     return param;
 }
+
+/* ---------- Memory cleanup helpers ---------- */
+
+static void free_expr(AstExpr *expr);
+static void free_expr_list(AstExpr *expr);
+static void free_stmt(AstStmt *stmt);
+static void free_stmt_list(AstStmt *stmt);
+static void free_params(AstParam *param);
+static void free_func(AstFunc *func);
+
+/**
+ * @brief Frees a single expression node and its subtrees
+ * @param expr Expression node to free
+ */
+static void free_expr(AstExpr *expr) {
+    if (expr == NULL) {
+        return;
+    }
+    switch (expr->kind) {
+    case AST_EXPR_STRING:
+        free(expr->as.str_val);
+        break;
+    case AST_EXPR_ID:
+        free(expr->as.name);
+        break;
+    case AST_EXPR_UNARY:
+        free_expr(expr->as.unary.operand);
+        break;
+    case AST_EXPR_BINARY:
+        free_expr(expr->as.binary.left);
+        free_expr(expr->as.binary.right);
+        break;
+    case AST_EXPR_CALL:
+        free(expr->as.call.name);
+        free_expr_list(expr->as.call.args);
+        break;
+    case AST_EXPR_INT:
+    case AST_EXPR_DOUBLE:
+    case AST_EXPR_UNIT:
+        break;
+    }
+    free(expr);
+}
+
+/**
+ * @brief Frees a linked list of expressions
+ * @param expr First expression in list
+ */
+static void free_expr_list(AstExpr *expr) {
+    while (expr != NULL) {
+        AstExpr *next = expr->next;
+        free_expr(expr);
+        expr = next;
+    }
+}
+
+/**
+ * @brief Frees a single statement node and its nested components
+ * @param stmt Statement node to free
+ */
+static void free_stmt(AstStmt *stmt) {
+    if (stmt == NULL) {
+        return;
+    }
+    switch (stmt->kind) {
+    case AST_STMT_VARDEF:
+        free(stmt->as.var_def.name);
+        free_expr(stmt->as.var_def.init);
+        break;
+    case AST_STMT_ASSIGN:
+        free(stmt->as.assign.name);
+        free_expr(stmt->as.assign.value);
+        break;
+    case AST_STMT_RETURN:
+        free_expr(stmt->as.ret.value);
+        break;
+    case AST_STMT_IF:
+        free_expr(stmt->as.if_stmt.cond);
+        free_stmt_list(stmt->as.if_stmt.then_block);
+        free_stmt_list(stmt->as.if_stmt.else_block);
+        break;
+    case AST_STMT_WHILE:
+        free_expr(stmt->as.while_stmt.cond);
+        free_stmt_list(stmt->as.while_stmt.body);
+        break;
+    case AST_STMT_EXPR:
+        free_expr(stmt->as.expr);
+        break;
+    }
+    free(stmt);
+}
+
+/**
+ * @brief Frees a linked list of statements
+ * @param stmt First statement in list
+ */
+static void free_stmt_list(AstStmt *stmt) {
+    while (stmt != NULL) {
+        AstStmt *next = stmt->next;
+        free_stmt(stmt);
+        stmt = next;
+    }
+}
+
+/**
+ * @brief Frees a linked list of function parameters
+ * @param param First parameter in list
+ */
+static void free_params(AstParam *param) {
+    while (param != NULL) {
+        AstParam *next = param->next;
+        free(param->name);
+        free(param);
+        param = next;
+    }
+}
+
+/**
+ * @brief Frees a function node, its parameters, and body statements
+ * @param func Function node to free
+ */
+static void free_func(AstFunc *func) {
+    if (func == NULL) {
+        return;
+    }
+    free(func->name);
+    free_params(func->params);
+    free_stmt_list(func->body);
+    free(func);
+}
+
+/**
+ * @brief Frees the whole syntax tree including all functions and statements
+ * @param program Program root to free
+ */
+void ast_program_free(AstProgram *program) {
+    if (program == NULL) {
+        return;
+    }
+    AstFunc *func = program->functions;
+    while (func != NULL) {
+        AstFunc *next = func->next;
+        free_func(func);
+        func = next;
+    }
+    free(program);
+}

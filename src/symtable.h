@@ -39,11 +39,11 @@ typedef struct SymTable SymTable;
 /* ----------- Functions --------------*/
 
 /**
- * @brief Initializes new symbol tabl (alebo globálny scope).
+ * @brief Initializes new symbol table (or globyl scopes).
  * @param size Initial size (number of buckets) for the hashtable
  * @return SymTable* Pointer to the new symbol table, or NULL on failure.
  */
-SymTable *symtable_init(int size);
+SymTable *symtable_init();
 
 /**
  * @brief Frees the entire symbol table and all its stored memory

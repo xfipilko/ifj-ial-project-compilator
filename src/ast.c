@@ -253,3 +253,210 @@ void ast_program_free(AstProgram *program) {
     }
     free(program);
 }
+
+/* ---------- Debug print helpers ---------- */
+
+static void print_indent(int depth);
+static const char *type_to_string(AstType type);
+static const char *op_to_string(AstOp op);
+static void print_expr(const AstExpr *expr, int depth);
+static void print_stmt_list(const AstStmt *stmt, int depth);
+
+/**
+ * @brief Prints spaces for tree indentation
+ * @param depth Indentation level
+ */
+static void print_indent(int depth) {
+    for (int i = 0; i < depth; i++) {
+        fprintf(stderr, "  ");
+    }
+}
+
+/**
+ * @brief Converts AST data type to human-readable string
+ * @param type Data type to convert
+ * @return String representation of data type
+ */
+static const char *type_to_string(AstType type) {
+    switch (type) {
+    case AST_TYPE_NONE:
+        return "none";
+    case AST_TYPE_INT:
+        return "Int";
+    case AST_TYPE_DOUBLE:
+        return "Double";
+    case AST_TYPE_STRING:
+        return "String";
+    case AST_TYPE_UNIT:
+        return "Unit";
+    case AST_TYPE_BOOL:
+        return "Bool";
+    }
+    return "unknown";
+}
+
+/**
+ * @brief Converts AST operator to human-readable string
+ * @param op Operator to convert
+ * @return String representation of operator
+ */
+static const char *op_to_string(AstOp op) {
+    switch (op) {
+    case AST_OP_ADD:
+        return "+";
+    case AST_OP_SUB:
+        return "-";
+    case AST_OP_MUL:
+        return "*";
+    case AST_OP_DIV:
+        return "/";
+    case AST_OP_LT:
+        return "<";
+    case AST_OP_LTE:
+        return "<=";
+    case AST_OP_GT:
+        return ">";
+    case AST_OP_GTE:
+        return ">=";
+    case AST_OP_EQ:
+        return "==";
+    case AST_OP_NEQ:
+        return "!=";
+    case AST_OP_NEG:
+        return "-";
+    case AST_OP_POS:
+        return "+";
+    }
+    return "?";
+}
+
+/**
+ * @brief Prints an expression and its children to stderr
+ * @param expr Expression to print
+ * @param depth Current indentation depth
+ */
+static void print_expr(const AstExpr *expr, int depth) {
+    if (expr == NULL) {
+        print_indent(depth);
+        fprintf(stderr, "null\n");
+        return;
+    }
+    print_indent(depth);
+    switch (expr->kind) {
+    case AST_EXPR_INT:
+        fprintf(stderr, "Int %d\n", expr->as.int_val);
+        break;
+    case AST_EXPR_DOUBLE:
+        fprintf(stderr, "Double %g\n", expr->as.double_val);
+        break;
+    case AST_EXPR_STRING:
+        fprintf(stderr, "String \"%s\"\n", expr->as.str_val ? expr->as.str_val : "");
+        break;
+    case AST_EXPR_UNIT:
+        fprintf(stderr, "Unit ()\n");
+        break;
+    case AST_EXPR_ID:
+        fprintf(stderr, "Id %s\n", expr->as.name ? expr->as.name : "");
+        break;
+    case AST_EXPR_UNARY:
+        fprintf(stderr, "Unary %s (line %d)\n", op_to_string(expr->as.unary.op), expr->line);
+        print_expr(expr->as.unary.operand, depth + 1);
+        break;
+    case AST_EXPR_BINARY:
+        fprintf(stderr, "Binary %s (line %d)\n", op_to_string(expr->as.binary.op), expr->line);
+        print_expr(expr->as.binary.left, depth + 1);
+        print_expr(expr->as.binary.right, depth + 1);
+        break;
+    case AST_EXPR_CALL:
+        fprintf(stderr, "Call %s (line %d)\n", expr->as.call.name ? expr->as.call.name : "", expr->line);
+        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next) {
+            print_expr(arg, depth + 1);
+        }
+        break;
+    }
+}
+
+/**
+ * @brief Prints a list of statements to stderr
+ * @param stmt First statement to print
+ * @param depth Current indentation depth
+ */
+static void print_stmt_list(const AstStmt *stmt, int depth) {
+    while (stmt != NULL) {
+        print_indent(depth);
+        switch (stmt->kind) {
+        case AST_STMT_VARDEF:
+            fprintf(stderr, "VarDef %s %s: %s (line %d)\n", stmt->as.var_def.is_var ? "var" : "val",
+                    stmt->as.var_def.name ? stmt->as.var_def.name : "", type_to_string(stmt->as.var_def.type),
+                    stmt->line);
+            if (stmt->as.var_def.init != NULL) {
+                print_expr(stmt->as.var_def.init, depth + 1);
+            }
+            break;
+        case AST_STMT_ASSIGN:
+            fprintf(stderr, "Assign %s (line %d)\n", stmt->as.assign.name ? stmt->as.assign.name : "",
+                    stmt->line);
+            print_expr(stmt->as.assign.value, depth + 1);
+            break;
+        case AST_STMT_RETURN:
+            fprintf(stderr, "Return (line %d)\n", stmt->line);
+            if (stmt->as.ret.value != NULL) {
+                print_expr(stmt->as.ret.value, depth + 1);
+            }
+            break;
+        case AST_STMT_IF:
+            fprintf(stderr, "If (line %d)\n", stmt->line);
+            print_expr(stmt->as.if_stmt.cond, depth + 1);
+            print_indent(depth + 1);
+            fprintf(stderr, "Then:\n");
+            print_stmt_list(stmt->as.if_stmt.then_block, depth + 2);
+            print_indent(depth + 1);
+            if (stmt->as.if_stmt.else_block != NULL) {
+                fprintf(stderr, "Else:\n");
+                print_stmt_list(stmt->as.if_stmt.else_block, depth + 2);
+            } else {
+                fprintf(stderr, "Else: none\n");
+            }
+            break;
+        case AST_STMT_WHILE:
+            fprintf(stderr, "While (line %d)\n", stmt->line);
+            print_expr(stmt->as.while_stmt.cond, depth + 1);
+            print_indent(depth + 1);
+            fprintf(stderr, "Body:\n");
+            print_stmt_list(stmt->as.while_stmt.body, depth + 2);
+            break;
+        case AST_STMT_EXPR:
+            fprintf(stderr, "Expr (line %d)\n", stmt->line);
+            print_expr(stmt->as.expr, depth + 1);
+            break;
+        }
+        stmt = stmt->next;
+    }
+}
+
+/**
+ * @brief Prints the entire syntax tree to stderr
+ * @param program Program root node to print
+ */
+void ast_print(const AstProgram *program) {
+    if (program == NULL) {
+        fprintf(stderr, "Program (null)\n");
+        return;
+    }
+    fprintf(stderr, "Program\n");
+    for (const AstFunc *func = program->functions; func != NULL; func = func->next) {
+        print_indent(1);
+        fprintf(stderr, "Function %s (line %d)%s params: ", func->name ? func->name : "", func->line,
+                func->is_main ? " @main" : "");
+        if (func->params == NULL) {
+            fprintf(stderr, "none");
+        } else {
+            for (const AstParam *param = func->params; param != NULL; param = param->next) {
+                fprintf(stderr, "%s: %s%s", param->name ? param->name : "", type_to_string(param->type),
+                        param->next ? ", " : "");
+            }
+        }
+        fprintf(stderr, " returns: %s\n", type_to_string(func->ret_type));
+        print_stmt_list(func->body, 2);
+    }
+}

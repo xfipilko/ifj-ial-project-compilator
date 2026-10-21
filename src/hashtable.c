@@ -114,14 +114,18 @@ void * HT_FindItem(Hash_Table *table,const char *key){
 
     int start_position = position - 1;
 
-    while(start_positon != position){
-        if(strcmp(table->items[position].key,0) == 0){
-            return true;
+    while(table->items[position].state != EMPTY){
+        if(table->items[position].state == TAKEN && strcmp(table->items[position].key,key) == 0){
+            return table->items[position].data;
         }
         position = (position + 1)%table->numOfPlaces;
+
+        if(start_position == position){
+            break;
+        }
     }
 
-    return false
+    return NULL;
 
 }
 

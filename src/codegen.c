@@ -13,6 +13,10 @@ bool codegen_init(void)
     {
         return false;
     }
-
     return fflush(stdout) != EOF;
+}
+
+static bool codegen_is_numeric_type(AstExprType type)
+{
+    return type == AST_EXPR_INT || type == AST_EXPR_FLOAT;
 }

@@ -16,17 +16,6 @@ bool codegen_init(void)
     }
     return fflush(stdout) != EOF;
 }
-
-/**
- * @brief Kontroluje, ci je dany typ vyrazu ciselny (int alebo float).
- * @param type Typ vyrazu.
- * @return true, ak je typ ciselny, false inak.
- */
-static bool codegen_is_numeric_type(AstType type)
-{
-    return type == AST_TYPE_INT || type == AST_TYPE_DOUBLE;
-}
-
 /**
  * @brief Kontroluje, ci je dany vyraz podporovany generatorom kodu.
  * @param expr Ukazovatel na vyraz.
@@ -120,6 +109,7 @@ static bool codegen_emit_expression(const AstExpr *expr)
         }
         return printf("PUSHS int@-1\nMULS\n") >= 0;
     case AST_EXPR_BINARY:
+    {
         const AstExpr *left = expr->as.binary.left;
         const AstExpr *right = expr->as.binary.right;
 
@@ -172,17 +162,26 @@ static bool codegen_emit_expression(const AstExpr *expr)
         default:
             return false;
         }
-
+    }
     case AST_EXPR_CALL:
         for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
         {
-            if (codegen_emit_expression(arg))
+            if (!codegen_emit_expression(arg))
             {
                 return false;
             }
         }
-        return printf("CALL %s\n", expr->as.call.name) >= 0;
+        return printf("CALL $%s\n", expr->as.call.name) >= 0;
     default:
         return false;
     }
+}
+
+bool codegen_generate_expression(const AstExpr *expr)
+{
+    if (!codegen_expression_is_supported(expr))
+    {
+        return false;
+    }
+    return codegen_emit_expression(expr);
 }

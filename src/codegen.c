@@ -22,9 +22,9 @@ bool codegen_init(void)
  * @param type Typ vyrazu.
  * @return true, ak je typ ciselny, false inak.
  */
-static bool codegen_is_numeric_type(AstExprType type)
+static bool codegen_is_numeric_type(AstType type)
 {
-    return type == AST_EXPR_INT || type == AST_EXPR_FLOAT;
+    return type == AST_TYPE_INT || type == AST_TYPE_DOUBLE;
 }
 
 /**
@@ -81,6 +81,107 @@ static bool codegen_expression_is_supported(const AstExpr *expr)
         }
         return true;
 
+    default:
+        return false;
+    }
+}
+
+static bool codegen_emit_expression(const AstExpr *expr)
+{
+    if (expr == NULL)
+    {
+        return false;
+    }
+
+    switch (expr->kind)
+    {
+    case AST_EXPR_INT:
+        return printf("PUSHS int@%d\n", expr->as.int_val) >= 0;
+    case AST_EXPR_DOUBLE:
+        return printf("PUSHS float@%a\n", expr->as.double_val) >= 0;
+    case AST_EXPR_STRING:
+        return printf("PUSHS string@%s\n", expr->as.str_val) >= 0;
+    case AST_EXPR_UNIT:
+        return printf("PUSHS nil@nil\n") >= 0;
+    case AST_EXPR_ID:
+        return printf("PUSHS LF@%s\n", expr->as.name) >= 0;
+    case AST_EXPR_UNARY:
+        if (!codegen_emit_expression(expr->as.unary.operand))
+        {
+            return false;
+        }
+        if (expr->as.unary.op == AST_OP_POS)
+        {
+            return true;
+        }
+        if (expr->type == AST_TYPE_DOUBLE)
+        {
+            return printf("PUSHS float@-0x1p+0\nMULS\n") >= 0;
+        }
+        return printf("PUSHS int@-1\nMULS\n") >= 0;
+    case AST_EXPR_BINARY:
+        const AstExpr *left = expr->as.binary.left;
+        const AstExpr *right = expr->as.binary.right;
+
+        bool is_comparison = expr->as.binary.op >= AST_OP_LT && expr->as.binary.op <= AST_OP_NEQ;
+        bool promote_operands = is_comparison ? left->type != right->type : expr->type == AST_TYPE_DOUBLE;
+
+        if (!codegen_emit_expression(left))
+        {
+            return false;
+        }
+        if (promote_operands && left->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
+        {
+            return false;
+        }
+        if (!codegen_emit_expression(right))
+        {
+            return false;
+        }
+        if (promote_operands && right->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
+        {
+            return false;
+        }
+
+        switch (expr->as.binary.op)
+        {
+        case AST_OP_ADD:
+            return printf("ADDS\n") >= 0;
+        case AST_OP_SUB:
+            return printf("SUBS\n") >= 0;
+        case AST_OP_MUL:
+            return printf("MULS\n") >= 0;
+        case AST_OP_DIV:
+            if (expr->type == AST_TYPE_INT)
+            {
+                return printf("IDIVS\n") >= 0;
+            }
+            return printf("DIVS\n") >= 0;
+        case AST_OP_LT:
+            return printf("LTS\n") >= 0;
+        case AST_OP_LTE:
+            return printf("GTS\nNOTS\n") >= 0;
+        case AST_OP_GT:
+            return printf("GTS\n") >= 0;
+        case AST_OP_GTE:
+            return printf("LTS\nNOTS\n") >= 0;
+        case AST_OP_EQ:
+            return printf("EQS\n") >= 0;
+        case AST_OP_NEQ:
+            return printf("EQS\nNOTS\n") >= 0;
+        default:
+            return false;
+        }
+
+    case AST_EXPR_CALL:
+        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
+        {
+            if (codegen_emit_expression(arg))
+            {
+                return false;
+            }
+        }
+        return printf("CALL %s\n", expr->as.call.name) >= 0;
     default:
         return false;
     }

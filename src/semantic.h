@@ -27,9 +27,10 @@ int semantic_analyze(AstProgram *program, SymTable global_table);
  * @brief Recursive dispatcher for individual nodes of the abstract syntax tree
  * @param stmt pointer to the current AST node to be processed
  * @param scope current scope (symbol table for the given block)
+ * @param expected_return_type expected return type of the current function
  * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
 */
-int semantic_check_node(AstStmt *stmt, SymTable scope);
+int semantic_check_node(AstStmt *stmt, SymTable scope, AstType expected_return_type);
 
 /**
  * @brief Checks the overall program structure and the presence of @main
@@ -67,25 +68,28 @@ int semantic_check_assign(AstStmt *stmt, SymTable scope);
  * @brief Checks the condition and bodies in a conditional branch (if-else)
  * @param stmt pointer to the conditional node
  * @param scope current local scope
+ * @param expected_return_type expected return type of the current function
  * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
 */
-int semantic_check_if(ASTNode *stmt, SymTable scope);
+int semantic_check_if(ASTNode *stmt, SymTable scope, AstType expected_return_type);
 
 /**
  * @brief Checks the condition and body of a loop (while-do)
  * @param stmt Pointer to the loop node
  * @param scope current local scope
+ * @param expected_return_type expected return type of the current function
  * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
 */
-int semantic_check_while(ASTNode *stmt, SymTable scope);
+int semantic_check_while(ASTNode *stmt, SymTable scope, AstType expected_return_type);
 
 /**
  * @brief Checks the return statement and its return value against the function signature
  * @param stmt pointer on the return statement node
  * @param scopel current local scope
+ * @param expected_return_type expected return type of the current function
  * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
 */
-int semantic_check_return(ASTNode *stmt, SymTable scope);
+int semantic_check_return(ASTNode *stmt, SymTable scope, AstType expected_return_type);
 
 /**
  * @brief Checks operand types in an expression and evaluates its resulting type
@@ -101,7 +105,7 @@ AstType semantic_check_expr(AstExpr *expr, SymTable scope);
  * @param scope Current local scope
  * @return DataType Returns the return type of the called function
 */
-AstType semantic_check_call(AstExpr *expr, SymTable scope);
+AstType semantic_check_call(AstExpr *call, SymTable scope);
 
 
 #endif // SEMANTIC_H

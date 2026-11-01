@@ -12,24 +12,14 @@
 #include<stdlib.h>
 #include<stdbool.h>
 #include"hashtable.h"
+#include"ast.h"
 
 /* ----------- Data Stractures ---------------*/
-
-//Valid Data types in IFJ26
-typedef enum{
-    TYPE_UNKNOWN = 0,
-    TYPE_INT, 
-    TYPE_DOUBLE,
-    TYPE_STRING,
-    TYPE_BOOL,
-    TYPE_VOID,
-    TYPE_FUNCTION
-} DataType;
 
 
 typedef struct{
     char *name;
-    DataType type;
+    AstType type;
     bool is_const;
     bool is_initialized;
 }SymbolData;

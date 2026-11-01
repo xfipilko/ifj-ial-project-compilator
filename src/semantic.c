@@ -7,7 +7,7 @@
 #include "semantic.h"
 
 
-int semantic_analyze(ASTNode *program, SymTable global_table){
+int semantic_analyze(AstProgram *program, SymTable *global_table){
     if(program == NULL){
         return 0;
     }
@@ -15,8 +15,8 @@ int semantic_analyze(ASTNode *program, SymTable global_table){
     return semantic_check_program(program, global_table);
 }
 
-int semantic_check_program(AstProgram *program, SymTable scope){
-    ASTFunc *currentFunc = program->functions;
+int semantic_check_program(AstProgram *program, SymTable *scope){
+    AstFunc *currentFunc = program->functions;
     while(currentFunc != NULL){
         int funcCheck = semantic_check_function(currentFunc, scope);
         if(funcCheck != 0){
@@ -28,7 +28,7 @@ int semantic_check_program(AstProgram *program, SymTable scope){
     return 0;
 }
 
-int semantic_check_function(AstFunc *function, SymTable scope){
+int semantic_check_function(AstFunc *function, SymTable *scope){
     if(function == NULL){
         return 0;
     }
@@ -39,7 +39,7 @@ int semantic_check_function(AstFunc *function, SymTable scope){
     while(currentStmt != NULL){
         int nodeCheck = semantic_check_node(currentStmt, scope, expected_return_type);
         if(nodeCheck != 0){
-            return nodCheck;
+            return nodeCheck;
         }
         currentStmt = currentStmt->next;
     }
@@ -47,7 +47,7 @@ int semantic_check_function(AstFunc *function, SymTable scope){
     return 0;
 }
 
-int semantic_check_node(AstStmt *stmt, SymTable scope, AstType expected_return_type){
+int semantic_check_node(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
     if(stmt == NULL){
         return 0;
     }
@@ -72,7 +72,7 @@ int semantic_check_node(AstStmt *stmt, SymTable scope, AstType expected_return_t
 }
 
 
-int semantic_check_var_decl(AstStmt *stmt, SymTable scope){
+int semantic_check_var_decl(AstStmt *stmt, SymTable *scope){
     if(stmt == NULL){
         return 0;
     }
@@ -102,7 +102,7 @@ int semantic_check_var_decl(AstStmt *stmt, SymTable scope){
     return 0;
 }
 
-int semantic_check_assign(AstStmt *stmt, SymTable scope){
+int semantic_check_assign(AstStmt *stmt, SymTable *scope){
     if(stmt == NULL){
         return 0;
     }
@@ -116,7 +116,7 @@ int semantic_check_assign(AstStmt *stmt, SymTable scope){
         return 1;
     }
 
-    if(!var_data->is_var){
+    if(var_data->is_const){
         return 1;
     }
 
@@ -128,7 +128,7 @@ int semantic_check_assign(AstStmt *stmt, SymTable scope){
     return 0;
 }
 
-int semantic_check_if(AstStmt *stmt, SymTable scope, AstType expected_return_type){
+int semantic_check_if(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
     if(stmt == NULL){
         return 0;
     }
@@ -168,7 +168,7 @@ int semantic_check_if(AstStmt *stmt, SymTable scope, AstType expected_return_typ
     return 0;
 }
 
-int semantic_check_while(AstStmt *stmt, SymTable scope, AstType expected_return_type){
+int semantic_check_while(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
     if(stmt == NULL){
         return 0;
     }
@@ -197,7 +197,7 @@ int semantic_check_while(AstStmt *stmt, SymTable scope, AstType expected_return_
     return 0;
 }
 
-int semantic_check_return(AstStmt *stmt, SymTable scope, AstType expected_return_type){
+int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
     if(stmt == NULL){
         return 0;
     }
@@ -221,7 +221,7 @@ int semantic_check_return(AstStmt *stmt, SymTable scope, AstType expected_return
     return 0;
 }
 
-AstType semantic_check_expr(AstExpr *expr, SymTable scope){
+AstType semantic_check_expr(AstExpr *expr, SymTable *scope){
     if(expr == NULL){
         return AST_TYPE_NONE;
     }
@@ -234,13 +234,14 @@ AstType semantic_check_expr(AstExpr *expr, SymTable scope){
             return expr->type = AST_TYPE_STRING;
         case AST_EXPR_UNIT:
             return expr->type = AST_TYPE_UNIT;
-        case AST_EXPR_ID:
-
+        case AST_EXPR_ID:{
             SymbolData *var = symtable_search(scope, expr->as.name);
             if(var == NULL) {
                 return AST_TYPE_NONE;
             }
             return expr->type = var->type;
+            break;
+        }  
         case AST_EXPR_UNARY:
             return AST_TYPE_NONE;
         case AST_EXPR_BINARY:
@@ -252,7 +253,7 @@ AstType semantic_check_expr(AstExpr *expr, SymTable scope){
     }
 }
 
-AstType semantic_check_call(AstExpr *call, SymTable scope){
+AstType semantic_check_call(AstExpr *call, SymTable *scope){
     if(call == NULL){
         return AST_TYPE_NONE;
     }

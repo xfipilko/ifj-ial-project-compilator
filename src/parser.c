@@ -257,8 +257,93 @@ static void parse_prolog(Parser *p) {
     expect(p, TOKEN_EOL);
 }
 
+/*
+ * AI pomoc: Pomocná funkcia pre prevod tokenu dátového typu na hodnotu AstType.
+ * Nástroj/Model: Claude Code
+ * Prompt: "pozri do ast.h na enum AstType a do scanner.h na tokeny typov. dopis mi do parser.c
+ * staticku funkciu parse_type(Parser *p), ktora cez switch skontroluje ci je aktualny token Int,
+ * Double, String alebo Unit, zavola advance(p) a vrati prislusny AST_TYPE_*. ak tam pride iny token
+ * tak zavolaj syntax_error s 'type'"
+ */
 /**
- * @brief Parses a function definition (rules 5, 6: <def> -> [@main <opt_eol>] def id ...)
+ * @brief Parses a data type keyword (rules 14-17: <type> -> Int | Double | String | Unit)
+ * @param p Parser state
+ * @return Parsed AstType value
+ */
+static AstType parse_type(Parser *p) {
+    switch (p->current.type) {
+    case TOKEN_KW_INT:
+        advance(p);
+        return AST_TYPE_INT;
+    case TOKEN_KW_DOUBLE:
+        advance(p);
+        return AST_TYPE_DOUBLE;
+    case TOKEN_KW_STRING:
+        advance(p);
+        return AST_TYPE_STRING;
+    case TOKEN_KW_UNIT:
+        advance(p);
+        return AST_TYPE_UNIT;
+    default:
+        syntax_error(p, "type");
+        return AST_TYPE_NONE;
+    }
+}
+
+/**
+ * @brief Parses a single formal parameter (rule 13: <param> -> id : <type>)
+ * @param p Parser state
+ * @return Newly allocated AstParam node
+ */
+static AstParam *parse_param(Parser *p) {
+    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
+        syntax_error(p, "parameter name");
+    }
+    AstParam *param = ast_param_new(p->current.value.str_val, AST_TYPE_NONE);
+    advance(p);
+    expect(p, TOKEN_COLON);
+    param->type = parse_type(p);
+    return param;
+}
+
+/**
+ * @brief Parses a parameter list (rules 9-12: <params> -> <param> <params_next> | eps)
+ * @param p Parser state
+ * @return Head of the linked list of parameters, or NULL if empty
+ */
+static AstParam *parse_params(Parser *p) {
+    if (!check(p, TOKEN_IDENTIFIER)) {
+        return NULL; /* Rule 10: <params> -> eps */
+    }
+    AstParam *head = parse_param(p);
+    AstParam *tail = head;
+
+    /* Rules 11, 12: <params_next> -> , <param> <params_next> | eps */
+    while (accept(p, TOKEN_COMMA)) {
+        if (check(p, TOKEN_RPAREN)) {
+            break;
+        }
+        tail->next = parse_param(p);
+        tail = tail->next;
+    }
+    return head;
+}
+
+/**
+ * @brief Parses an optional return type annotation (rules 18, 19: <ret_type> -> : <type> | eps)
+ * @param p Parser state
+ * @return Parsed return type, or AST_TYPE_NONE if omitted
+ */
+static AstType parse_ret_type(Parser *p) {
+    if (accept(p, TOKEN_COLON)) {
+        return parse_type(p);
+    }
+    return AST_TYPE_NONE;
+}
+
+/**
+ * @brief Parses a function definition (rules 5, 6: <def> -> [@main <opt_eol>] def id ( <params> ) <ret_type>
+ * = ...)
  * @param p Parser state
  * @return Newly allocated AstFunc node
  */
@@ -278,6 +363,12 @@ static AstFunc *parse_def(Parser *p) {
     AstFunc *func = ast_func_new(p->current.value.str_val, p->current.line);
     func->is_main = is_main;
     advance(p);
+
+    expect(p, TOKEN_LPAREN);
+    func->params = parse_params(p);
+    expect(p, TOKEN_RPAREN);
+    func->ret_type = parse_ret_type(p);
+    expect(p, TOKEN_ASSIGN);
 
     return func;
 }

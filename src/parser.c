@@ -257,6 +257,49 @@ static void parse_prolog(Parser *p) {
     expect(p, TOKEN_EOL);
 }
 
+/**
+ * @brief Parses a function definition (rules 5, 6: <def> -> [@main <opt_eol>] def id ...)
+ * @param p Parser state
+ * @return Newly allocated AstFunc node
+ */
+static AstFunc *parse_def(Parser *p) {
+    bool is_main = false;
+    if (accept(p, TOKEN_AT_MAIN)) {
+        is_main = true;
+        accept(p, TOKEN_EOL); /* Rules 7, 8: <opt_eol> -> eol | eps */
+        expect(p, TOKEN_KW_DEF);
+    } else if (!accept(p, TOKEN_KW_DEF)) {
+        syntax_error(p, "'def' or '@main'");
+    }
+
+    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
+        syntax_error(p, "function name");
+    }
+    AstFunc *func = ast_func_new(p->current.value.str_val, p->current.line);
+    func->is_main = is_main;
+    advance(p);
+
+    return func;
+}
+
+/**
+ * @brief Parses all top-level definitions until EOF (rules 3, 4: <top_list> -> <def> <top_list> | eps)
+ * @param p Parser state
+ * @param program Target AST program node
+ */
+static void parse_top_list(Parser *p, AstProgram *program) {
+    AstFunc *tail = NULL;
+    while (!check(p, TOKEN_EOF)) {
+        AstFunc *func = parse_def(p);
+        if (tail == NULL) {
+            program->functions = func;
+        } else {
+            tail->next = func;
+        }
+        tail = func;
+    }
+}
+
 /* Rule 1: <program> -> <prolog> <top_list> */
 AstProgram *parser_parse(void) {
     Parser p = {0};
@@ -264,6 +307,7 @@ AstProgram *parser_parse(void) {
 
     AstProgram *program = ast_program_new();
     parse_prolog(&p);
+    parse_top_list(&p, program);
     expect(&p, TOKEN_EOF);
 
     return program;

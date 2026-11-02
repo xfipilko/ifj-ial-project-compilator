@@ -6,6 +6,7 @@
 
 #include "parser.h"
 #include "error.h"
+#include "expr_parser.h"
 #include "scanner.h"
 
 #include <stdbool.h>
@@ -342,8 +343,87 @@ static AstType parse_ret_type(Parser *p) {
 }
 
 /**
+ * @brief Decides whether a token can start an expression at the beginning of a line
+ * @param type Token type to test
+ * @return True if the token can start a statement expression (unary + and - are forbidden)
+ */
+static bool starts_line_expression(TokenType type) {
+    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS;
+}
+
+/**
+ * @brief Parses a single statement line in a block (rules 25, 29, 34: expression statement)
+ * @param p Parser state
+ * @return Newly allocated AstStmt node
+ */
+static AstStmt *parse_stmt_line(Parser *p) {
+    if (!starts_line_expression(p->current.type)) {
+        syntax_error(p, "statement");
+    }
+    int line = p->current.line;
+    AstExpr *expr = parse_expression(&p->current);
+    expect(p, TOKEN_EOL);
+
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
+    stmt->as.expr = expr;
+    return stmt;
+}
+
+/**
+ * @brief Parses an indented block of statements (rules 22-24: <block> -> indent <stmt_line> <stmt_lines>
+ * dedent)
+ * @param p Parser state
+ * @return Head of the linked list of statements in the block
+ */
+static AstStmt *parse_block(Parser *p) {
+    expect(p, TOKEN_BLOCK_BEG);
+
+    AstStmt *head = parse_stmt_line(p);
+    AstStmt *tail = head;
+
+    /*
+     * AI pomoc: Doplnenie cyklu pre zreťazenie príkazov vo viacriadkovom bloku.
+     * Nástroj/Model: Claude Code
+     * Prompt: "mam rozpisany parse_block v parser.c kde uz kontrolujem BLOCK_BEG a nacitam prvy
+     * prikaz do head. dopln mi tam cyklus ktory bude volat parse_stmt_line kym nepride BLOCK_END
+     * alebo EOF a pripajat prikazy na koniec zoznamu cez tail pointer, a na konci skontroluj BLOCK_END"
+     */
+    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
+        tail->next = parse_stmt_line(p);
+        while (tail->next != NULL) {
+            tail = tail->next;
+        }
+    }
+
+    expect(p, TOKEN_BLOCK_END);
+    return head;
+}
+
+/**
+ * @brief Parses a function body (rules 20, 21: <func_body> -> eol <block> | <expr> eol)
+ * @param p Parser state
+ * @return First statement of the function body (never NULL)
+ */
+static AstStmt *parse_func_body(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); /* Rule 20: <func_body> -> eol <block> */
+    }
+    if (!starts_expression(p->current.type)) {
+        syntax_error(p, "function body");
+    }
+    /* Rule 21: <func_body> -> <expr> eol */
+    int line = p->current.line;
+    AstExpr *expr = parse_expression(&p->current);
+    expect(p, TOKEN_EOL);
+
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
+    stmt->as.expr = expr;
+    return stmt;
+}
+
+/**
  * @brief Parses a function definition (rules 5, 6: <def> -> [@main <opt_eol>] def id ( <params> ) <ret_type>
- * = ...)
+ * = <func_body>)
  * @param p Parser state
  * @return Newly allocated AstFunc node
  */
@@ -369,6 +449,7 @@ static AstFunc *parse_def(Parser *p) {
     expect(p, TOKEN_RPAREN);
     func->ret_type = parse_ret_type(p);
     expect(p, TOKEN_ASSIGN);
+    func->body = parse_func_body(p);
 
     return func;
 }

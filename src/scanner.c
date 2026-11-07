@@ -1,4 +1,4 @@
-/**
+/*
  * Projekt: IFJ26
  * Subor:   scanner.c
  * Autor:   Marek Luptak xluptam00
@@ -10,21 +10,23 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
+//==================================================
 // Deklaracia statickych premennych pre zdrojovy subor a aktualny riadok
+//==================================================
 static FILE *source_file;
 static int current_line = 1;
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//====================================================================================================
 // Inicializacna funkcia skenera, ktora nastavi zdrojovy subor a riadok na 1
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//====================================================================================================
 void scanner_init(FILE *source) {
     source_file = source;
     current_line = 1;
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//====================================================================================================
 // Funkcia na uvolnenie dynamickej pamate alokovanej pre token
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//====================================================================================================
 void token_free(Token *token) {
     if (token == NULL) {
         return;
@@ -48,7 +50,9 @@ typedef enum {
     // TODO: Dalsie stavy (stringy, cisla, komentare) dopln postupne
 } ScannerState;
 
+//==================================================
 // DynamicString str.h/c
+//==================================================
 static DynamicString token_buffer;
 static bool buffer_initialized = false;
 
@@ -76,21 +80,29 @@ int scanner_get_next_token(Token *token) {
     while (1) {
         lexeme = fgetc(source_file);
 
-        // Startovny stav
         switch (state) {
-        case STATE_START:
+        //====================================================================================================
+        // Startovny stav
+        //====================================================================================================
 
+        //==================================================
+        case STATE_START:
+            //==================================================
+
+            //==================================================
             // 1. Preskakovanie medzier
             if (lexeme == ' ') {
                 continue;
             }
 
+            //==================================================
             // 2. Koniec suboru EOF
             if (lexeme == EOF) {
                 token->type = TOKEN_EOF;
                 return 0;
             }
 
+            //==================================================
             // 3. Jednoznakove operatory a interpunkcia (+ - * ( ) : , ; .)
             if (lexeme == '+') {
                 token->type = TOKEN_PLUS;
@@ -129,6 +141,7 @@ int scanner_get_next_token(Token *token) {
                 return 0;
             }
 
+            //==================================================
             // 4. Prechody do stavov zlozenych operatorov (!=, ==, <=, >=)
             if (lexeme == '=') {
                 state = STATE_ASSIGN;
@@ -152,8 +165,23 @@ int scanner_get_next_token(Token *token) {
             }
             return 1; // Neocakavany znak, vrati chybu lex
 
+        //====================================================================================================
         // Stavy pre zlozene operatory (!=, ==, <=, >=)
+        //====================================================================================================
+
+        //==================================================
+        case STATE_IDENTIFIER:
+            //==================================================
+            break;
+
+        //==================================================
+        case STATE_INT:
+            //==================================================
+            break;
+
+        //==================================================
         case STATE_ASSIGN:
+            //==================================================
             if (lexeme == '=') {
                 token->type = TOKEN_EQ;
                 return 0;
@@ -162,14 +190,18 @@ int scanner_get_next_token(Token *token) {
             token->type = TOKEN_ASSIGN;
             return 0;
 
+        //==================================================
         case STATE_EXCLAMATION:
+            //==================================================
             if (lexeme == '=') {
                 token->type = TOKEN_NEQ;
                 return 0;
             }
             return 1; // ! bez = je lex chyba
 
+        //==================================================
         case STATE_LESS_THAN:
+            //==================================================
             if (lexeme == '=') {
                 token->type = TOKEN_LTE;
                 return 0;
@@ -178,7 +210,9 @@ int scanner_get_next_token(Token *token) {
             token->type = TOKEN_LT;
             return 0;
 
+        //==================================================
         case STATE_GREATER_THAN:
+            //==================================================
             if (lexeme == '=') {
                 token->type = TOKEN_GTE;
                 return 0;
@@ -186,6 +220,11 @@ int scanner_get_next_token(Token *token) {
             ungetc(lexeme, source_file);
             token->type = TOKEN_GT;
             return 0;
+
+        //==================================================
+        case STATE_SLASH:
+            //==================================================
+            break;
         }
     }
 }

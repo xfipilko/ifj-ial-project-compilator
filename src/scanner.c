@@ -253,7 +253,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             //==================================================
-            // 4.1 Identifikatory a klucove slova (pismeno alebo podtrzitko)
+            // 5 Identifikatory a klucove slova (pismeno alebo podtrzitko)
             if ((lexeme >= 'a' && lexeme <= 'z') || (lexeme >= 'A' && lexeme <= 'Z') || lexeme == '_') {
                 str_add_char(&token_buffer, lexeme);
                 state = STATE_IDENTIFIER;
@@ -261,15 +261,36 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            // 4.2 Ciselne literaly (cele a desatinne)
-            if (lexeme >= '0' && lexeme <= '9') {
+            // 6 Ciselne literaly (cele a desatinne)
+            if (lexeme >= '1' && lexeme <= '9') {
                 str_add_char(&token_buffer, lexeme);
                 state = STATE_INT;
                 break;
             }
 
             //==================================================
-            // 4.3 Retazce a viacriadkove retazce
+            // 6.1 Ciselny literal zacina nulou (0)
+            if (lexeme == '0') {
+                str_add_char(&token_buffer, lexeme);
+                state = STATE_INT;
+                break;
+            }
+            //==================================================
+            // 6.2 Ciselny literal zacina bodkou (.) - desatinne cislo
+            if (lexeme == '.') {
+                int next = fgetc(source_file);
+                if (isdigit(next)) {
+                    str_add_char(&token_buffer, (char)lexeme);
+                    str_add_char(&token_buffer, (char)next);
+                    state = STATE_DOUBLE_FRAC;
+                    break;
+                    ungetc(next, source_file);
+                    token->type = TOKEN_DOT;
+                    return 0;
+                }
+            }
+            //==================================================
+            // 7 Retazce a viacriadkove retazce
             if (lexeme == '"') {
                 state = STATE_STRING_START;
                 break;
@@ -278,7 +299,11 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             return 1; // Neocakavany znak, vrati chybu lex
 
-        //==================================================
+            //====================================================================================================
+            // Stavy pre identifikatory a klucove slova
+            //====================================================================================================
+
+            //==================================================
         case STATE_IDENTIFIER:
             //==================================================
 
@@ -335,12 +360,60 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_INT:
             //==================================================
-            break;
+            // Cele cislo nesmie zacinat nulou (01)
+            if (token_buffer.length == 1 && token_buffer.data[0] == '0' && isdigit(lexeme)) {
+                return 1;
+            }
+            // Cele cislo (12)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                break;
+            }
+            // Underscore (nemoze nasledovat po nule 0_)
+            if (lexeme == '_') {
+                if (token_buffer.length == 1 || token_buffer.data[0] == '0') {
+                    return 1;
+                }
+                state = STATE_INT_UNDERSCORE;
+                break;
+            }
+
+            // Desatinne cislo (12.34)
+            if (lexeme == '.') {
+
+                int next = fgetc(source_file);
+                if (isdigit(next)) {
+                    str_add_char(&token_buffer, (char)lexeme);
+                    str_add_char(&token_buffer, (char)next);
+                    break;
+                }
+                ungetc(next, source_file);
+                ungetc(lexeme, source_file);
+                token->type = TOKEN_INT_LIT;
+                token->value.long_val = (long)(&token_buffer);
+                return 0;
+            }
+            if (lexeme == 'e' || lexeme == 'E') {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP;
+                break;
+            }
+
+            // Cokolvek ine znamena koniec
+            ungetc(lexeme, source_file);
+            token->type = TOKEN_INT_LIT;
+            token->value.long_val = (long)(&token_buffer);
+            return 0;
 
         //==================================================
         case STATE_INT_UNDERSCORE:
             //==================================================
-            break;
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_INT;
+                break;
+            }
+            return 1; // Underscore musi nasledovat cislica
 
         //==================================================
         case STATE_DOUBLE_DOT:

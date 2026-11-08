@@ -8,6 +8,7 @@
 #include "str.h"
 #include <ctype.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -156,6 +157,7 @@ int scanner_get_next_token(Token *token) {
     //====================================================================================================
     ScannerState state = STATE_START;
     int lexeme;
+    int comment_level = 0; // Pocitadlo pre vnorenie blokovych komentarov
 
     while (1) {
         lexeme = fgetc(source_file);
@@ -177,6 +179,13 @@ int scanner_get_next_token(Token *token) {
             if (lexeme == EOF) {
                 token->type = TOKEN_EOF;
                 return 0;
+            }
+
+            //=================================================
+            // 2.1. @main
+            if (lexeme == '@') {
+                state = STATE_AT;
+                break;
             }
 
             //==================================================
@@ -238,10 +247,13 @@ int scanner_get_next_token(Token *token) {
             }
             if (lexeme == '/') {
                 state = STATE_SLASH;
+                if (lexeme == '*') {
+                    state = STATE_BLOCK_COMMENT;
+                }
                 break;
             }
             //==================================================
-            // Identifikatory a klucove slova (pismeno alebo podtrzitko)
+            // 4.1 Identifikatory a klucove slova (pismeno alebo podtrzitko)
             if ((lexeme >= 'a' && lexeme <= 'z') || (lexeme >= 'A' && lexeme <= 'Z') || lexeme == '_') {
                 str_add_char(&token_buffer, lexeme);
                 state = STATE_IDENTIFIER;
@@ -249,7 +261,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            // Ciselne literaly (cele a desatinne)
+            // 4.2 Ciselne literaly (cele a desatinne)
             if (lexeme >= '0' && lexeme <= '9') {
                 str_add_char(&token_buffer, lexeme);
                 state = STATE_INT;
@@ -257,7 +269,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            // Retazce a viacriadkove retazce
+            // 4.3 Retazce a viacriadkove retazce
             if (lexeme == '"') {
                 state = STATE_STRING_START;
                 break;
@@ -288,6 +300,8 @@ int scanner_get_next_token(Token *token) {
 
             // Ak nie je klucove slovo, ide o identifikator
             token->type = TOKEN_IDENTIFIER;
+            // Malloc pre parserov lookahead, aby sa token->value.str_val neprepisoval pri dalsom volani
+            // skenera
             token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
             if (token->value.str_val == NULL) {
                 return 99; // Interna chyba (zlyhanie alokacie)
@@ -296,10 +310,24 @@ int scanner_get_next_token(Token *token) {
             return 0;
 
         //==================================================
-        case STATE_AT:
+        case STATE_AT: {
             //==================================================
-            break;
-
+            // Kontrola, ci po znaku '@' nasleduje "main"
+            char expected_str[] = "main";
+            for (int lex = 0; lex < 4; lex++) {
+                if (lexeme != expected_str[lex]) {
+                    return 1;
+                }
+                lexeme = fgetc(source_file);
+            }
+            // Kontrola 5teho znaku po "@main" (musí byť EOF, whitespace alebo interpunkcia)
+            if (isalnum(lexeme) || lexeme == '_') {
+                return 1;
+            }
+            token->type = TOKEN_AT_MAIN;
+            ungetc(lexeme, source_file);
+            return 0;
+        }
         //====================================================================================================
         // Ciselne literaly (cele a desatinne, exponent a underscores)
         //====================================================================================================
@@ -456,16 +484,67 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_LINE_COMMENT:
             //==================================================
+            // Preskocime vsetky znaky az po koniec riadku alebo EOF
+            if (lexeme == '\n' || lexeme == EOF) {
+                ungetc(lexeme, source_file);
+                state = STATE_START;
+            }
             break;
 
         //==================================================
         case STATE_BLOCK_COMMENT:
             //==================================================
+            // Ukoncenie bez vynorenia alebo dlasi riadok
+            if (lexeme == EOF) {
+                return 1;
+            }
+            if (lexeme == '\n') {
+                current_line++;
+
+                // Kontrola konca blokoveho komentar
+            } else if (lexeme == '*') {
+                state = STATE_BLOCK_COMMENT_END;
+
+                // Zanorenie
+            } else if (lexeme == '/') {
+                int next_lexeme = fgetc(source_file);
+                // Zvysime zanorenie blokoveho komentar
+                if (next_lexeme == '*') {
+                    comment_level++;
+                } else {
+                    ungetc(next_lexeme, source_file);
+                }
+            }
             break;
 
         //==================================================
         case STATE_BLOCK_COMMENT_END:
             //==================================================
+            // Koniec alebo znizenie stupna zanorenia
+            if (lexeme == '/') {
+                if (comment_level == 0) {
+                    state = STATE_START;
+                } else {
+                    comment_level--;
+                    state = STATE_BLOCK_COMMENT;
+                }
+            }
+
+            // * pokracuje v kontrole konca blok komentar
+            if (lexeme == '*') {
+                break;
+            }
+
+            // Iny znak
+            else {
+                if (lexeme == EOF) {
+                    return 1;
+                }
+                if (lexeme == '\n') {
+                    current_line++;
+                }
+                state = STATE_BLOCK_COMMENT;
+            }
             break;
 
         default:

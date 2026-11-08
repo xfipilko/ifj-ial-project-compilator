@@ -6,9 +6,10 @@
 
 #include "scanner.h"
 #include "str.h"
-// #include <ctype.h>
+#include <ctype.h>
 #include <stdbool.h>
 #include <stdlib.h>
+#include <string.h>
 
 //====================================================================================================
 // Deklaracia statickych premennych pre zdrojovy subor a aktualny riadok
@@ -73,6 +74,60 @@ typedef enum {
 //==================================================
 static DynamicString token_buffer;
 static bool buffer_initialized = false;
+
+//====================================================================================================
+// Pomocna funkcia na zistenie ci retazec zodpoveda klucovemu slovu
+//====================================================================================================
+static TokenType get_keyword_type(DynamicString *str) {
+    if (str_cmp_kw(str, "def") == 0)
+        return TOKEN_KW_DEF;
+    if (str_cmp_kw(str, "do") == 0)
+        return TOKEN_KW_DO;
+    if (str_cmp_kw(str, "Double") == 0)
+        return TOKEN_KW_DOUBLE;
+    if (str_cmp_kw(str, "else") == 0)
+        return TOKEN_KW_ELSE;
+    if (str_cmp_kw(str, "if") == 0)
+        return TOKEN_KW_IF;
+    if (str_cmp_kw(str, "import") == 0)
+        return TOKEN_KW_IMPORT;
+    if (str_cmp_kw(str, "Int") == 0)
+        return TOKEN_KW_INT;
+    if (str_cmp_kw(str, "return") == 0)
+        return TOKEN_KW_RETURN;
+    if (str_cmp_kw(str, "String") == 0)
+        return TOKEN_KW_STRING;
+    if (str_cmp_kw(str, "then") == 0)
+        return TOKEN_KW_THEN;
+    if (str_cmp_kw(str, "Unit") == 0)
+        return TOKEN_KW_UNIT;
+    if (str_cmp_kw(str, "val") == 0)
+        return TOKEN_KW_VAL;
+    if (str_cmp_kw(str, "var") == 0)
+        return TOKEN_KW_VAR;
+    if (str_cmp_kw(str, "while") == 0)
+        return TOKEN_KW_WHILE;
+
+    // Mozne rozsirenia
+    if (str_cmp_kw(str, "Boolean") == 0)
+        return TOKEN_KW_BOOL;
+    if (str_cmp_kw(str, "case") == 0)
+        return TOKEN_KW_CASE;
+    if (str_cmp_kw(str, "class") == 0)
+        return TOKEN_KW_CLASS;
+    if (str_cmp_kw(str, "extension") == 0)
+        return TOKEN_KW_EXTENS;
+    if (str_cmp_kw(str, "for") == 0)
+        return TOKEN_KW_FOR;
+    if (str_cmp_kw(str, "List") == 0)
+        return TOKEN_KW_LIST;
+    if (str_cmp_kw(str, "match") == 0)
+        return TOKEN_KW_MATCH;
+    if (str_cmp_kw(str, "type") == 0)
+        return TOKEN_KW_TYPE;
+
+    return TOKEN_IDENTIFIER;
+}
 
 //====================================================================================================
 // Funkcia na ziskanie dalsieho tokenu zo zdrojoveho suboru
@@ -186,12 +241,59 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             //==================================================
+            // Identifikatory a klucove slova (pismeno alebo podtrzitko)
+            if ((lexeme >= 'a' && lexeme <= 'z') || (lexeme >= 'A' && lexeme <= 'Z') || lexeme == '_') {
+                str_add_char(&token_buffer, lexeme);
+                state = STATE_IDENTIFIER;
+                break;
+            }
+
+            //==================================================
+            // Ciselne literaly (cele a desatinne)
+            if (lexeme >= '0' && lexeme <= '9') {
+                str_add_char(&token_buffer, lexeme);
+                state = STATE_INT;
+                break;
+            }
+
+            //==================================================
+            // Retazce a viacriadkove retazce
+            if (lexeme == '"') {
+                state = STATE_STRING_START;
+                break;
+            }
+
+            //==================================================
             return 1; // Neocakavany znak, vrati chybu lex
 
         //==================================================
         case STATE_IDENTIFIER:
             //==================================================
-            break;
+
+            // Zapis (pismena, cislice, podtrzitko)
+            if (isalnum(lexeme) || lexeme == '_') {
+                str_add_char(&token_buffer, lexeme);
+                break;
+            }
+            // Ak je iba samotne "_"
+            if (token_buffer.length == 1 && token_buffer.data[0] == '_') {
+                return 1;
+            }
+            // Keywords podla funkcie get_keyword_type
+            TokenType keyword_type = get_keyword_type(&token_buffer);
+            if (keyword_type != TOKEN_IDENTIFIER) {
+                token->type = keyword_type;
+                return 0;
+            }
+
+            // Ak nie je klucove slovo, ide o identifikator
+            token->type = TOKEN_IDENTIFIER;
+            token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
+            if (token->value.str_val == NULL) {
+                return 99; // Interna chyba (zlyhanie alokacie)
+            }
+            strcpy(token->value.str_val, token_buffer.data);
+            return 0;
 
         //==================================================
         case STATE_AT:

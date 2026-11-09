@@ -370,9 +370,9 @@ static bool codegen_emit_builtin_readLine(void)
     return true;
 }
 
-static bool codegen_emit_builtin_toInit(void)
+static bool codegen_emit_builtin_toInt(void)
 {
-    if (printf("LABEL $toInit\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    if (printf("LABEL $toInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
         return false;
     }
@@ -384,15 +384,64 @@ static bool codegen_emit_builtin_toInit(void)
     {
         return false;
     }
-    if (printf("DOUBLE2INT LF@res LF@val\n") < 0)
+    if (printf("FLOAT2INT LF@res LF@val\n") < 0)
     {
         return false;
     }
-    if (printf("PUSH LF@res\n") < 0)
+    if (printf("PUSHS LF@res\n") < 0)
     {
         return false;
     }
-    if (printf("POPFFRAME\nRETURN'n") < 0)
+    if (printf("POPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_toStr(void)
+{
+    if (printf("LABEL $toStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\nDEFVAR LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $intToStr LF@type string@int\n") < 0)
+    {
+        return false;
+    }
+    if (printf("FLOAT2STR LF@str LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $toStr_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $intToStr\n") < 0)
+    {
+        return false;
+    }
+    if (printf("INT2STR LF@str LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $toStr_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@str\nPOPFRAME\nRETURN\n") < 0)
     {
         return false;
     }

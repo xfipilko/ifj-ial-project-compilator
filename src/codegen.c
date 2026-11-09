@@ -205,7 +205,7 @@ bool codegen_generate_expression(const AstExpr *expr)
     return codegen_emit_expression(expr);
 }
 
-bool codegen_emit_buildin_print(void)
+static bool codegen_emit_buildin_print(void)
 {
     if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
@@ -242,7 +242,7 @@ bool codegen_emit_buildin_print(void)
     return true;
 }
 
-bool codegen_emit_buildin_readInt(void)
+static bool codegen_emit_buildin_readInt(void)
 {
     if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
@@ -272,5 +272,34 @@ bool codegen_emit_buildin_readInt(void)
     {
         return false;
     }
+    return true;
+}
+static bool codegen_emit_buildin_strLength(void)
+{
+    if (printf("LABEL $strLength\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@str\nDEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+
     return true;
 }

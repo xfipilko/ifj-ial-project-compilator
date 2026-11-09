@@ -303,3 +303,36 @@ static bool codegen_emit_buildin_strLength(void)
 
     return true;
 }
+
+static bool codegen_emit_builtin_readDouble(void)
+{
+    if (printf("LABEL $readDouble\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("READ LF@val float\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $readDouble_ok LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("MOVE LF@val float@0x0p+0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $readDouble_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}

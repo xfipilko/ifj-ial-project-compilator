@@ -359,15 +359,40 @@ static bool codegen_emit_builtin_readLine(void)
     {
         return false;
     }
-    if (printf("JUMPIFNEQ $readLine_ok LF@val string@nil\n") < 0)
-    {
-        return false;
-    }
     if (printf("MOVE LF@val string@\n") < 0)
     {
         return false;
     }
     if (printf("LABEL $readLine_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_toInit(void)
+{
+    if (printf("LABEL $toInit\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DOUBLE2INT LF@res LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSH LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPFFRAME\nRETURN'n") < 0)
     {
         return false;
     }

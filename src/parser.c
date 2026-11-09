@@ -13,30 +13,37 @@
 #include <stdio.h>
 #include <string.h>
 
-/** Size of the buffer for a syntax error message */
+/** Velkost bufferu pre spravu o syntaktickej chybe */
 #define MESSAGE_MAX 256
 
 /**
- * @brief State of the parser passed to every parsing function
+ * @brief Nahliadne na dalsi token bez jeho spotrebovania, nasledujuce scanner_get_next_token ho vrati
+ * @param token Token na vyplnenie, kopia, ktoru vlastni volajuci
+ * @return ERR_OK pri uspechu, kod chyby pri lexikalnej chybe
+ */
+int scanner_peek_token(Token *token);
+
+/**
+ * @brief Stav parsera predavany kazdej parsovacej funkcii
  */
 typedef struct {
-    Token current; // Token the parser is looking at (one token lookahead)
+    Token current; // Token, na ktory sa parser pozera (lookahead jedneho tokenu)
 } Parser;
 
-/* ---------- Token helpers ---------- */
+/* ---------- Pomocne funkcie pre tokeny ---------- */
 
 /*
- * AI pomoc: Pomocná funkcia pre prevod typu tokenu na textový reťazec v chybových správach.
- * Nástroj/Model: Gemini 3.8 Flash - Antigravity
+ * AI pomoc: Pomocna funkcia pre prevod typu tokenu na textovy retazec v chybovych spravach.
+ * Nastroj/Model: Gemini 3.8 Flash - Antigravity
  * Prompt: "Pozri si v dokumentacii gramatika.md terminaly a tokeny v scanner.h. Potrebujem aby si pridal
  * staticku funkciu ktora pre pre konkretny token vrati jeho verziu ako string - potom do budeme chcem pouzit
  * v chybovych spravach ked nastane syntax chyba. Pouzi vsetky tekeny zo scannera a pri neznamemom vrat
  * unknown token"
  */
 /**
- * @brief Returns a readable name of a token type for error messages
- * @param type Token type to describe
- * @return Constant string with the token name
+ * @brief Vrati citatelny nazov typu tokenu pre chybove spravy
+ * @param type Typ tokenu na opis
+ * @return Konstantny retazec s nazvom tokenu
  */
 static const char *token_name(TokenType type) {
     switch (type) {
@@ -141,9 +148,9 @@ static const char *token_name(TokenType type) {
 }
 
 /**
- * @brief Reports a syntax error at the current token and terminates the compiler
- * @param p Parser state
- * @param what Description of what the grammar expects at this point
+ * @brief Ohlasi syntakticku chybu pri aktualnom tokene a ukonci prekladac
+ * @param p Stav parsera
+ * @param what Popis toho, co gramatika na tomto mieste ocakava
  */
 static void syntax_error(const Parser *p, const char *what) {
     char message[MESSAGE_MAX];
@@ -153,8 +160,8 @@ static void syntax_error(const Parser *p, const char *what) {
 }
 
 /**
- * @brief Frees the current token and reads the next one from the scanner
- * @param p Parser state
+ * @brief Uvolni aktualny token a nacita dalsi zo scannera
+ * @param p Stav parsera
  */
 static void advance(Parser *p) {
     token_free(&p->current);
@@ -165,8 +172,8 @@ static void advance(Parser *p) {
 }
 
 /*
- * AI pomoc: Pomocné funkcie pre kontrolu a posun tokenov v rekurzívnom zostupe.
- * Nástroj/Model: Gemini 3.8 Flash - Antigravity
+ * AI pomoc: Pomocne funkcie pre kontrolu a posun tokenov v rekurzivnom zostupe.
+ * Nastroj/Model: Gemini 3.8 Flash - Antigravity
  * Prompt: "Dobre, Do parser.c som dopisal syntax_error na hlasenie chyb a advance.
  * Teraz potrebujem doplnit tri pomocne funkcie pre rekurzivny zostup: 1.
  * check(p, type) - len zisti ci aktualny token sedi s typom a vrati bool. 2. accept(p, type) - ak sedi typ,
@@ -174,18 +181,18 @@ static void advance(Parser *p) {
  * nazvom ocakavaneho tokenu cez token_name. Vsetko static."
  */
 /**
- * @brief Checks the type of the current token without consuming it
- * @param p Parser state
- * @param type Expected token type
- * @return True if the current token has the given type
+ * @brief Skontroluje typ aktualneho tokenu bez jeho spotrebovania
+ * @param p Stav parsera
+ * @param type Ocakavany typ tokenu
+ * @return True, ak ma aktualny token dany typ
  */
 static bool check(const Parser *p, TokenType type) { return p->current.type == type; }
 
 /**
- * @brief Consumes the current token if it has the given type
- * @param p Parser state
- * @param type Expected token type
- * @return True if the token matched and was consumed
+ * @brief Spotrebuje aktualny token, ak ma dany typ
+ * @param p Stav parsera
+ * @param type Ocakavany typ tokenu
+ * @return True, ak token sedel a bol spotrebovany
  */
 static bool accept(Parser *p, TokenType type) {
     if (!check(p, type)) {
@@ -196,9 +203,9 @@ static bool accept(Parser *p, TokenType type) {
 }
 
 /**
- * @brief Consumes the current token, which must have the given type
- * @param p Parser state
- * @param type Required token type, a mismatch is a syntax error
+ * @brief Spotrebuje aktualny token, ktory musi mat dany typ
+ * @param p Stav parsera
+ * @param type Pozadovany typ tokenu, nezhoda je syntakticka chyba
  */
 static void expect(Parser *p, TokenType type) {
     if (!accept(p, type)) {
@@ -207,16 +214,16 @@ static void expect(Parser *p, TokenType type) {
 }
 
 /*
- * AI pomoc: Pomocná funkcia na detekciu začiatku výrazu podľa množiny First(expr).
- * Nástroj/Model: Gemini 3.8 Flash - Antigravity
+ * AI pomoc: Pomocna funkcia na detekciu zaciatku vyrazu podla mnoziny First(expr).
+ * Nastroj/Model: Gemini 3.8 Flash - Antigravity
  * Prompt: "Pozri sa do doc/ll_gramatika.md kde je First(expr). Dopln do parser.c funkciu
  * starts_expression(TokenType type), ktora vrati true ak dany token moze zacnat vyraz - cize identifikator,
  * int/double/string literaly, lava zatvorka a unarne plus a minus. Ostatne false."
  */
 /**
- * @brief Decides whether a token can start an expression, the set FIRST(<expr>)
- * @param type Token type to test
- * @return True if the token can be the first token of an expression
+ * @brief Rozhodne, ci token moze zacat vyraz, mnozina FIRST(<expr>)
+ * @param type Typ tokenu na otestovanie
+ * @return True, ak token moze byt prvym tokenom vyrazu
  */
 static bool starts_expression(TokenType type) {
     switch (type) {
@@ -233,18 +240,18 @@ static bool starts_expression(TokenType type) {
     }
 }
 
-/* ---------- Grammar rules ---------- */
+/* ---------- Pravidla gramatiky ---------- */
 
 /*
- * AI pomoc: Parsovanie prologu programu podľa pravidla 2 LL gramatiky.
- * Nástroj/Model: Gemini 3.8 Flash - Antigravity
+ * AI pomoc: Parsovanie prologu programu podla pravidla 2 LL gramatiky.
+ * Nastroj/Model: Gemini 3.8 Flash - Antigravity
  * Prompt: "Pozri si pravidlo 2 v doc/ll_gramatika.md pre prolog programu. Napis funkciu parse_prolog, ktora
  * podla neho overi povinnu postupnost import ifj26.* a koniec riadku pomocou nasich funkcii expect a check.
  * nazov identifikatora musi byt 'ifj26', inak syntax error."
  */
 /**
- * @brief Parses the mandatory prolog of the program (rule 2: <prolog> -> import id . * eol)
- * @param p Parser state
+ * @brief Spracuje povinny prolog programu (pravidlo 2: <prolog> -> import id . * eol)
+ * @param p Stav parsera
  */
 static void parse_prolog(Parser *p) {
     expect(p, TOKEN_KW_IMPORT);
@@ -259,17 +266,17 @@ static void parse_prolog(Parser *p) {
 }
 
 /*
- * AI pomoc: Pomocná funkcia pre prevod tokenu dátového typu na hodnotu AstType.
- * Nástroj/Model: Claude Code
+ * AI pomoc: Pomocna funkcia pre prevod tokenu datoveho typu na hodnotu AstType.
+ * Nastroj/Model: Claude Code
  * Prompt: "pozri do ast.h na enum AstType a do scanner.h na tokeny typov. dopis mi do parser.c
  * staticku funkciu parse_type(Parser *p), ktora cez switch skontroluje ci je aktualny token Int,
  * Double, String alebo Unit, zavola advance(p) a vrati prislusny AST_TYPE_*. ak tam pride iny token
  * tak zavolaj syntax_error s 'type'"
  */
 /**
- * @brief Parses a data type keyword (rules 14-17: <type> -> Int | Double | String | Unit)
- * @param p Parser state
- * @return Parsed AstType value
+ * @brief Spracuje klucove slovo datoveho typu (pravidla 14-17: <type> -> Int | Double | String | Unit)
+ * @param p Stav parsera
+ * @return Nacitana hodnota AstType
  */
 static AstType parse_type(Parser *p) {
     switch (p->current.type) {
@@ -292,9 +299,9 @@ static AstType parse_type(Parser *p) {
 }
 
 /**
- * @brief Parses a single formal parameter (rule 13: <param> -> id : <type>)
- * @param p Parser state
- * @return Newly allocated AstParam node
+ * @brief Spracuje jeden formalny parameter (pravidlo 13: <param> -> id : <type>)
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AstParam
  */
 static AstParam *parse_param(Parser *p) {
     if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
@@ -308,18 +315,18 @@ static AstParam *parse_param(Parser *p) {
 }
 
 /**
- * @brief Parses a parameter list (rules 9-12: <params> -> <param> <params_next> | eps)
- * @param p Parser state
- * @return Head of the linked list of parameters, or NULL if empty
+ * @brief Spracuje zoznam parametrov (pravidla 9-12: <params> -> <param> <params_next> | eps)
+ * @param p Stav parsera
+ * @return Zaciatok zretazeneho zoznamu parametrov, alebo NULL ak je prazdny
  */
 static AstParam *parse_params(Parser *p) {
     if (!check(p, TOKEN_IDENTIFIER)) {
-        return NULL; /* Rule 10: <params> -> eps */
+        return NULL; /* Pravidlo 10: <params> -> eps */
     }
     AstParam *head = parse_param(p);
     AstParam *tail = head;
 
-    /* Rules 11, 12: <params_next> -> , <param> <params_next> | eps */
+    /* Pravidla 11, 12: <params_next> -> , <param> <params_next> | eps */
     while (accept(p, TOKEN_COMMA)) {
         if (check(p, TOKEN_RPAREN)) {
             break;
@@ -331,9 +338,9 @@ static AstParam *parse_params(Parser *p) {
 }
 
 /**
- * @brief Parses an optional return type annotation (rules 18, 19: <ret_type> -> : <type> | eps)
- * @param p Parser state
- * @return Parsed return type, or AST_TYPE_NONE if omitted
+ * @brief Spracuje volitelnu anotaciu navratoveho typu (pravidla 18, 19: <ret_type> -> : <type> | eps)
+ * @param p Stav parsera
+ * @return Nacitany navratovy typ, alebo AST_TYPE_NONE ak je vynechany
  */
 static AstType parse_ret_type(Parser *p) {
     if (accept(p, TOKEN_COLON)) {
@@ -343,56 +350,208 @@ static AstType parse_ret_type(Parser *p) {
 }
 
 /**
- * @brief Decides whether a token can start an expression at the beginning of a line
- * @param type Token type to test
- * @return True if the token can start a statement expression (unary + and - are forbidden)
+ * @brief Rozhodne, ci token moze zacat vyraz na zaciatku riadku
+ * @param type Typ tokenu na otestovanie
+ * @return True, ak token moze zacat vyrazovy prikaz (unarne + a - su zakazane)
  */
 static bool starts_line_expression(TokenType type) {
     return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS;
 }
 
 /**
- * @brief Parses a single statement line in a block (rules 25, 29, 34: expression statement)
- * @param p Parser state
- * @return Newly allocated AstStmt node
+ * @brief Rozhodne, ci token moze zacat jednoduchy prikaz na zaciatku riadku
+ * @param type Typ tokenu na otestovanie
+ * @return True pre val, var, return a pre zaciatok vyrazoveho prikazu
  */
-static AstStmt *parse_stmt_line(Parser *p) {
-    if (!starts_line_expression(p->current.type)) {
-        syntax_error(p, "statement");
-    }
-    int line = p->current.line;
-    AstExpr *expr = parse_expression(&p->current);
-    expect(p, TOKEN_EOL);
+static bool starts_simple_stmt(TokenType type) {
+    return type == TOKEN_KW_VAL || type == TOKEN_KW_VAR || type == TOKEN_KW_RETURN ||
+           starts_line_expression(type);
+}
 
-    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
-    stmt->as.expr = expr;
+/**
+ * @brief Spracuje vyraz, ktory musi zacinat na aktualnom tokene
+ * @param p Stav parsera
+ * @return Strom vyrazu, token, ktory vyraz ukoncil, ostava ako aktualny token
+ */
+static AstExpr *parse_expr(Parser *p) {
+    if (!starts_expression(p->current.type)) {
+        syntax_error(p, "expression");
+    }
+    return parse_expression(&p->current);
+}
+
+/**
+ * @brief Spracuje volitelnu anotaciu typu premennej (pravidla 35, 36: <opt_type> -> : <type> | eps)
+ * @param p Stav parsera
+ * @return Nacitany typ, alebo AST_TYPE_NONE ak je vynechany
+ */
+static AstType parse_opt_type(Parser *p) {
+    if (accept(p, TOKEN_COLON)) {
+        return parse_type(p);
+    }
+    return AST_TYPE_NONE;
+}
+
+/**
+ * @brief Spracuje definiciu premennej (pravidla 30, 31: <simple_stmt> -> val|var id <opt_type> = <expr>)
+ * @param p Stav parsera, aktualny token je val alebo var
+ * @return Novo alokovany uzol AST_STMT_VARDEF
+ */
+static AstStmt *parse_var_def(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_VARDEF, p->current.line);
+    stmt->as.var_def.is_var = check(p, TOKEN_KW_VAR);
+    advance(p);
+
+    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
+        syntax_error(p, "variable name");
+    }
+    stmt->as.var_def.name = ast_strdup(p->current.value.str_val);
+    advance(p);
+
+    stmt->as.var_def.type = parse_opt_type(p);
+    expect(p, TOKEN_ASSIGN); /* inicializator je povinny */
+    stmt->as.var_def.init = parse_expr(p);
     return stmt;
 }
 
 /**
- * @brief Parses an indented block of statements (rules 22-24: <block> -> indent <stmt_line> <stmt_lines>
+ * @brief Spracuje prikaz return (pravidla 32, 37, 38: <simple_stmt> -> return <ret_value>)
+ * @param p Stav parsera, aktualny token je return
+ * @return Novo alokovany uzol AST_STMT_RETURN, jeho hodnota je NULL pre holy return
+ */
+static AstStmt *parse_return(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_RETURN, p->current.line);
+    advance(p);
+    if (starts_expression(p->current.type)) {
+        stmt->as.ret.value = parse_expression(&p->current); /* Pravidlo 37 */
+    } /* Pravidlo 38: holy return, ci je povoleny, rozhodne semanticka analyza */
+    return stmt;
+}
+
+/**
+ * @brief Zisti, ci token za aktualnym je znak priradenia
+ * @return True, ak je dalsi token '=', scanner si ho ponecha pre dalsi advance
+ */
+static bool next_is_assign(void) {
+    Token next;
+    int result = scanner_peek_token(&next);
+    if (result != ERR_OK) {
+        error_exit(result, "Reading of the next token failed");
+    }
+    bool is_assign = next.type == TOKEN_ASSIGN;
+    token_free(&next);
+    return is_assign;
+}
+
+/**
+ * @brief Spracuje priradenie alebo vyrazovy prikaz (pravidla 33, 34)
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AST_STMT_ASSIGN alebo AST_STMT_EXPR
+ */
+static AstStmt *parse_assign_or_expr(Parser *p) {
+    int line = p->current.line;
+
+    /* Pravidlo 33: <simple_stmt> -> id = <expr>, jedine miesto, kde treba vidiet este jeden token */
+    if (check(p, TOKEN_IDENTIFIER) && next_is_assign()) {
+        AstStmt *stmt = ast_stmt_new(AST_STMT_ASSIGN, line);
+        stmt->as.assign.name = ast_strdup(p->current.value.str_val);
+        advance(p); /* identifikator */
+        advance(p); /* = */
+        stmt->as.assign.value = parse_expr(p);
+        return stmt;
+    }
+
+    /* Pravidlo 34: <simple_stmt> -> <expr> */
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
+    stmt->as.expr = parse_expression(&p->current);
+    return stmt;
+}
+
+/**
+ * @brief Spracuje jednoduchy prikaz (pravidla 30-34: val, var, return, priradenie alebo vyraz)
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AstStmt
+ */
+static AstStmt *parse_simple_stmt(Parser *p) {
+    switch (p->current.type) {
+    case TOKEN_KW_VAL:
+    case TOKEN_KW_VAR:
+        return parse_var_def(p);
+    case TOKEN_KW_RETURN:
+        return parse_return(p);
+    default:
+        return parse_assign_or_expr(p);
+    }
+}
+
+static AstStmt *parse_stmt_line(Parser *p);
+
+/**
+ * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
+ * @param p Stav parsera
+ * @return Prikazy, ktore nasleduju na tom istom riadku za bodkociarkou, alebo NULL
+ */
+static AstStmt *parse_line_rest(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return NULL; /* Pravidlo 29 */
+    }
+    if (!accept(p, TOKEN_SEMICOLON)) { /* Pravidlo 28 */
+        syntax_error(p, "end of line or ';'");
+    }
+    if (accept(p, TOKEN_EOL)) {
+        return NULL; /* Bodkociarka tesne pred koncom riadku sa prijme (R2) */
+    }
+    return parse_stmt_line(p);
+}
+
+/**
+ * @brief Spracuje jeden logicky riadok bloku (pravidla 25, 28, 29: <stmt_line> -> <simple_stmt> <line_rest>)
+ * @param p Stav parsera
+ * @return Prvy prikaz riadku, prikazy oddelene ';' su zretazene cez next
+ */
+static AstStmt *parse_stmt_line(Parser *p) {
+    if (!starts_simple_stmt(p->current.type)) {
+        syntax_error(p, "statement");
+    }
+    AstStmt *stmt = parse_simple_stmt(p);
+    stmt->next = parse_line_rest(p);
+    return stmt;
+}
+
+/**
+ * @brief Najde posledny prikaz retaze
+ * @param stmt Prvy prikaz retaze, nie NULL
+ * @return Posledny prikaz retaze
+ */
+static AstStmt *last_stmt(AstStmt *stmt) {
+    while (stmt->next != NULL) {
+        stmt = stmt->next;
+    }
+    return stmt;
+}
+
+/**
+ * @brief Spracuje odsadeny blok prikazov (pravidla 22-24: <block> -> indent <stmt_line> <stmt_lines>
  * dedent)
- * @param p Parser state
- * @return Head of the linked list of statements in the block
+ * @param p Stav parsera
+ * @return Zaciatok zretazeneho zoznamu prikazov v bloku
  */
 static AstStmt *parse_block(Parser *p) {
     expect(p, TOKEN_BLOCK_BEG);
 
     AstStmt *head = parse_stmt_line(p);
-    AstStmt *tail = head;
+    AstStmt *tail = last_stmt(head); /* riadok s bodkociarkami da viac prikazov */
 
     /*
-     * AI pomoc: Doplnenie cyklu pre zreťazenie príkazov vo viacriadkovom bloku.
-     * Nástroj/Model: Claude Code
+     * AI pomoc: Doplnenie cyklu pre zretazenie prikazov vo viacriadkovom bloku.
+     * Nastroj/Model: Claude Code
      * Prompt: "mam rozpisany parse_block v parser.c kde uz kontrolujem BLOCK_BEG a nacitam prvy
      * prikaz do head. dopln mi tam cyklus ktory bude volat parse_stmt_line kym nepride BLOCK_END
      * alebo EOF a pripajat prikazy na koniec zoznamu cez tail pointer, a na konci skontroluj BLOCK_END"
      */
     while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
         tail->next = parse_stmt_line(p);
-        while (tail->next != NULL) {
-            tail = tail->next;
-        }
+        tail = last_stmt(tail->next);
     }
 
     expect(p, TOKEN_BLOCK_END);
@@ -400,18 +559,18 @@ static AstStmt *parse_block(Parser *p) {
 }
 
 /**
- * @brief Parses a function body (rules 20, 21: <func_body> -> eol <block> | <expr> eol)
- * @param p Parser state
- * @return First statement of the function body (never NULL)
+ * @brief Spracuje telo funkcie (pravidla 20, 21: <func_body> -> eol <block> | <expr> eol)
+ * @param p Stav parsera
+ * @return Prvy prikaz tela funkcie (nikdy NULL)
  */
 static AstStmt *parse_func_body(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
-        return parse_block(p); /* Rule 20: <func_body> -> eol <block> */
+        return parse_block(p); /* Pravidlo 20: <func_body> -> eol <block> */
     }
     if (!starts_expression(p->current.type)) {
         syntax_error(p, "function body");
     }
-    /* Rule 21: <func_body> -> <expr> eol */
+    /* Pravidlo 21: <func_body> -> <expr> eol */
     int line = p->current.line;
     AstExpr *expr = parse_expression(&p->current);
     expect(p, TOKEN_EOL);
@@ -422,16 +581,16 @@ static AstStmt *parse_func_body(Parser *p) {
 }
 
 /**
- * @brief Parses a function definition (rules 5, 6: <def> -> [@main <opt_eol>] def id ( <params> ) <ret_type>
+ * @brief Spracuje definiciu funkcie (pravidla 5, 6: <def> -> [@main <opt_eol>] def id ( <params> ) <ret_type>
  * = <func_body>)
- * @param p Parser state
- * @return Newly allocated AstFunc node
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AstFunc
  */
 static AstFunc *parse_def(Parser *p) {
     bool is_main = false;
     if (accept(p, TOKEN_AT_MAIN)) {
         is_main = true;
-        accept(p, TOKEN_EOL); /* Rules 7, 8: <opt_eol> -> eol | eps */
+        accept(p, TOKEN_EOL); /* Pravidla 7, 8: <opt_eol> -> eol | eps */
         expect(p, TOKEN_KW_DEF);
     } else if (!accept(p, TOKEN_KW_DEF)) {
         syntax_error(p, "'def' or '@main'");
@@ -455,9 +614,10 @@ static AstFunc *parse_def(Parser *p) {
 }
 
 /**
- * @brief Parses all top-level definitions until EOF (rules 3, 4: <top_list> -> <def> <top_list> | eps)
- * @param p Parser state
- * @param program Target AST program node
+ * @brief Spracuje vsetky definicie na najvyssej urovni az do EOF (pravidla 3, 4: <top_list> -> <def>
+ * <top_list> | eps)
+ * @param p Stav parsera
+ * @param program Cielovy uzol programu AST
  */
 static void parse_top_list(Parser *p, AstProgram *program) {
     AstFunc *tail = NULL;
@@ -472,7 +632,7 @@ static void parse_top_list(Parser *p, AstProgram *program) {
     }
 }
 
-/* Rule 1: <program> -> <prolog> <top_list> */
+/* Pravidlo 1: <program> -> <prolog> <top_list> */
 AstProgram *parser_parse(void) {
     Parser p = {0};
     advance(&p);

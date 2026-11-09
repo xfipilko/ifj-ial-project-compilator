@@ -8,19 +8,19 @@
 
 #include <stdbool.h>
 
-/* ---------- Types ---------- */
+/* ---------- Typy ---------- */
 
-/** Data types. AST_TYPE_NONE means "not written in the source / not known yet". */
+/** Datove typy. AST_TYPE_NONE znamena "v zdrojaku nenapisane / zatial nezname" */
 typedef enum {
     AST_TYPE_NONE,
     AST_TYPE_INT,
     AST_TYPE_DOUBLE,
     AST_TYPE_STRING,
     AST_TYPE_UNIT,
-    AST_TYPE_BOOL /* result of a comparison, not a declarable type in the base assignment */
+    AST_TYPE_BOOL /* vysledok porovnania, v zakladnom zadani nie je deklarovatelny typ */
 } AstType;
 
-/* ---------- Expressions ---------- */
+/* ---------- Vyrazy ---------- */
 
 typedef enum {
     AST_OP_ADD,
@@ -33,16 +33,16 @@ typedef enum {
     AST_OP_GTE,
     AST_OP_EQ,
     AST_OP_NEQ,
-    AST_OP_NEG, /* unary minus */
-    AST_OP_POS  /* unary plus */
+    AST_OP_NEG, /* unarne minus */
+    AST_OP_POS  /* unarne plus */
 } AstOp;
 
 typedef enum {
-    AST_EXPR_INT,    /* Int literal */
-    AST_EXPR_DOUBLE, /* Double literal */
-    AST_EXPR_STRING, /* String literal */
-    AST_EXPR_UNIT,   /* the literal () */
-    AST_EXPR_ID,     /* variable name */
+    AST_EXPR_INT,    /* literal typu Int */
+    AST_EXPR_DOUBLE, /* literal typu Double */
+    AST_EXPR_STRING, /* literal typu String */
+    AST_EXPR_UNIT,   /* literal () */
+    AST_EXPR_ID,     /* nazov premennej */
     AST_EXPR_UNARY,  /* -a, +a */
     AST_EXPR_BINARY, /* a + b, a < b, ... */
     AST_EXPR_CALL    /* f(arg1, arg2) */
@@ -52,8 +52,8 @@ typedef struct AstExpr AstExpr;
 
 struct AstExpr {
     AstExprKind kind;
-    int line;     /* source line, used in error messages */
-    AstType type; /* filled in by semantic analysis, AST_TYPE_NONE until then */
+    int line;     /* riadok v zdrojaku, pouziva sa v chybovych hlaseniach */
+    AstType type; /* vyplni semanticka analyza, dovtedy AST_TYPE_NONE */
     union {
         int int_val;
         double double_val;
@@ -71,12 +71,12 @@ struct AstExpr {
         struct {
             char *name;
             AstExpr *args;
-        } call; /* args: first argument, others via next */
+        } call; /* args: prvy argument, ostatne cez next */
     } as;
-    AstExpr *next; /* next argument in a call, NULL otherwise */
+    AstExpr *next; /* dalsi argument volania, inak NULL */
 };
 
-/* ---------- Statements ---------- */
+/* ---------- Prikazy ---------- */
 
 typedef enum {
     AST_STMT_VARDEF, /* val / var */
@@ -84,7 +84,7 @@ typedef enum {
     AST_STMT_RETURN,
     AST_STMT_IF,
     AST_STMT_WHILE,
-    AST_STMT_EXPR /* expression or call used as a statement */
+    AST_STMT_EXPR /* vyraz alebo volanie pouzite ako prikaz */
 } AstStmtKind;
 
 typedef struct AstStmt AstStmt;
@@ -105,7 +105,7 @@ struct AstStmt {
         } assign;
         struct {
             AstExpr *value;
-        } ret; /* value is NULL for a bare "return" */
+        } ret; /* value je NULL pre holy "return" */
         struct {
             AstExpr *cond;
             AstStmt *then_block;
@@ -117,10 +117,10 @@ struct AstStmt {
         } while_stmt;
         AstExpr *expr;
     } as;
-    AstStmt *next; /* next statement in the same block, NULL for the last one */
+    AstStmt *next; /* dalsi prikaz v tom istom bloku, pre posledny NULL */
 };
 
-/* ---------- Functions and program ---------- */
+/* ---------- Funkcie a program ---------- */
 
 typedef struct AstParam {
     char *name;
@@ -130,57 +130,57 @@ typedef struct AstParam {
 
 typedef struct AstFunc {
     char *name;
-    AstParam *params; /* NULL for () */
-    AstType ret_type; /* AST_TYPE_NONE if not written in the header */
-    bool is_main;     /* annotated with @main */
-    AstStmt *body;    /* first statement, never NULL */
+    AstParam *params; /* NULL pre () */
+    AstType ret_type; /* AST_TYPE_NONE, ak nie je uvedeny v hlavicke */
+    bool is_main;     /* oznacena anotaciou @main */
+    AstStmt *body;    /* prvy prikaz, nikdy NULL */
     int line;
     struct AstFunc *next;
 } AstFunc;
 
 typedef struct {
-    AstFunc *functions; /* first function, others via next */
+    AstFunc *functions; /* prva funkcia, ostatne cez next */
 } AstProgram;
 
-/* ---------- Functions ---------- */
+/* ---------- Funkcie ---------- */
 
-/** Allocates a zeroed expression node. Terminates through error_exit (99) when malloc fails. */
+/** Alokuje vynulovany uzol vyrazu. Pri zlyhani malloc skonci cez error_exit (99) */
 AstExpr *ast_expr_new(AstExprKind kind, int line);
 
-/** Allocates a zeroed statement node. Terminates through error_exit (99) when malloc fails. */
+/** Alokuje vynulovany uzol prikazu. Pri zlyhani malloc skonci cez error_exit (99) */
 AstStmt *ast_stmt_new(AstStmtKind kind, int line);
 
-/** Frees the whole tree including all strings. */
+/** Uvolni cely strom vratane vsetkych retazcov */
 void ast_program_free(AstProgram *program);
 
-/** Prints the tree to stderr in a readable form (for debugging). */
+/** Vypise strom na stderr v citatelnej podobe (na ladenie) */
 void ast_print(const AstProgram *program);
 
 /**
- * @brief Duplicates a string using heap allocation
- * @param text Source string to duplicate
- * @return Pointer to newly allocated string copy
+ * @brief Skopiruje retazec do dynamicky alokovanej pamate
+ * @param text Povodny retazec na skopirovanie
+ * @return Ukazovatel na novo alokovanu kopiu retazca
  */
 char *ast_strdup(const char *text);
 
 /**
- * @brief Allocates and initializes a new program node
- * @return Pointer to allocated AstProgram node
+ * @brief Alokuje a inicializuje novy uzol programu
+ * @return Ukazovatel na alokovany uzol AstProgram
  */
 AstProgram *ast_program_new(void);
 
 /**
- * @brief Allocates and initializes a new function node
- * @param name Function name
- * @param line Line number in source code
- * @return Pointer to allocated AstFunc node
+ * @brief Alokuje a inicializuje novy uzol funkcie
+ * @param name Nazov funkcie
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstFunc
  */
 AstFunc *ast_func_new(const char *name, int line);
 
 /**
- * @brief Allocates and initializes a new parameter node
- * @param name Parameter name
- * @param type Parameter data type
- * @return Pointer to allocated AstParam node
+ * @brief Alokuje a inicializuje novy uzol parametra
+ * @param name Nazov parametra
+ * @param type Datovy typ parametra
+ * @return Ukazovatel na alokovany uzol AstParam
  */
 AstParam *ast_param_new(const char *name, AstType type);

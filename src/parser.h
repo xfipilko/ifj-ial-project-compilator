@@ -9,10 +9,10 @@
 #include "ast.h"
 
 /**
- * Parses the whole program read by the scanner and builds its syntax tree.
- * Scanner must be initialized (scanner_init) before the call.
- * On a syntax error the compiler terminates through error_exit (code 2),
- * so a returned pointer is always a valid tree.
- * @return Root of the syntax tree (the caller frees it).
+ * Spracuje cely program nacitany scannerom a vytvori jeho syntakticky strom
+ * Pred volanim musi byt scanner inicializovany (scanner_init)
+ * Pri syntaktickej chybe sa prekladac ukonci cez error_exit (kod 2),
+ * takze vrateny ukazovatel je vzdy platny strom
+ * @return Koren syntaktickeho stromu (uvolni ho volajuci)
  */
 AstProgram *parser_parse(void);

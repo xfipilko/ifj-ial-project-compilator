@@ -12,10 +12,10 @@
 #include <string.h>
 
 /**
- * @brief Allocates and initializes a new expression node
- * @param kind Kind of expression node to create
- * @param line Line number in source code
- * @return Pointer to allocated AstExpr node
+ * @brief Alokuje a inicializuje novy uzol vyrazu
+ * @param kind Druh uzla vyrazu, ktory sa ma vytvorit
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExpr
  */
 AstExpr *ast_expr_new(AstExprKind kind, int line) {
     AstExpr *expr = calloc(1, sizeof(AstExpr));
@@ -29,10 +29,10 @@ AstExpr *ast_expr_new(AstExprKind kind, int line) {
 }
 
 /**
- * @brief Allocates and initializes a new statement node
- * @param kind Kind of statement node to create
- * @param line Line number in source code
- * @return Pointer to allocated AstStmt node
+ * @brief Alokuje a inicializuje novy uzol prikazu
+ * @param kind Druh uzla prikazu, ktory sa ma vytvorit
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstStmt
  */
 AstStmt *ast_stmt_new(AstStmtKind kind, int line) {
     AstStmt *stmt = calloc(1, sizeof(AstStmt));
@@ -45,9 +45,9 @@ AstStmt *ast_stmt_new(AstStmtKind kind, int line) {
 }
 
 /**
- * @brief Duplicates a string using heap allocation
- * @param text Source string to duplicate
- * @return Pointer to newly allocated string copy
+ * @brief Skopiruje retazec do dynamicky alokovanej pamate
+ * @param text Povodny retazec na skopirovanie
+ * @return Ukazovatel na novo alokovanu kopiu retazca
  */
 char *ast_strdup(const char *text) {
     if (text == NULL) {
@@ -63,8 +63,8 @@ char *ast_strdup(const char *text) {
 }
 
 /**
- * @brief Allocates and initializes a new program node
- * @return Pointer to allocated AstProgram node
+ * @brief Alokuje a inicializuje novy uzol programu
+ * @return Ukazovatel na alokovany uzol AstProgram
  */
 AstProgram *ast_program_new(void) {
     AstProgram *program = calloc(1, sizeof(AstProgram));
@@ -75,10 +75,10 @@ AstProgram *ast_program_new(void) {
 }
 
 /**
- * @brief Allocates and initializes a new function node
- * @param name Function name
- * @param line Line number in source code
- * @return Pointer to allocated AstFunc node
+ * @brief Alokuje a inicializuje novy uzol funkcie
+ * @param name Nazov funkcie
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstFunc
  */
 AstFunc *ast_func_new(const char *name, int line) {
     AstFunc *func = calloc(1, sizeof(AstFunc));
@@ -92,10 +92,10 @@ AstFunc *ast_func_new(const char *name, int line) {
 }
 
 /**
- * @brief Allocates and initializes a new parameter node
- * @param name Parameter name
- * @param type Parameter data type
- * @return Pointer to allocated AstParam node
+ * @brief Alokuje a inicializuje novy uzol parametra
+ * @param name Nazov parametra
+ * @param type Datovy typ parametra
+ * @return Ukazovatel na alokovany uzol AstParam
  */
 AstParam *ast_param_new(const char *name, AstType type) {
     AstParam *param = calloc(1, sizeof(AstParam));
@@ -107,7 +107,7 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-/* ---------- Memory cleanup helpers ---------- */
+/* ---------- Pomocne funkcie na uvolnenie pamate ---------- */
 
 static void free_expr(AstExpr *expr);
 static void free_expr_list(AstExpr *expr);
@@ -117,8 +117,8 @@ static void free_params(AstParam *param);
 static void free_func(AstFunc *func);
 
 /**
- * @brief Frees a single expression node and its subtrees
- * @param expr Expression node to free
+ * @brief Uvolni jeden uzol vyrazu a jeho podstromy
+ * @param expr Uzol vyrazu na uvolnenie
  */
 static void free_expr(AstExpr *expr) {
     if (expr == NULL) {
@@ -151,8 +151,8 @@ static void free_expr(AstExpr *expr) {
 }
 
 /**
- * @brief Frees a linked list of expressions
- * @param expr First expression in list
+ * @brief Uvolni zretazeny zoznam vyrazov
+ * @param expr Prvy vyraz v zozname
  */
 static void free_expr_list(AstExpr *expr) {
     while (expr != NULL) {
@@ -163,8 +163,8 @@ static void free_expr_list(AstExpr *expr) {
 }
 
 /**
- * @brief Frees a single statement node and its nested components
- * @param stmt Statement node to free
+ * @brief Uvolni jeden uzol prikazu a jeho vnorene casti
+ * @param stmt Uzol prikazu na uvolnenie
  */
 static void free_stmt(AstStmt *stmt) {
     if (stmt == NULL) {
@@ -199,8 +199,8 @@ static void free_stmt(AstStmt *stmt) {
 }
 
 /**
- * @brief Frees a linked list of statements
- * @param stmt First statement in list
+ * @brief Uvolni zretazeny zoznam prikazov
+ * @param stmt Prvy prikaz v zozname
  */
 static void free_stmt_list(AstStmt *stmt) {
     while (stmt != NULL) {
@@ -211,8 +211,8 @@ static void free_stmt_list(AstStmt *stmt) {
 }
 
 /**
- * @brief Frees a linked list of function parameters
- * @param param First parameter in list
+ * @brief Uvolni zretazeny zoznam parametrov funkcie
+ * @param param Prvy parameter v zozname
  */
 static void free_params(AstParam *param) {
     while (param != NULL) {
@@ -224,8 +224,8 @@ static void free_params(AstParam *param) {
 }
 
 /**
- * @brief Frees a function node, its parameters, and body statements
- * @param func Function node to free
+ * @brief Uvolni uzol funkcie, jej parametre a prikazy tela
+ * @param func Uzol funkcie na uvolnenie
  */
 static void free_func(AstFunc *func) {
     if (func == NULL) {
@@ -238,8 +238,8 @@ static void free_func(AstFunc *func) {
 }
 
 /**
- * @brief Frees the whole syntax tree including all functions and statements
- * @param program Program root to free
+ * @brief Uvolni cely syntakticky strom vratane vsetkych funkcii a prikazov
+ * @param program Koren programu na uvolnenie
  */
 void ast_program_free(AstProgram *program) {
     if (program == NULL) {
@@ -254,7 +254,7 @@ void ast_program_free(AstProgram *program) {
     free(program);
 }
 
-/* ---------- Debug print helpers ---------- */
+/* ---------- Pomocne funkcie na ladiaci vypis ---------- */
 
 static void print_indent(int depth);
 static const char *type_to_string(AstType type);
@@ -263,8 +263,8 @@ static void print_expr(const AstExpr *expr, int depth);
 static void print_stmt_list(const AstStmt *stmt, int depth);
 
 /**
- * @brief Prints spaces for tree indentation
- * @param depth Indentation level
+ * @brief Vypise medzery na odsadenie stromu
+ * @param depth Uroven odsadenia
  */
 static void print_indent(int depth) {
     for (int i = 0; i < depth; i++) {
@@ -273,9 +273,9 @@ static void print_indent(int depth) {
 }
 
 /**
- * @brief Converts AST data type to human-readable string
- * @param type Data type to convert
- * @return String representation of data type
+ * @brief Prevedie datovy typ AST na citatelny retazec
+ * @param type Datovy typ na prevod
+ * @return Textova podoba datoveho typu
  */
 static const char *type_to_string(AstType type) {
     switch (type) {
@@ -296,9 +296,9 @@ static const char *type_to_string(AstType type) {
 }
 
 /**
- * @brief Converts AST operator to human-readable string
- * @param op Operator to convert
- * @return String representation of operator
+ * @brief Prevedie operator AST na citatelny retazec
+ * @param op Operator na prevod
+ * @return Textova podoba operatora
  */
 static const char *op_to_string(AstOp op) {
     switch (op) {
@@ -331,9 +331,9 @@ static const char *op_to_string(AstOp op) {
 }
 
 /**
- * @brief Prints an expression and its children to stderr
- * @param expr Expression to print
- * @param depth Current indentation depth
+ * @brief Vypise vyraz a jeho potomkov na stderr
+ * @param expr Vyraz na vypis
+ * @param depth Aktualna hlbka odsadenia
  */
 static void print_expr(const AstExpr *expr, int depth) {
     if (expr == NULL) {
@@ -377,9 +377,9 @@ static void print_expr(const AstExpr *expr, int depth) {
 }
 
 /**
- * @brief Prints a list of statements to stderr
- * @param stmt First statement to print
- * @param depth Current indentation depth
+ * @brief Vypise zoznam prikazov na stderr
+ * @param stmt Prvy prikaz na vypis
+ * @param depth Aktualna hlbka odsadenia
  */
 static void print_stmt_list(const AstStmt *stmt, int depth) {
     while (stmt != NULL) {
@@ -435,8 +435,8 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
 }
 
 /**
- * @brief Prints the entire syntax tree to stderr
- * @param program Program root node to print
+ * @brief Vypise cely syntakticky strom na stderr
+ * @param program Koren programu na vypis
  */
 void ast_print(const AstProgram *program) {
     if (program == NULL) {

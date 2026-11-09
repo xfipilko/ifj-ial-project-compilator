@@ -38,6 +38,7 @@ typedef enum {
     AST_EXPR_UNARY,  /* -a, +a */
     AST_EXPR_BINARY, /* a + b, a < b, ... */
     AST_EXPR_CALL    /* f(arg1, arg2) */
+    AST_EXPR_MEMEBER /* access through a dot (object.člen) - expansion */
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;
@@ -54,6 +55,7 @@ struct AstExpr {
         struct { AstOp op; AstExpr *operand; } unary;
         struct { AstOp op; AstExpr *left; AstExpr *right; } binary;
         struct { char *name; AstExpr *args; } call; /* args: first argument, others via next */
+        struct { AstExpr *object; char *member_name;} member; //expansion for .člen
     } as;
     AstExpr *next; /* next argument in a call, NULL otherwise */
 };
@@ -66,6 +68,7 @@ typedef enum {
     AST_STMT_RETURN,
     AST_STMT_IF,
     AST_STMT_WHILE,
+    AST_STMT_FOR, /* Added for for expansion*/
     AST_STMT_EXPR /* expression or call used as a statement */
 } AstStmtKind;
 
@@ -80,6 +83,8 @@ struct AstStmt {
         struct { AstExpr *value; } ret; /* value is NULL for a bare "return" */
         struct { AstExpr *cond; AstStmt *then_block; AstStmt *else_block; } if_stmt;
         struct { AstExpr *cond; AstStmt *body; } while_stmt;
+
+        struct {char *var_name; AstExpr *start_expr; AstStmt *body;} for_stmt;
         AstExpr *expr;
     } as;
     AstStmt *next; /* next statement in the same block, NULL for the last one */

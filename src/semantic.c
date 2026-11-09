@@ -63,6 +63,8 @@ int semantic_check_node(AstStmt *stmt, SymTable *scope, AstType expected_return_
             return semantic_check_if(stmt, scope, expected_return_type);
         case AST_STMT_WHILE: 
             return semantic_check_while(stmt, scope, expected_return_type);
+        case AST_STMT_FOR:
+            return semantic_check_for(stmt, scope, expected_return_type);
         case AST_STMT_EXPR:
             semantic_check_expr(stmt->as.expr, scope);
             return 0;
@@ -197,6 +199,47 @@ int semantic_check_while(AstStmt *stmt, SymTable *scope, AstType expected_return
     return 0;
 }
 
+int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
+    if(stmt == NULL){
+        return 0;
+    }
+
+    if(stmt->as.for_stmt.start_expr != NULL){
+        AstExpr *start_val = stmt->as.for_stmt.start_expr;
+        AstType start_type = semantic_check_expr(start_val, scope);
+
+        if(start_type == AST_TYPE_NONE){
+            return 1;
+        }
+    }
+
+    SymTable *for_scope = symtable_init();
+
+    SymbolData var_data;
+    var_data.name = stmt->as.for_stmt.var_name;
+    var_data.type = AST_TYPE_INT;
+    var_data.is_const = false;
+    var_data.is_initialized = true;
+
+    bool inserted = symtable_insert(for_scope, stmt->as.for_stmt.var_name, var_data);
+    if(!inserted){
+        return 1;
+    }
+
+    AstStmt *current_body = stmt->as.for_stmt.body;
+    while(current_body != NULL){
+        int check_res = semantic_check_node(current_body, for_scope, expected_return_type);
+        if(check_res != 0){
+            return check_res;
+        }
+        current_body = current_body->next;
+    }
+
+    symtable_free(for_scope);
+    
+    return 0;
+}
+
 int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_return_type){
     if(stmt == NULL){
         return 0;
@@ -219,6 +262,41 @@ int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_retur
     }
 
     return 0;
+}
+
+AstType semantic_check_binary(AstExpr *expr, SymTable *scope){
+    if(expr == NULL){
+        return AST_TYPE_NONE;
+    }
+
+    AstType left_type = semantic_check_expr(expr->as.binary.left, scope);
+    AstType right_type = semantic_check_expr(expr->as.binary.right, scope);
+
+    //semantic error
+    if(left_type != right_type){
+        return AST_TYPE_NONE;
+    }
+
+    switch (expr->as.binary.op){
+        //comparable operations (returns BOOLEAN)
+        case AST_OP_LT:
+        case AST_OP_LTE:
+        case AST_OP_GT:
+        case AST_OP_GTE:
+        case AST_OP_EQ:
+        case AST_OP_NEQ:
+            return expr->type = AST_TYPE_BOOL;
+        
+        //aritmetic operations (returns Type(INT, DOUBLE ...))
+        case AST_OP_ADD:
+        case AST_OP_SUB:
+        case AST_OP_MUL:
+        case AST_OP_DIV:
+            return expr->type = left_type;
+
+        default: 
+            return AST_TYPE_NONE;
+    }
 }
 
 AstType semantic_check_expr(AstExpr *expr, SymTable *scope){
@@ -245,9 +323,11 @@ AstType semantic_check_expr(AstExpr *expr, SymTable *scope){
         case AST_EXPR_UNARY:
             return AST_TYPE_NONE;
         case AST_EXPR_BINARY:
-            return AST_TYPE_NONE;
+            return semantic_check_binary(expr, scope);
         case AST_EXPR_CALL:
             return semantic_check_call(expr, scope);
+        case AST_EXPR_MEMBER:
+            return semantic_check_member(expr, scope);
         default:
             return AST_TYPE_NONE;
     }
@@ -263,4 +343,17 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope){
         return call->type = func_name->type;
     }
     return AST_TYPE_NONE;
+}
+
+AstType semantic_check_member(AstExpr *expr, SymTable *scope){
+    if(expr == NULL){
+        return AST_TYPE_NONE;
+    }
+
+    AstType obj_type = semantic_check_expr(expr->as.member.object, scope);
+    if(obj_type == AST_TYPE_NONE){
+        return AST_TYPE_NONE;
+    }
+
+    return expr->type = AST_TYPE_NONE;
 }

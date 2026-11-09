@@ -8,14 +8,28 @@
 #include <stdio.h>
 #include "ast.h"
 
-bool codegen_init(void)
+bool codegen_init(const char *main_function_name)
 {
-    if (fputs(".IFJcode26\n", stdout) == EOF)
+    if (main_function_name == NULL)
+    {
+        return false;
+    }
+    if (printf(".IFJcode26\nJUMP $%s\n", main_function_name) < 0)
     {
         return false;
     }
     return fflush(stdout) != EOF;
 }
+
+bool codegen_end(void)
+{
+    if (printf("LABLE $end_of_program\nEXIT int@0\n") < 0)
+    {
+        return false;
+    }
+    return fflush(stdout) != EOF;
+}
+
 /**
  * @brief Kontroluje, ci je dany vyraz podporovany generatorom kodu.
  * @param expr Ukazovatel na vyraz.
@@ -75,6 +89,11 @@ static bool codegen_expression_is_supported(const AstExpr *expr)
     }
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre dany vyraz.
+ * @param expr Ukazovatel na vyraz.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_expression(const AstExpr *expr)
 {
     if (expr == NULL)
@@ -184,4 +203,41 @@ bool codegen_generate_expression(const AstExpr *expr)
         return false;
     }
     return codegen_emit_expression(expr);
+}
+
+bool codegen_emit_buildin_print(void)
+{
+    if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\n DEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $print_nil LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("WRITE LF@val\n JUMP $print_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $print_nil\nWRITE string@()\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $print_end\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
 }

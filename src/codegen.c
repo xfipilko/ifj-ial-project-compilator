@@ -447,3 +447,96 @@ static bool codegen_emit_builtin_toStr(void)
     }
     return true;
 }
+
+static bool codegen_emit_builtin_subStr(void)
+{
+    if (printf("LABEL $subStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@end\nDEFVAR LF@start\nDEFVAR LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@res\nMOVE LF@res string@\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@cnt\nMOVE LF@cnt LF@start\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@char\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $subStr_end LF@start int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $subStr_end LF@end int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@start LF@end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@start LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_end LF@start LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@end LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_loop\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_endOK LF@cnt LF@end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("GETCHAR LF@char LF@val LF@cnt\n") < 0)
+    {
+        return false;
+    }
+    if (printf("CONCAT LF@res LF@res LF@char\n") < 0)
+    {
+        return false;
+    }
+    if (printf("ADD LF@cnt LF@cnt int@1\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $subStr_loop\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_end\nMOVE LF@res nil@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_endOK\nPUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}

@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
 
 //====================================================================================================
 // Deklaracia statickych premennych pre zdrojovy subor a aktualny riadok
@@ -284,10 +285,10 @@ int scanner_get_next_token(Token *token) {
                     str_add_char(&token_buffer, (char)next);
                     state = STATE_DOUBLE_FRAC;
                     break;
-                    ungetc(next, source_file);
-                    token->type = TOKEN_DOT;
-                    return 0;
                 }
+                ungetc(next, source_file);
+                token->type = TOKEN_DOT;
+                return 0;
             }
             //==================================================
             // 7 Retazce a viacriadkove retazce
@@ -390,9 +391,11 @@ int scanner_get_next_token(Token *token) {
                 ungetc(next, source_file);
                 ungetc(lexeme, source_file);
                 token->type = TOKEN_INT_LIT;
-                token->value.long_val = (long)(&token_buffer);
+                // Opravena syntax, prevod string to long
+                token->value.long_val = strtol(token_buffer.data, NULL, 10);
                 return 0;
             }
+            // Exponent (12e3)
             if (lexeme == 'e' || lexeme == 'E') {
                 str_add_char(&token_buffer, (char)lexeme);
                 state = STATE_DOUBLE_EXP;
@@ -402,7 +405,8 @@ int scanner_get_next_token(Token *token) {
             // Cokolvek ine znamena koniec
             ungetc(lexeme, source_file);
             token->type = TOKEN_INT_LIT;
-            token->value.long_val = (long)(&token_buffer);
+            // Opravena syntax, prevod string to long
+            token->value.long_val = strtol(token_buffer.data, NULL, 10);
             return 0;
 
         //==================================================
@@ -423,32 +427,117 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_DOUBLE_FRAC:
             //==================================================
-            break;
+
+            // Desatinne cislo (12.34)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                break;
+            }
+            // _ (underscore) moze oddelovat cislice (12.34_56)
+            if (lexeme == '_') {
+                state = STATE_DOUBLE_FRAC_UNDERSCORE;
+                break;
+            }
+            // exponent (12.34e5)
+            if (lexeme == 'e' || lexeme == 'E') {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP;
+                break;
+            }
+            // d/D unkocuje desatinne cislo ale NEMUSI (12.34d)
+            if (lexeme == 'd' || lexeme == 'D') {
+                token->type = TOKEN_DOUBLE_LIT;
+                token->value.double_val = strtod(token_buffer.data, NULL);
+                return 0;
+            }
+            // Akekolvek ine alpha je neplatne (12.34a)
+            if (isalpha(lexeme)) {
+                return 1;
+            }
+            // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34)
+            ungetc(lexeme, source_file);
+            token->type = TOKEN_DOUBLE_LIT;
+            token->value.double_val = strtod(token_buffer.data, NULL);
+            return 0;
 
         //==================================================
         case STATE_DOUBLE_FRAC_UNDERSCORE:
             //==================================================
-            break;
+            // Musi nasledovat cislica, inak je to lexikalna chyba (12.34_)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_FRAC;
+                break;
+            }
+            return 1;
 
         //==================================================
         case STATE_DOUBLE_EXP:
             //==================================================
-            break;
+            //+/- oznacuju *10^x a *10^-x, musia nasledovat cislice (12.34e+ alebo 12.34e-)
+            if (lexeme == '+' || lexeme == '-') {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP_SIGN;
+                break;
+            }
+            // Obycajny cislicovy exponent (12.34e5)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP_DIGITS;
+                break;
+            }
+            return 1;
 
         //==================================================
         case STATE_DOUBLE_EXP_SIGN:
             //==================================================
-            break;
+            //+/- musi nasledovat cislica, inak je to lexikalna chyba (12.34e+ alebo 12.34e-)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP_DIGITS;
+                break;
+            }
+            return 1;
 
         //==================================================
         case STATE_DOUBLE_EXP_DIGITS:
             //==================================================
-            break;
+            // Cislica za exponentom (12.34e5)
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                break;
+            }
+            // Underscore moze oddelovat cislice (12.34e5_6)
+            if (lexeme == '_') {
+                state = STATE_DOUBLE_EXP_UNDERSCORE;
+                break;
+            }
+            // Ukoncenie desatinneho cisla (12.34e5d)
+            if (lexeme == 'd' || lexeme == 'D') {
+                token->type = TOKEN_DOUBLE_LIT;
+                token->value.double_val = strtod(token_buffer.data, NULL);
+                return 0;
+            }
+            // Akekolvek ine alpha je neplatne (12.34e5a)
+            if (isalpha(lexeme)) {
+                return 1;
+            }
+            // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34e5)
+            ungetc(lexeme, source_file);
+            token->type = TOKEN_DOUBLE_LIT;
+            token->value.double_val = strtod(token_buffer.data, NULL);
+            return 0;
 
         //==================================================
         case STATE_DOUBLE_EXP_UNDERSCORE:
             //==================================================
-            break;
+            // Underscore moze oddelovat cislice (12.34e5_6), musi nasledovat cislica
+            if (isdigit(lexeme)) {
+                str_add_char(&token_buffer, (char)lexeme);
+                state = STATE_DOUBLE_EXP_DIGITS;
+                break;
+            }
+            return 1;
 
         //====================================================================================================
         // Stringy a viacriadkove retazce

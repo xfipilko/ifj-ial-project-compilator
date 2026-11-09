@@ -241,3 +241,36 @@ bool codegen_emit_buildin_print(void)
     }
     return true;
 }
+
+bool codegen_emit_buildin_readInt(void)
+{
+    if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("READ LF@val int\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $readInt_ok LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("MOVE LF@val int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $readInt_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}

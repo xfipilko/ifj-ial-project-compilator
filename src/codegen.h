@@ -7,7 +7,6 @@
 #pragma once
 
 #include "ast.h"
-
 #include <stdbool.h>
 
 /**
@@ -15,6 +14,11 @@
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 bool codegen_init(void);
+
+/**
+ *
+ */
+bool codegen_end(void);
 
 /**
  * @brief Vygeneruje podporovany ciselny vyraz a porovnanie cisel na datovy zasobnik.

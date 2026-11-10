@@ -7,7 +7,16 @@
 #include "hashtable.h"
 #include<stdlib.h>
 #include<string.h>
+#include <stdbool.h>
 
+#define INITIAL_TABLE_SIZE 101
+
+static const size_t prime_sizes[] = {
+    101, 211, 433, 887, 1753, 3511, 7057, 14081, 28163, 56347, 112703
+};
+
+static int hash_function(const unsigned char *str, size_t table_size);
+static void HT_Rehash(Hash_Table *table);
 
 /**
  * @brief State of the hash table item (used for open addressing or tracking).
@@ -19,11 +28,22 @@ typedef enum Item_State{
 }Item_State;
 
 /**
+ * @brief Return info for the state of the hash_table
+ */
+typedef enum {
+    HT_OK = 0,
+    HT_ERR_NULL,
+    HT_ERR_ALLOC,
+    HT_ERR_EXISTS,
+    HT_ERR_FULL
+} HT_Result;
+
+/**
  * @brief Structure representing a single item stored in the hash table.
  */
 typedef struct Table_Item{
     void *data; // Pointer to the stored data/symbol
-    char *key; // String key 
+    const char *key; // String key
     Item_State state; // Cuerent state of the item
 }Table_Item;
 
@@ -34,7 +54,168 @@ struct Hash_Table{
     Table_Item *items; // Array of pointers to table items
     size_t numOfElements; // Current number of active elements
     size_t numOfPlaces; // Total capacity/size of the table
+    size_t primeIndex;
 };
 
-static void HT_Rehash(Hash_Table *table);
+Hash_Table *HT_Init(void){
+    Hash_Table *new_hashtable = malloc(sizeof(Hash_Table));
+    if(new_hashtable == NULL){
+        return NULL;
+    }
 
+    new_hashtable->numOfPlaces = INITIAL_TABLE_SIZE;
+    new_hashtable->numOfElements = 0;
+    new_hashtable->primeIndex = 0;
+
+    new_hashtable->items = malloc(sizeof(Table_Item) * INITIAL_TABLE_SIZE);
+    if(new_hashtable->items == NULL){
+        free(new_hashtable);
+        return NULL;
+    }
+
+    for(int i = 0; i<INITIAL_TABLE_SIZE; i++){
+        new_hashtable->items[i].data = NULL;
+        new_hashtable->items[i].key = NULL;
+        new_hashtable->items[i].state = EMPTY;
+    }
+
+    return new_hashtable;
+
+}
+
+bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
+    if(table == NULL || key == NULL){
+        return false;
+    }
+
+    if(table->numOfElements >= table->numOfPlaces * 0.7){
+        HT_Rehash(table);
+    }
+
+    int position = hash_function((const unsigned char *)key,table->numOfPlaces);
+
+    while(table->items[position].state == TAKEN){
+        if(strcmp(table->items[position].key, key) == 0){
+            return false;
+        }
+
+        position = (position + 1) % table->numOfPlaces;
+    }
+
+    table->items[position].key = key;
+    table->items[position].data =  data;
+    table->items[position].state = TAKEN;
+    table->numOfElements++;
+    return true;
+}
+
+void * HT_FindItem(Hash_Table *table,const char *key){
+    if(table == NULL || key == NULL){
+        return NULL;
+    }
+
+    int position = hash_function((const unsigned char *)key,table->numOfPlaces);
+
+    int start_position = position - 1;
+
+    while(table->items[position].state != EMPTY){
+        if(table->items[position].state == TAKEN && strcmp(table->items[position].key,key) == 0){
+            return table->items[position].data;
+        }
+        position = (position + 1)%table->numOfPlaces;
+
+        if(start_position == position){
+            break;
+        }
+    }
+
+    return NULL;
+
+}
+
+bool HT_DeleteItem(Hash_Table *table,const char *key){
+    if(table == NULL || key == NULL){
+        return false;   
+    }
+
+    int position = hash_function((const unsigned char *)key, table->numOfPlaces);
+    int start_position = position;
+
+    while(table->items[position].state != EMPTY){
+        if(table->items[position].state == TAKEN && table->items[position].key != NULL && strcmp(table->items[position].key, key) == 0){
+            table->items[position].key = NULL;
+            table->items[position].data =  NULL;
+            table->items[position].state = DELETED;
+
+            table->numOfElements--;
+            return true;
+        }
+
+        position = (position + 1) % table->numOfPlaces;
+
+        if(position == start_position){
+            break;
+        }
+    }
+
+    return false;
+}
+
+void HT_Dispose(Hash_Table *table){
+    if(table == NULL){
+        return;
+    }
+
+    free(table->items);
+
+    free(table);
+}
+
+
+static void HT_Rehash(Hash_Table *table){
+    size_t old_size = table->numOfPlaces;
+    Table_Item *old_items = table->items;
+
+    size_t max_prime_index = sizeof(prime_sizes) / sizeof(prime_sizes[0]) - 1;
+    if(table->primeIndex < max_prime_index){
+        table->primeIndex++;
+    }
+    
+    size_t new_size = prime_sizes[table->primeIndex];
+    table->numOfPlaces = new_size;
+
+
+    table->items = malloc(sizeof(Table_Item) * new_size);
+    if(table->items == NULL){
+        return;
+    }
+
+    for(size_t i = 0; i < new_size; i++){
+        table->items[i].data = NULL;
+        table->items[i].key = NULL;
+        table->items[i].state = EMPTY;
+    }
+
+    table->numOfElements = 0;
+
+    for(size_t i = 0; i < old_size; i++){
+        if(old_items[i].state == TAKEN){
+            HT_InsertItem(table, old_items[i].key, old_items[i].data);
+        }
+    }
+
+    free(old_items);
+}
+
+
+
+static int hash_function(const unsigned char *str, size_t table_size){
+    unsigned long hash = 5381;
+    int c;
+
+    while((c = *str++)){
+        hash = ((hash << 5) + hash) + c;
+    }
+
+    return hash % table_size;
+}

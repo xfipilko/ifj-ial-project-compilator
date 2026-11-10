@@ -13,7 +13,7 @@
  * @brief Inicializuje generator kodu a vypise hlavicku .IFJcode26 na stdout.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-bool codegen_init(void);
+bool codegen_init(const char *main_function_name);
 
 /**
  *

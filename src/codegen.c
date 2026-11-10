@@ -23,7 +23,7 @@ bool codegen_init(const char *main_function_name)
 
 bool codegen_end(void)
 {
-    if (printf("LABLE $end_of_program\nEXIT int@0\n") < 0)
+    if (printf("LABEL $end_of_program\nEXIT int@0\n") < 0)
     {
         return false;
     }
@@ -462,10 +462,6 @@ static bool codegen_emit_builtin_subStr(void)
     {
         return false;
     }
-    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0)
-    {
-        return false;
-    }
     if (printf("DEFVAR LF@res\nMOVE LF@res string@\n") < 0)
     {
         return false;
@@ -475,6 +471,10 @@ static bool codegen_emit_builtin_subStr(void)
         return false;
     }
     if (printf("DEFVAR LF@char\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0)
     {
         return false;
     }
@@ -623,7 +623,7 @@ static bool codegen_emit_builtin_chr(void)
     return true;
 }
 
-static bool codegen_emit_builtin(void)
+static bool codegen_emit_builtins(void)
 {
     if (!codegen_emit_builtin_print())
     {
@@ -633,7 +633,7 @@ static bool codegen_emit_builtin(void)
     {
         return false;
     }
-    if (!codegen_emit_builtn_strLength())
+    if (!codegen_emit_builtin_strLength())
     {
         return false;
     }

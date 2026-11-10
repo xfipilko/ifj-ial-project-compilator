@@ -45,7 +45,8 @@ typedef enum {
     AST_EXPR_ID,     /* nazov premennej */
     AST_EXPR_UNARY,  /* -a, +a */
     AST_EXPR_BINARY, /* a + b, a < b, ... */
-    AST_EXPR_CALL    /* f(arg1, arg2) */
+    AST_EXPR_CALL,   /* f(arg1, arg2) */
+    AST_EXPR_MEMBER  /* pristup cez bodku, objekt.clen (rozsirenie) */
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;
@@ -72,6 +73,10 @@ struct AstExpr {
             char *name;
             AstExpr *args;
         } call; /* args: prvy argument, ostatne cez next */
+        struct {
+            AstExpr *object;
+            char *member_name;
+        } member; /* AST_EXPR_MEMBER, objekt je vyraz pred bodkou */
     } as;
     AstExpr *next; /* dalsi argument volania, inak NULL */
 };
@@ -84,6 +89,7 @@ typedef enum {
     AST_STMT_RETURN,
     AST_STMT_IF,
     AST_STMT_WHILE,
+    AST_STMT_FOR, /* cyklus for (rozsirenie) */
     AST_STMT_EXPR /* vyraz alebo volanie pouzite ako prikaz */
 } AstStmtKind;
 
@@ -115,6 +121,11 @@ struct AstStmt {
             AstExpr *cond;
             AstStmt *body;
         } while_stmt;
+        struct {
+            char *var_name;
+            AstExpr *start_expr;
+            AstStmt *body;
+        } for_stmt; /* riadiaca premenna, zaciatok rozsahu a telo cyklu */
         AstExpr *expr;
     } as;
     AstStmt *next; /* dalsi prikaz v tom istom bloku, pre posledny NULL */

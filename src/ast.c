@@ -142,6 +142,10 @@ static void free_expr(AstExpr *expr) {
         free(expr->as.call.name);
         free_expr_list(expr->as.call.args);
         break;
+    case AST_EXPR_MEMBER:
+        free_expr(expr->as.member.object);
+        free(expr->as.member.member_name);
+        break;
     case AST_EXPR_INT:
     case AST_EXPR_DOUBLE:
     case AST_EXPR_UNIT:
@@ -190,6 +194,11 @@ static void free_stmt(AstStmt *stmt) {
     case AST_STMT_WHILE:
         free_expr(stmt->as.while_stmt.cond);
         free_stmt_list(stmt->as.while_stmt.body);
+        break;
+    case AST_STMT_FOR:
+        free(stmt->as.for_stmt.var_name);
+        free_expr(stmt->as.for_stmt.start_expr);
+        free_stmt_list(stmt->as.for_stmt.body);
         break;
     case AST_STMT_EXPR:
         free_expr(stmt->as.expr);
@@ -373,6 +382,11 @@ static void print_expr(const AstExpr *expr, int depth) {
             print_expr(arg, depth + 1);
         }
         break;
+    case AST_EXPR_MEMBER:
+        fprintf(stderr, "Member %s (line %d)\n",
+                expr->as.member.member_name ? expr->as.member.member_name : "", expr->line);
+        print_expr(expr->as.member.object, depth + 1);
+        break;
     }
 }
 
@@ -424,6 +438,14 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
             print_indent(depth + 1);
             fprintf(stderr, "Body:\n");
             print_stmt_list(stmt->as.while_stmt.body, depth + 2);
+            break;
+        case AST_STMT_FOR:
+            fprintf(stderr, "For %s (line %d)\n",
+                    stmt->as.for_stmt.var_name ? stmt->as.for_stmt.var_name : "", stmt->line);
+            print_expr(stmt->as.for_stmt.start_expr, depth + 1);
+            print_indent(depth + 1);
+            fprintf(stderr, "Body:\n");
+            print_stmt_list(stmt->as.for_stmt.body, depth + 2);
             break;
         case AST_STMT_EXPR:
             fprintf(stderr, "Expr (line %d)\n", stmt->line);

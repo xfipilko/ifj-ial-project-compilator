@@ -8,14 +8,18 @@
 #include <stdio.h>
 #include "ast.h"
 
+static bool codegen_emit_builtins(void);
+
 bool codegen_init(const char *main_function_name)
 {
     if (main_function_name == NULL)
     {
         return false;
     }
-    if (printf(".IFJcode26\nJUMP $%s\n", main_function_name) < 0)
-    {
+    if (printf(".IFJcode26\nCALL $%s\nJUMP $end_of_program\n", main_function_name) < 0) {
+        return false;
+    }
+    if (!codegen_emit_builtins()) {
         return false;
     }
     return fflush(stdout) != EOF;
@@ -89,6 +93,20 @@ static bool codegen_expression_is_supported(const AstExpr *expr)
     }
 }
 
+static bool codegen_emit_strin_literal(const char *str) {
+    for (const unsigned char *p = (const unsigned char *)str; *p == '\0'; p++) {
+        if (*p <= 32 || *p == 35 || *p == 92) {
+            if (printf("\\$03d", *p) < 0) {
+                return false;
+            }
+        } else {
+            if (putchar(*p) == EOF) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 /**
  * @brief Vygeneruje IFJcode26 pre dany vyraz.
  * @param expr Ukazovatel na vyraz.
@@ -108,7 +126,10 @@ static bool codegen_emit_expression(const AstExpr *expr)
     case AST_EXPR_DOUBLE:
         return printf("PUSHS float@%a\n", expr->as.double_val) >= 0;
     case AST_EXPR_STRING:
-        return printf("PUSHS string@%s\n", expr->as.str_val) >= 0;
+        if (printf("PUSHS string@") < 0 || !codegen_emit_strin_literal(expr->as.str_val)) {
+            return false;
+        }
+        return printf("\n") >= 0;
     case AST_EXPR_UNIT:
         return printf("PUSHS nil@nil\n") >= 0;
     case AST_EXPR_ID:
@@ -196,6 +217,11 @@ static bool codegen_emit_expression(const AstExpr *expr)
     }
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre dany vyraz a porovnanie cisel na datovy zasobnik.
+ * @param expr Ukazovatel na vyraz.
+ * @return true pri uspechu, false pri nepodporovanom vyraze alebo chybe zapisu.
+ */
 bool codegen_generate_expression(const AstExpr *expr)
 {
     if (!codegen_expression_is_supported(expr))
@@ -205,6 +231,10 @@ bool codegen_generate_expression(const AstExpr *expr)
     return codegen_emit_expression(expr);
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_builtin_print(void)
 {
     if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
@@ -458,6 +488,9 @@ static bool codegen_emit_builtin_subStr(void)
     {
         return false;
     }
+    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0) {
+        return false;
+    }
     if (printf("DEFVAR LF@len\n") < 0)
     {
         return false;
@@ -470,40 +503,45 @@ static bool codegen_emit_builtin_subStr(void)
     {
         return false;
     }
-    if (printf("DEFVAR LF@char\n") < 0)
-    {
+    if (printf("DEFVAR LF@char\nDEFVAR LF@tmpBool\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0)
-    {
+    if (printf("LT LF@tmpBool LF@start int@0\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFLT $subStr_end LF@start int@0\n") < 0)
-    {
+    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFLT $subStr_end LF@end int@0\n") < 0)
-    {
+    if (printf("LT LF@tmpBool LF@end int@0\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFGT $subStr_end LF@start LF@end\n") < 0)
-    {
+    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+        return false;
+    }
+    if (printf("GT LF@tmpBool LF@start LF@end\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("STRLEN LF@len LF@val\n") < 0)
     {
         return false;
     }
-    if (printf("JUMPIFGT $subStr_end LF@start LF@len\n") < 0)
-    {
+    if (printf("GT LF@tmpBool LF@start LF@len\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("JUMPIFEQ $subStr_end LF@start LF@len\n") < 0)
     {
         return false;
     }
-    if (printf("JUMPIFGT $subStr_end LF@end LF@len\n") < 0)
-    {
+    if (printf("GT LF@tmpBool LF@end LF@len\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("LABEL $subStr_loop\n") < 0)
@@ -547,8 +585,7 @@ static bool codegen_emit_builtin_ord(void)
     {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@idx\nDEFVAR LF@res\nDEFVAR LF@len\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@idx\nDEFVAR LF@res\nDEFVAR LF@len\nDEFVAR LF@tmpBool\n") < 0) {
         return false;
     }
     if (printf("POPS LF@idx\n POPS LF@val\n") < 0)
@@ -563,16 +600,20 @@ static bool codegen_emit_builtin_ord(void)
     {
         return false;
     }
-    if (printf("JUMPIFGT $ord_error LF@idx LF@len\n") < 0)
-    {
+    if (printf("GT LF@tmpBool LF@idx LF@len\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("JUMPIFEQ $ord_error LF@idx LF@len\n") < 0)
     {
         return false;
     }
-    if (printf("JUMPIFLT $ord_error LF@idx int@0\n") < 0)
-    {
+    if (printf("LT LF@tmpBool LF@idx int@0\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0)

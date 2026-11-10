@@ -11,7 +11,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/types.h>
 
 //====================================================================================================
 // Deklaracia statickych premennych pre zdrojovy subor a aktualny riadok
@@ -47,7 +46,6 @@ typedef enum {
     STATE_AT,
     STATE_INT,
     STATE_INT_UNDERSCORE,
-    STATE_DOUBLE_DOT,
     STATE_DOUBLE_FRAC,
     STATE_DOUBLE_FRAC_UNDERSCORE,
     STATE_DOUBLE_EXP,
@@ -151,14 +149,16 @@ int scanner_get_next_token(Token *token) {
     // Vycisti buffer a inicializuje token na prvy riadok
     str_clear(&token_buffer);
     token->value.str_val = NULL;
-    token->line = current_line;
 
     //====================================================================================================
     // Skenerovy stavovy automat
     //====================================================================================================
     ScannerState state = STATE_START;
     int lexeme;
-    int comment_level = 0; // Pocitadlo pre vnorenie blokovych komentarov
+    int comment_level = 0;      // Pocitadlo pre vnorenie blokovych komentarov
+    static int paren_level = 0; // Kolko zatvoriek '(' je prave otvorenych
+
+    token->line = current_line;
 
     while (1) {
         lexeme = fgetc(source_file);
@@ -223,10 +223,6 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_SEMICOLON;
                 return 0;
             }
-            if (lexeme == '.') {
-                token->type = TOKEN_DOT;
-                return 0;
-            }
 
             //==================================================
             // 4. Prechody do stavov zlozenych operatorov (!=, ==, <=, >=)
@@ -248,9 +244,6 @@ int scanner_get_next_token(Token *token) {
             }
             if (lexeme == '/') {
                 state = STATE_SLASH;
-                if (lexeme == '*') {
-                    state = STATE_BLOCK_COMMENT;
-                }
                 break;
             }
             //==================================================
@@ -318,6 +311,7 @@ int scanner_get_next_token(Token *token) {
                 return 1;
             }
             // Keywords podla funkcie get_keyword_type
+            ungetc(lexeme, source_file);
             TokenType keyword_type = get_keyword_type(&token_buffer);
             if (keyword_type != TOKEN_IDENTIFIER) {
                 token->type = keyword_type;
@@ -372,7 +366,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Underscore (nemoze nasledovat po nule 0_)
             if (lexeme == '_') {
-                if (token_buffer.length == 1 || token_buffer.data[0] == '0') {
+                if (token_buffer.length == 1 && token_buffer.data[0] == '0') {
                     return 1;
                 }
                 state = STATE_INT_UNDERSCORE;
@@ -386,6 +380,7 @@ int scanner_get_next_token(Token *token) {
                 if (isdigit(next)) {
                     str_add_char(&token_buffer, (char)lexeme);
                     str_add_char(&token_buffer, (char)next);
+                    state = STATE_DOUBLE_FRAC;
                     break;
                 }
                 ungetc(next, source_file);
@@ -394,6 +389,9 @@ int scanner_get_next_token(Token *token) {
                 // Opravena syntax, prevod string to long
                 token->value.long_val = strtol(token_buffer.data, NULL, 10);
                 return 0;
+            }
+            if (isalpha(lexeme)) {
+                return 1;
             }
             // Exponent (12e3)
             if (lexeme == 'e' || lexeme == 'E') {
@@ -418,11 +416,6 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             return 1; // Underscore musi nasledovat cislica
-
-        //==================================================
-        case STATE_DOUBLE_DOT:
-            //==================================================
-            break;
 
         //==================================================
         case STATE_DOUBLE_FRAC:
@@ -551,7 +544,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             if (lexeme == '\\') {
-                state = STATE_STRING_ESCAPE; // "\\
+                state = STATE_STRING_ESCAPE; // escape
                 break;
             }
             // /\n alebo /EOF lex chyba
@@ -784,6 +777,7 @@ int scanner_get_next_token(Token *token) {
                     comment_level--;
                     state = STATE_BLOCK_COMMENT;
                 }
+                break;
             }
 
             // * pokracuje v kontrole konca blok komentar

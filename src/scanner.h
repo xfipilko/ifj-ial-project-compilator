@@ -1,6 +1,6 @@
 /**
  * Projekt: IFJ26
- * Subor:   scanner.c
+ * Subor:   scanner.h
  * Autor:   Marek Luptak xluptam00
  */
 
@@ -102,21 +102,22 @@ typedef struct {
 
 /**
  * Inicializuje skener na citanie zo zdrojoveho suboru.
- * @param Subor/ cesta k suboru.
+ * @param src/scanner.c
  * @return void.
  */
 void scanner_init(FILE *source);
 
 /**
  * Zavola dalsi token od scannera.
- * @param Token ukazovatel na strukturu 'Token'.
- * @return ERR_OK (0) pri uspechu, ERR_LEX (1) pri lexikalnej chybe.
+ * @param Token ukazovatel na strukturu 'token'.
+ * @return ERR_OK (0) pri uspechu, ERR_LEX (1) pri lexikalnej chybe ERR_INTERNAL (99) pri internej chybe
+ * (pravdepodobne alokacia)
  */
 int scanner_get_next_token(Token *token);
 
 /**
  * Uvolni dynamicku pamat alokovanu pre token.
- * @param Token ukazovatel na strukturu 'Token'.
+ * @param Token ukazovatel na strukturu 'token'.
  * @return void.
  */
 void token_free(Token *token);

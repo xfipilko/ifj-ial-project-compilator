@@ -40,6 +40,7 @@ typedef struct {
  * v chybovych spravach ked nastane syntax chyba. Pouzi vsetky tekeny zo scannera a pri neznamemom vrat
  * unknown token"
  */
+//
 /**
  * @brief Vrati citatelny nazov typu tokenu pre chybove spravy
  * @param type Typ tokenu na opis
@@ -180,6 +181,7 @@ static void advance(Parser *p) {
  * zavola advance a vrati true, inak false. 3. expect(p, type) - ak accept neprejde, zavola syntax_error s
  * nazvom ocakavaneho tokenu cez token_name. Vsetko static."
  */
+//
 /**
  * @brief Skontroluje typ aktualneho tokenu bez jeho spotrebovania
  * @param p Stav parsera
@@ -220,6 +222,7 @@ static void expect(Parser *p, TokenType type) {
  * starts_expression(TokenType type), ktora vrati true ak dany token moze zacnat vyraz - cize identifikator,
  * int/double/string literaly, lava zatvorka a unarne plus a minus. Ostatne false."
  */
+//
 /**
  * @brief Rozhodne, ci token moze zacat vyraz, mnozina FIRST(<expr>)
  * @param type Typ tokenu na otestovanie
@@ -249,6 +252,7 @@ static bool starts_expression(TokenType type) {
  * podla neho overi povinnu postupnost import ifj26.* a koniec riadku pomocou nasich funkcii expect a check.
  * nazov identifikatora musi byt 'ifj26', inak syntax error."
  */
+//
 /**
  * @brief Spracuje povinny prolog programu (pravidlo 2: <prolog> -> import id . * eol)
  * @param p Stav parsera
@@ -273,6 +277,7 @@ static void parse_prolog(Parser *p) {
  * Double, String alebo Unit, zavola advance(p) a vrati prislusny AST_TYPE_*. ak tam pride iny token
  * tak zavolaj syntax_error s 'type'"
  */
+//
 /**
  * @brief Spracuje klucove slovo datoveho typu (pravidla 14-17: <type> -> Int | Double | String | Unit)
  * @param p Stav parsera

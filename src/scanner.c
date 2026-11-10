@@ -390,14 +390,14 @@ int scanner_get_next_token(Token *token) {
                 token->value.long_val = strtol(token_buffer.data, NULL, 10);
                 return 0;
             }
-            if (isalpha(lexeme)) {
-                return 1;
-            }
             // Exponent (12e3)
             if (lexeme == 'e' || lexeme == 'E') {
                 str_add_char(&token_buffer, (char)lexeme);
                 state = STATE_DOUBLE_EXP;
                 break;
+            }
+            if (isalpha(lexeme)) {
+                return 1;
             }
 
             // Cokolvek ine znamena koniec

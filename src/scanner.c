@@ -18,12 +18,20 @@
 static FILE *source_file;
 static int current_line = 1;
 
+static Token peeked_token;
+static bool has_peeked_token = false;
+
 //====================================================================================================
 // Inicializacna funkcia skenera, ktora nastavi zdrojovy subor a riadok na 1
 //====================================================================================================
 void scanner_init(FILE *source) {
     source_file = source;
     current_line = 1;
+
+    if (has_peeked_token) {
+        token_free(&peeked_token);
+        has_peeked_token = false;
+    }
 }
 
 //====================================================================================================
@@ -134,8 +142,17 @@ static TokenType get_keyword_type(DynamicString *str) {
 //====================================================================================================
 
 int scanner_get_next_token(Token *token) {
+    // Kontrola vstupnych parametrov
     if (source_file == NULL || token == NULL) {
-        return 99; // Interna chyba
+        return 99;
+    }
+
+    // Ak je peeked_token uz vytvoreny, tak ho vrati a nastavi has_peeked_token na false
+    if (has_peeked_token) {
+        *token = peeked_token;
+        has_peeked_token = false;
+        peeked_token.value.str_val = NULL;
+        return 0;
     }
 
     // Inicializuje pomocny buffer pri prvom volani
@@ -803,8 +820,33 @@ int scanner_get_next_token(Token *token) {
     }
 }
 
-// Placeholder function for scanner_peek_token, currently not implemented
+//====================================================================================================
+// Funkcia na nahliadnutie do dalsieho tokenu Lookahead, bez jeho odstranenia zo vstupu
+//====================================================================================================
 int scanner_peek_token(Token *token) {
-    (void)token;
-    return 99;
+    if (source_file == NULL || token == NULL) {
+        return 99;
+    }
+
+    // Ak je peeked_token prazdny vytvori ho
+    if (!has_peeked_token) {
+        int result = scanner_get_next_token(&peeked_token);
+        if (result != 0) {
+            return result;
+        }
+        has_peeked_token = true;
+    }
+
+    // Ak uz nieje prazdny tak ho skopiruje do 'token'
+    *token = peeked_token;
+
+    if ((peeked_token.type == TOKEN_IDENTIFIER || peeked_token.type == TOKEN_STRING_LIT) &&
+        peeked_token.value.str_val != NULL) {
+        token->value.str_val = malloc(strlen(peeked_token.value.str_val) + 1);
+        if (token->value.str_val == NULL) {
+            return 99;
+        }
+        strcpy(token->value.str_val, peeked_token.value.str_val);
+    }
+    return 0;
 }

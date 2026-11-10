@@ -108,3 +108,5 @@ AstType semantic_check_expr(AstExpr *expr, SymTable *scope);
 AstType semantic_check_call(AstExpr *call, SymTable *scope);
 
 
+int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
+AstType semantic_check_member(AstExpr *expr, SymTable *scope);

@@ -597,3 +597,44 @@ static bool codegen_emit_builtin_ord(void)
     }
     return true;
 }
+
+static bool codegen_emit_builtin_chr(void)
+{
+    if (printf("LABEL $chr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@idx\nDEFVAR LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $chr_error LF@idx int@127\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $chr_error LF@idx int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("INT2CHAR LF@res LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $chr_error\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}

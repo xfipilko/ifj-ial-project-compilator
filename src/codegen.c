@@ -1,7 +1,669 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.c
- * Autor: Ales Gruber xgrubea00
- *
- *
+ * Autor: Gruber Ales xgrubea00
  */
+
+#include <stdbool.h>
+#include <stdio.h>
+#include "ast.h"
+
+bool codegen_init(const char *main_function_name)
+{
+    if (main_function_name == NULL)
+    {
+        return false;
+    }
+    if (printf(".IFJcode26\nJUMP $%s\n", main_function_name) < 0)
+    {
+        return false;
+    }
+    return fflush(stdout) != EOF;
+}
+
+bool codegen_end(void)
+{
+    if (printf("LABEL $end_of_program\nEXIT int@0\n") < 0)
+    {
+        return false;
+    }
+    return fflush(stdout) != EOF;
+}
+
+/**
+ * @brief Kontroluje, ci je dany vyraz podporovany generatorom kodu.
+ * @param expr Ukazovatel na vyraz.
+ * @return true, ak je vyraz podporovany, false inak.
+ */
+static bool codegen_expression_is_supported(const AstExpr *expr)
+{
+    if (expr == NULL)
+    {
+        return false;
+    }
+
+    switch (expr->kind)
+    {
+    case AST_EXPR_INT:
+    case AST_EXPR_DOUBLE:
+    case AST_EXPR_STRING:
+    case AST_EXPR_UNIT:
+    case AST_EXPR_ID:
+        return true;
+    case AST_EXPR_UNARY:
+        return (expr->as.unary.op == AST_OP_NEG || expr->as.unary.op == AST_OP_POS) && codegen_expression_is_supported(expr->as.unary.operand);
+    case AST_EXPR_BINARY:
+        switch (expr->as.binary.op)
+        {
+        case AST_OP_ADD:
+        case AST_OP_SUB:
+        case AST_OP_MUL:
+        case AST_OP_DIV:
+        case AST_OP_LT:
+        case AST_OP_LTE:
+        case AST_OP_GT:
+        case AST_OP_GTE:
+        case AST_OP_EQ:
+        case AST_OP_NEQ:
+            return codegen_expression_is_supported(expr->as.binary.left) && codegen_expression_is_supported(expr->as.binary.right);
+
+        default:
+            return false;
+        }
+    case AST_EXPR_CALL:
+        if (expr->as.call.name == NULL)
+        {
+            return false;
+        }
+        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
+        {
+            if (!codegen_expression_is_supported(arg))
+            {
+                return false;
+            }
+        }
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+/**
+ * @brief Vygeneruje IFJcode26 pre dany vyraz.
+ * @param expr Ukazovatel na vyraz.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
+static bool codegen_emit_expression(const AstExpr *expr)
+{
+    if (expr == NULL)
+    {
+        return false;
+    }
+
+    switch (expr->kind)
+    {
+    case AST_EXPR_INT:
+        return printf("PUSHS int@%d\n", expr->as.int_val) >= 0;
+    case AST_EXPR_DOUBLE:
+        return printf("PUSHS float@%a\n", expr->as.double_val) >= 0;
+    case AST_EXPR_STRING:
+        return printf("PUSHS string@%s\n", expr->as.str_val) >= 0;
+    case AST_EXPR_UNIT:
+        return printf("PUSHS nil@nil\n") >= 0;
+    case AST_EXPR_ID:
+        return printf("PUSHS LF@%s\n", expr->as.name) >= 0;
+    case AST_EXPR_UNARY:
+        if (!codegen_emit_expression(expr->as.unary.operand))
+        {
+            return false;
+        }
+        if (expr->as.unary.op == AST_OP_POS)
+        {
+            return true;
+        }
+        if (expr->type == AST_TYPE_DOUBLE)
+        {
+            return printf("PUSHS float@-0x1p+0\nMULS\n") >= 0;
+        }
+        return printf("PUSHS int@-1\nMULS\n") >= 0;
+    case AST_EXPR_BINARY:
+    {
+        const AstExpr *left = expr->as.binary.left;
+        const AstExpr *right = expr->as.binary.right;
+
+        bool is_comparison = expr->as.binary.op >= AST_OP_LT && expr->as.binary.op <= AST_OP_NEQ;
+        bool promote_operands = is_comparison ? left->type != right->type : expr->type == AST_TYPE_DOUBLE;
+
+        if (!codegen_emit_expression(left))
+        {
+            return false;
+        }
+        if (promote_operands && left->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
+        {
+            return false;
+        }
+        if (!codegen_emit_expression(right))
+        {
+            return false;
+        }
+        if (promote_operands && right->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
+        {
+            return false;
+        }
+
+        switch (expr->as.binary.op)
+        {
+        case AST_OP_ADD:
+            return printf("ADDS\n") >= 0;
+        case AST_OP_SUB:
+            return printf("SUBS\n") >= 0;
+        case AST_OP_MUL:
+            return printf("MULS\n") >= 0;
+        case AST_OP_DIV:
+            if (expr->type == AST_TYPE_INT)
+            {
+                return printf("IDIVS\n") >= 0;
+            }
+            return printf("DIVS\n") >= 0;
+        case AST_OP_LT:
+            return printf("LTS\n") >= 0;
+        case AST_OP_LTE:
+            return printf("GTS\nNOTS\n") >= 0;
+        case AST_OP_GT:
+            return printf("GTS\n") >= 0;
+        case AST_OP_GTE:
+            return printf("LTS\nNOTS\n") >= 0;
+        case AST_OP_EQ:
+            return printf("EQS\n") >= 0;
+        case AST_OP_NEQ:
+            return printf("EQS\nNOTS\n") >= 0;
+        default:
+            return false;
+        }
+    }
+    case AST_EXPR_CALL:
+        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
+        {
+            if (!codegen_emit_expression(arg))
+            {
+                return false;
+            }
+        }
+        return printf("CALL $%s\n", expr->as.call.name) >= 0;
+    default:
+        return false;
+    }
+}
+
+bool codegen_generate_expression(const AstExpr *expr)
+{
+    if (!codegen_expression_is_supported(expr))
+    {
+        return false;
+    }
+    return codegen_emit_expression(expr);
+}
+
+static bool codegen_emit_builtin_print(void)
+{
+    if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\n DEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $print_nil LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("WRITE LF@val\n JUMP $print_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $print_nil\nWRITE string@()\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $print_end\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_readInt(void)
+{
+    if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("READ LF@val int\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $readInt_ok LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("MOVE LF@val int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $readInt_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+static bool codegen_emit_builtin_strLength(void)
+{
+    if (printf("LABEL $strLength\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@str\nDEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+static bool codegen_emit_builtin_readDouble(void)
+{
+    if (printf("LABEL $readDouble\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("READ LF@val float\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $readDouble_ok LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("MOVE LF@val float@0x0p+0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $readDouble_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_readLine(void)
+{
+    if (printf("LABEL $readLine\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
+    {
+        return false;
+    }
+    if (printf("READ LF@val string\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $readLine_ok LF@type string@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("MOVE LF@val string@\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $readLine_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_toInt(void)
+{
+    if (printf("LABEL $toInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("FLOAT2INT LF@res LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_toStr(void)
+{
+    if (printf("LABEL $toStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\nDEFVAR LF@str\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $intToStr LF@type string@int\n") < 0)
+    {
+        return false;
+    }
+    if (printf("FLOAT2STR LF@str LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $toStr_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $intToStr\n") < 0)
+    {
+        return false;
+    }
+    if (printf("INT2STR LF@str LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $toStr_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@str\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_subStr(void)
+{
+    if (printf("LABEL $subStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@end\nDEFVAR LF@start\nDEFVAR LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@res\nMOVE LF@res string@\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@cnt\nMOVE LF@cnt LF@start\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@char\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@end\nPOPS LF@start\n POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $subStr_end LF@start int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $subStr_end LF@end int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@start LF@end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@start LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_end LF@start LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $subStr_end LF@end LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_loop\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $subStr_endOK LF@cnt LF@end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("GETCHAR LF@char LF@val LF@cnt\n") < 0)
+    {
+        return false;
+    }
+    if (printf("CONCAT LF@res LF@res LF@char\n") < 0)
+    {
+        return false;
+    }
+    if (printf("ADD LF@cnt LF@cnt int@1\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $subStr_loop\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_end\nMOVE LF@res nil@nil\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $subStr_endOK\nPUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_ord(void)
+{
+    if (printf("LABEL $ord\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@idx\nDEFVAR LF@res\nDEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@idx\n POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@val string@\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $ord_error LF@idx LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@idx LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $ord_error LF@idx int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $ord_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $ord_error\nMOVE LF@res int@-1\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $ord_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtin_chr(void)
+{
+    if (printf("LABEL $chr\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@idx\nDEFVAR LF@res\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("INT2CHAR LF@res LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}
+
+static bool codegen_emit_builtins(void)
+{
+    if (!codegen_emit_builtin_print())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_readInt())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_strLength())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_chr())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_ord())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_readDouble())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_readLine())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_subStr())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_toInt())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_toStr())
+    {
+        return false;
+    }
+    return true;
+}

@@ -12,24 +12,14 @@
 #include<stdlib.h>
 #include<stdbool.h>
 #include"hashtable.h"
+#include"ast.h"
 
 /* ----------- Data Stractures ---------------*/
-
-//Valid Data types in IFJ26
-typedef enum{
-    TYPE_UNKNOWN = 0,
-    TYPE_INT, 
-    TYPE_DOUBLE,
-    TYPE_STRING,
-    TYPE_BOOL,
-    TYPE_VOID,
-    TYPE_FUNCTION
-} DataType;
 
 
 typedef struct{
     char *name;
-    DataType type;
+    AstType type;
     bool is_const;
     bool is_initialized;
 }SymbolData;
@@ -39,11 +29,11 @@ typedef struct SymTable SymTable;
 /* ----------- Functions --------------*/
 
 /**
- * @brief Initializes new symbol tabl (alebo globálny scope).
+ * @brief Initializes new symbol table (or globyl scopes).
  * @param size Initial size (number of buckets) for the hashtable
  * @return SymTable* Pointer to the new symbol table, or NULL on failure.
  */
-SymTable *symtable_init(int size);
+SymTable *symtable_init();
 
 /**
  * @brief Frees the entire symbol table and all its stored memory

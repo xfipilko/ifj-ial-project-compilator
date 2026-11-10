@@ -23,7 +23,7 @@ typedef struct Hash_Table Hash_Table;
  * @param size Initial number of buckets/places in the table.
  * @return Hash_Table* Pointer to the newly created hash table, or NULL on failure.
  */
-Hash_Table *HT_Init();
+Hash_Table *HT_Init(void);
 
 /**
  * @brief Inserts a key-data pair into the hash table.
@@ -52,8 +52,9 @@ void * HT_FindItem(Hash_Table *table,const char *key);
 bool HT_DeleteItem(Hash_Table *table,const char *key);
 
 /**
- * @brief Frees the entire hash table, includeing all items and keys
- * @param table Pointer to the hash table to be freed
+ * @brief Frees the hash table; keys are not owned or freed by the table.
+ * @param table Pointer to the hash table to be freed. Key strings must remain
+ *              valid for as long as they are stored in the table.
  */
 void HT_Dispose(Hash_Table *table);
 

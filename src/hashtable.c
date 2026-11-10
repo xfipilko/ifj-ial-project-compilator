@@ -43,7 +43,7 @@ typedef enum {
  */
 typedef struct Table_Item{
     void *data; // Pointer to the stored data/symbol
-    char *key; // String key 
+    const char *key; // String key
     Item_State state; // Cuerent state of the item
 }Table_Item;
 
@@ -57,7 +57,7 @@ struct Hash_Table{
     size_t primeIndex;
 };
 
-Hash_Table *HT_Init(){
+Hash_Table *HT_Init(void){
     Hash_Table *new_hashtable = malloc(sizeof(Hash_Table));
     if(new_hashtable == NULL){
         return NULL;
@@ -92,7 +92,7 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
         HT_Rehash(table);
     }
 
-    int position = hash_function((unsigned char *)key,table->numOfPlaces);
+    int position = hash_function((const unsigned char *)key,table->numOfPlaces);
 
     while(table->items[position].state == TAKEN){
         if(strcmp(table->items[position].key, key) == 0){
@@ -114,7 +114,7 @@ void * HT_FindItem(Hash_Table *table,const char *key){
         return NULL;
     }
 
-    int position = hash_function(key,table->numOfPlaces);
+    int position = hash_function((const unsigned char *)key,table->numOfPlaces);
 
     int start_position = position - 1;
 
@@ -138,7 +138,7 @@ bool HT_DeleteItem(Hash_Table *table,const char *key){
         return false;   
     }
 
-    int position = hash_function((unsigned char *)key, table->numOfPlaces);
+    int position = hash_function((const unsigned char *)key, table->numOfPlaces);
     int start_position = position;
 
     while(table->items[position].state != EMPTY){
@@ -209,7 +209,7 @@ static void HT_Rehash(Hash_Table *table){
 
 
 
-static int hash_function(unsigned char *str, size_t table_size){
+static int hash_function(const unsigned char *str, size_t table_size){
     unsigned long hash = 5381;
     int c;
 

@@ -540,3 +540,60 @@ static bool codegen_emit_builtin_subStr(void)
     }
     return true;
 }
+
+static bool codegen_emit_builtin_ord(void)
+{
+    if (printf("LABEL $ord\nCREATEFRAME\nPUSHFRAME\n") < 0)
+    {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@idx\nDEFVAR LF@res\nDEFVAR LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("POPS LF@idx\n POPS LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@val string@\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRLEN LF@len LF@val\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFGT $ord_error LF@idx LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFEQ $ord_error LF@idx LF@len\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMPIFLT $ord_error LF@idx int@0\n") < 0)
+    {
+        return false;
+    }
+    if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0)
+    {
+        return false;
+    }
+    if (printf("JUMP $ord_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $ord_error\nMOVE LF@res int@-1\n") < 0)
+    {
+        return false;
+    }
+    if (printf("LABEL $ord_end\n") < 0)
+    {
+        return false;
+    }
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
+    {
+        return false;
+    }
+    return true;
+}

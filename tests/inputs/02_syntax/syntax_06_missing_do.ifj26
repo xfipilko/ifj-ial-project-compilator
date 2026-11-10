@@ -1,0 +1,7 @@
+// The keyword "do" is missing after the while condition.
+import ifj26.*
+
+@main def run(): Unit =
+  var i = 0
+  while i < 3
+    i = i + 1

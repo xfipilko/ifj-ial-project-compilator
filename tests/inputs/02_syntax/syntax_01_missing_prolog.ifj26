@@ -1,0 +1,3 @@
+// The mandatory prolog "import ifj26.*" is missing.
+@main def run(): Unit =
+  print("hello\n")

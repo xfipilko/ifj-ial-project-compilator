@@ -1,0 +1,9 @@
+// A formal parameter must have the form "id : type".
+import ifj26.*
+
+def twice(n): Int =
+  n * 2
+
+@main def run(): Unit =
+  val a = twice(4)
+  print(a)

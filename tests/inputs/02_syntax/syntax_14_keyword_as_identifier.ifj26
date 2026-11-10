@@ -1,0 +1,6 @@
+// "if" is a keyword and cannot be used as a variable name.
+import ifj26.*
+
+@main def run(): Unit =
+  val if = 3
+  print("hello\n")

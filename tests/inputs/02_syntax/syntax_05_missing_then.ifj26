@@ -1,0 +1,9 @@
+// The keyword "then" is missing after the if condition.
+import ifj26.*
+
+@main def run(): Unit =
+  val x = readInt()
+  if x < 5
+    print("small\n")
+  else
+    print("big\n")

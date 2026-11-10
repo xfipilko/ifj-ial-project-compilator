@@ -1,0 +1,6 @@
+// Initialization of a variable is always mandatory.
+import ifj26.*
+
+@main def run(): Unit =
+  val a: Int
+  print("hello\n")

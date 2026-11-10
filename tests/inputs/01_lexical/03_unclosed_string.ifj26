@@ -1,0 +1,4 @@
+import ifj26.*
+
+@main def run(): Unit =
+    val s = "tento text nema uvodzovku na konci

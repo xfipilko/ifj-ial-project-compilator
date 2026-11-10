@@ -114,7 +114,7 @@ void * HT_FindItem(Hash_Table *table,const char *key){
         return NULL;
     }
 
-    int positon = hash_function(key,table->numOfPlaces);
+    int position = hash_function(key,table->numOfPlaces);
 
     int start_position = position - 1;
 
@@ -209,7 +209,7 @@ static void HT_Rehash(Hash_Table *table){
 
 
 
-int hash_function(unsigned char *str, size_t table_size){
+static int hash_function(unsigned char *str, size_t table_size){
     unsigned long hash = 5381;
     int c;
 

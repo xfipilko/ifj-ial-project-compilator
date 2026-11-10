@@ -546,36 +546,130 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_STRING_START:
             //==================================================
+            if (lexeme == '"') {
+                state = STATE_STRING_SECOND_QUOTE; // Druha vstupna uvodzovka
+                break;
+            }
+            if (lexeme == '\\') {
+                state = STATE_STRING_ESCAPE; // "\\
+                break;
+            }
+            // /\n alebo /EOF lex chyba
+            if (lexeme == '\n' || lexeme == EOF) {
+                return 1;
+            }
+            // "string
+            str_add_char(&token_buffer, (char)lexeme);
+            state = STATE_STRING_BODY;
             break;
 
         //==================================================
         case STATE_STRING_SECOND_QUOTE:
             //==================================================
-            break;
+
+            if (lexeme == '"') {
+                state = STATE_MULTILINE_STRING; // Tretia vstupna uvodzovka
+                break;
+            }
+            ungetc(lexeme, source_file);
+            token->type = TOKEN_STRING_LIT;
+            token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
+            if (token->value.str_val == NULL) {
+                return 99;
+            }
+            strcpy(token->value.str_val, token_buffer.data);
+            return 0;
 
         //==================================================
         case STATE_STRING_BODY:
             //==================================================
+            if (lexeme == '"') {
+                // Ukoncenie bezneho retazca
+                token->type = TOKEN_STRING_LIT;
+                token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
+                if (token->value.str_val == NULL)
+                    return 99;
+                strcpy(token->value.str_val, token_buffer.data);
+                return 0;
+            }
+            if (lexeme == '\\') {
+                state = STATE_STRING_ESCAPE;
+                break;
+            }
+            if (lexeme == '\n' || lexeme == EOF) {
+                return 1;
+            }
+            str_add_char(&token_buffer, (char)lexeme);
             break;
 
         //==================================================
         case STATE_STRING_ESCAPE:
             //==================================================
+            // IFJ26 povoluje: \\, \", \n, \r, \t
+            if (lexeme == '\\')
+                str_add_char(&token_buffer, '\\');
+            else if (lexeme == '"')
+                str_add_char(&token_buffer, '"');
+            else if (lexeme == 'n')
+                str_add_char(&token_buffer, '\n');
+            else if (lexeme == 'r')
+                str_add_char(&token_buffer, '\r');
+            else if (lexeme == 't')
+                str_add_char(&token_buffer, '\t');
+            else {
+                return 1;
+            }
+            state = STATE_STRING_BODY;
             break;
 
         //==================================================
         case STATE_MULTILINE_STRING:
             //==================================================
+            if (lexeme == EOF) {
+                return 1;
+            }
+
+            if (lexeme == '\n') {
+                current_line++;
+                str_add_char(&token_buffer, '\n');
+                break;
+            }
+            if (lexeme == '"') {
+                state = STATE_MULTILINE_QUOTE_1; // Prva koncova uvodzovka
+                break;
+            }
+            str_add_char(&token_buffer, (char)lexeme);
             break;
 
         //==================================================
         case STATE_MULTILINE_QUOTE_1:
             //==================================================
+            if (lexeme == '"') {
+                state = STATE_MULTILINE_QUOTE_2; // Druha koncova uvodzovka
+                break;
+            }
+            // uvodzovka v texte prida a pokracuje
+            str_add_char(&token_buffer, '"');
+            ungetc(lexeme, source_file);
+            state = STATE_MULTILINE_STRING;
             break;
 
         //==================================================
         case STATE_MULTILINE_QUOTE_2:
             //==================================================
+            if (lexeme == '"') { // Tretiu koncovu uvodzovka
+                token->type = TOKEN_STRING_LIT;
+                token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
+                if (token->value.str_val == NULL)
+                    return 99;
+                strcpy(token->value.str_val, token_buffer.data);
+                return 0;
+            }
+            // dve uvodzovky vnutri textu
+            str_add_char(&token_buffer, '"');
+            str_add_char(&token_buffer, '"');
+            ungetc(lexeme, source_file);
+            state = STATE_MULTILINE_STRING;
             break;
 
         //====================================================================================================

@@ -7,12 +7,16 @@
 #include "hashtable.h"
 #include<stdlib.h>
 #include<string.h>
+#include <stdbool.h>
 
 #define INITIAL_TABLE_SIZE 101
 
 static const size_t prime_sizes[] = {
     101, 211, 433, 887, 1753, 3511, 7057, 14081, 28163, 56347, 112703
 };
+
+static int hash_function(const unsigned char *str, size_t table_size);
+static void HT_Rehash(Hash_Table *table);
 
 /**
  * @brief State of the hash table item (used for open addressing or tracking).
@@ -107,21 +111,25 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
 
 void * HT_FindItem(Hash_Table *table,const char *key){
     if(table == NULL || key == NULL){
-        return;
+        return NULL;
     }
 
     int positon = hash_function(key,table->numOfPlaces);
 
     int start_position = position - 1;
 
-    while(start_positon != position){
-        if(strcmp(table->items[position].key,0) == 0){
-            return true;
+    while(table->items[position].state != EMPTY){
+        if(table->items[position].state == TAKEN && strcmp(table->items[position].key,key) == 0){
+            return table->items[position].data;
         }
         position = (position + 1)%table->numOfPlaces;
+
+        if(start_position == position){
+            break;
+        }
     }
 
-    return false
+    return NULL;
 
 }
 
@@ -130,11 +138,11 @@ bool HT_DeleteItem(Hash_Table *table,const char *key){
         return false;   
     }
 
-    int position = hash_function((unsigned char *)key, table–>numOfPlaces);
-    int start_position = position
+    int position = hash_function((unsigned char *)key, table->numOfPlaces);
+    int start_position = position;
 
     while(table->items[position].state != EMPTY){
-        if(table->items[position].state = TAKEN && strcmp(table->items[i].key == key) == 0){
+        if(table->items[position].state == TAKEN && table->items[position].key != NULL && strcmp(table->items[position].key, key) == 0){
             table->items[position].key = NULL;
             table->items[position].data =  NULL;
             table->items[position].state = DELETED;
@@ -143,14 +151,14 @@ bool HT_DeleteItem(Hash_Table *table,const char *key){
             return true;
         }
 
-        position = (position + 1) % table->numOfElements;
+        position = (position + 1) % table->numOfPlaces;
 
-        if(position == start_posiotion){
+        if(position == start_position){
             break;
         }
     }
 
-    return false
+    return false;
 }
 
 void HT_Dispose(Hash_Table *table){
@@ -168,13 +176,18 @@ static void HT_Rehash(Hash_Table *table){
     size_t old_size = table->numOfPlaces;
     Table_Item *old_items = table->items;
 
-    table->primeIndex++;
-    int new_size = prime_sizes[table->primeIndex];
+    size_t max_prime_index = sizeof(prime_sizes) / sizeof(prime_sizes[0]) - 1;
+    if(table->primeIndex < max_prime_index){
+        table->primeIndex++;
+    }
+    
+    size_t new_size = prime_sizes[table->primeIndex];
     table->numOfPlaces = new_size;
+
 
     table->items = malloc(sizeof(Table_Item) * new_size);
     if(table->items == NULL){
-        error_exit(ERR_INTERNAL, "Memory allocation failed during rehashing");
+        return;
     }
 
     for(size_t i = 0; i < new_size; i++){
@@ -206,4 +219,3 @@ int hash_function(unsigned char *str, size_t table_size){
 
     return hash % table_size;
 }
-

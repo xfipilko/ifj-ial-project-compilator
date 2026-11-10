@@ -205,7 +205,7 @@ bool codegen_generate_expression(const AstExpr *expr)
     return codegen_emit_expression(expr);
 }
 
-static bool codegen_emit_buildin_print(void)
+static bool codegen_emit_builtin_print(void)
 {
     if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
@@ -242,7 +242,7 @@ static bool codegen_emit_buildin_print(void)
     return true;
 }
 
-static bool codegen_emit_buildin_readInt(void)
+static bool codegen_emit_builtin_readInt(void)
 {
     if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
@@ -274,7 +274,7 @@ static bool codegen_emit_buildin_readInt(void)
     }
     return true;
 }
-static bool codegen_emit_buildin_strLength(void)
+static bool codegen_emit_builtin_strLength(void)
 {
     if (printf("LABEL $strLength\nCREATEFRAME\nPUSHFRAME\n") < 0)
     {
@@ -612,27 +612,56 @@ static bool codegen_emit_builtin_chr(void)
     {
         return false;
     }
-    if (printf("JUMPIFGT $chr_error LF@idx int@127\n") < 0)
-    {
-        return false;
-    }
-    if (printf("JUMPIFLT $chr_error LF@idx int@0\n") < 0)
-    {
-        return false;
-    }
     if (printf("INT2CHAR LF@res LF@idx\n") < 0)
     {
         return false;
     }
-    if (printf("PUSHS LF@res\n") < 0)
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
     {
         return false;
     }
-    if (printf("LABEL $chr_error\n") < 0)
+    return true;
+}
+
+static bool codegen_emit_builtin(void)
+{
+    if (!codegen_emit_builtin_print())
     {
         return false;
     }
-    if (printf("POPFRAME\nRETURN\n") < 0)
+    if (!codegen_emit_builtin_readInt())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtn_strLength())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_chr())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_ord())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_readDouble())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_readLine())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_subStr())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_toInt())
+    {
+        return false;
+    }
+    if (!codegen_emit_builtin_toStr())
     {
         return false;
     }

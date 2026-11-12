@@ -342,6 +342,34 @@ static AstParam *parse_params(Parser *p) {
 }
 
 /**
+ * @brief Spracuje zoznamy parametrov funkcie (PARAMLISTS: <param_lists> -> ( <params> ) <param_lists> | eps)
+ * @param p Stav parsera
+ * @param func Funkcia, do ktorej sa zapisu parametre a pocet zoznamov
+ */
+static void parse_param_lists(Parser *p, AstFunc *func) {
+    AstParam *tail = NULL;
+    func->param_list_count = 0; // bez zatvoriek, kym nepride prvy zoznam
+
+    while (accept(p, TOKEN_LPAREN)) {
+        AstParam *list = parse_params(p);
+        expect(p, TOKEN_RPAREN);
+
+        if (list != NULL) {
+            if (tail == NULL) {
+                func->params = list;
+            } else {
+                tail->next = list; // zoznam sa pripoji na koniec plocheho zoznamu
+            }
+            for (AstParam *param = list; param != NULL; param = param->next) {
+                param->list_index = func->param_list_count;
+                tail = param; // po cykle ukazuje na posledny parameter
+            }
+        }
+        func->param_list_count++; // pocita sa aj prazdny zoznam
+    }
+}
+
+/**
  * @brief Spracuje volitelnu anotaciu navratoveho typu (pravidla 18, 19: <ret_type> -> : <type> | eps)
  * @param p Stav parsera
  * @return Nacitany navratovy typ, alebo AST_TYPE_NONE ak je vynechany
@@ -639,8 +667,8 @@ static AstStmt *parse_func_body(Parser *p) {
 }
 
 /**
- * @brief Spracuje definiciu funkcie (pravidla 5, 6: <def> -> [@main <opt_eol>] def id ( <params> ) <ret_type>
- * = <func_body>)
+ * @brief Spracuje definiciu funkcie (pravidla 5, 6: <def> -> [@main <opt_eol>] def id <param_lists>
+ * <ret_type> = <func_body>)
  * @param p Stav parsera
  * @return Novo alokovany uzol AstFunc
  */
@@ -661,9 +689,7 @@ static AstFunc *parse_def(Parser *p) {
     func->is_main = is_main;
     advance(p);
 
-    expect(p, TOKEN_LPAREN);
-    func->params = parse_params(p);
-    expect(p, TOKEN_RPAREN);
+    parse_param_lists(p, func);
     func->ret_type = parse_ret_type(p);
     expect(p, TOKEN_ASSIGN);
     func->body = parse_func_body(p);

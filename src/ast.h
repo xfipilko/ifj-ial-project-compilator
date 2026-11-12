@@ -149,15 +149,17 @@ struct AstStmt {
 typedef struct AstParam {
     char *name;
     AstType type;
+    int list_index; // poradie zoznamu parametrov, v ktorom parameter je (od 0), PARAMLISTS
     struct AstParam *next;
 } AstParam;
 
 typedef struct AstFunc {
     char *name;
-    AstParam *params; // NULL pre ()
-    AstType ret_type; // AST_TYPE_NONE, ak nie je uvedeny v hlavicke
-    bool is_main;     // oznacena anotaciou @main
-    AstStmt *body;    // prvy prikaz, nikdy NULL
+    AstParam *params;     // vsetky parametre vo vsetkych zoznamoch za sebou, NULL ak ziadny nie je
+    int param_list_count; // pocet zoznamov: 1 bezna funkcia, 0 bez zatvoriek, viac PARAMLISTS
+    AstType ret_type;     // AST_TYPE_NONE, ak nie je uvedeny v hlavicke
+    bool is_main;         // oznacena anotaciou @main
+    AstStmt *body;        // prvy prikaz, nikdy NULL
     int line;
     struct AstFunc *next;
 } AstFunc;

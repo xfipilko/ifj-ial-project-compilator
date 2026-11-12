@@ -101,6 +101,7 @@ AstFunc *ast_func_new(const char *name, int line) {
     func->name = ast_strdup(name);
     func->line = line;
     func->ret_type = AST_TYPE_NONE;
+    func->param_list_count = 1; // defaultne jedna skupina parametrov
     return func;
 }
 
@@ -283,6 +284,7 @@ static const char *type_to_string(AstType type);
 static const char *op_to_string(AstOp op);
 static void print_expr(const AstExpr *expr, int depth);
 static void print_stmt_list(const AstStmt *stmt, int depth);
+static void print_param_lists(const AstFunc *func);
 
 /**
  * @brief Vypise medzery na odsadenie stromu
@@ -470,6 +472,35 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
 }
 
 /**
+ * @brief Vypise zoznamy parametrov funkcie, kazdy zoznam v zatvorkach, aj prazdny
+ * @param func Funkcia, ktorej zoznamy sa vypisu
+ */
+static void print_param_lists(const AstFunc *func) {
+    if (func->param_list_count == 0) {
+        fprintf(stderr, "none"); // funkcia bez zatvoriek
+        return;
+    }
+    for (int list = 0; list < func->param_list_count; list++) {
+        fprintf(stderr, "(");
+        const char *separator = "";
+        /**
+         * AI pomoc: Vypis parametrov danej skupiny parametrov a uzavretie zatvorky
+         * Nastroj/Model: Gemini 3.8 Flash - Antigravity
+         * Prompt: "dopis sem cyklus cez func->params, ktory prejde parametre s list_index == list,
+         * vypise ich vo formate meno: typ oddelene ciarkou cez separator a na konci uzavrie zatvorku ')'"
+         */
+        for (const AstParam *param = func->params; param != NULL; param = param->next) {
+            if (param->list_index == list) {
+                fprintf(stderr, "%s%s: %s", separator, param->name ? param->name : "",
+                        type_to_string(param->type));
+                separator = ", ";
+            }
+        }
+        fprintf(stderr, ")");
+    }
+}
+
+/**
  * @brief Vypise cely syntakticky strom na stderr
  * @param program Koren programu na vypis
  */
@@ -483,14 +514,7 @@ void ast_print(const AstProgram *program) {
         print_indent(1);
         fprintf(stderr, "Function %s (line %d)%s params: ", func->name ? func->name : "", func->line,
                 func->is_main ? " @main" : "");
-        if (func->params == NULL) {
-            fprintf(stderr, "none");
-        } else {
-            for (const AstParam *param = func->params; param != NULL; param = param->next) {
-                fprintf(stderr, "%s: %s%s", param->name ? param->name : "", type_to_string(param->type),
-                        param->next ? ", " : "");
-            }
-        }
+        print_param_lists(func);
         fprintf(stderr, " returns: %s\n", type_to_string(func->ret_type));
         print_stmt_list(func->body, 2);
     }

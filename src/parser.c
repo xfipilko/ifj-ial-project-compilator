@@ -2,12 +2,20 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: parser.c
  * Autor: Bambura Filip xbambuf00
+ * Popis: Syntakticka analyza metodou rekurzivneho zostupu podla LL gramatiky, vytvara AST programu
  */
+
 
 /**
  * AI pomoc: Preklad komentarov v subore
  * Nastroj/Model: Claude Sonnet 5
  * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
+/**
+ * AI pomoc: Doplnanie a oprava komentarov v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
  */
 
 #include "parser.h"
@@ -21,13 +29,6 @@
 
 /// Velkost bufferu pre spravu o syntaktickej chybe
 #define MESSAGE_MAX 256
-
-/**
- * @brief Nahliadne na dalsi token bez jeho spotrebovania, nasledujuce scanner_get_next_token ho vrati
- * @param token Token na vyplnenie, kopia, ktoru vlastni volajuci
- * @return ERR_OK pri uspechu, kod chyby pri lexikalnej chybe
- */
-int scanner_peek_token(Token *token);
 
 /**
  * @brief Stav parsera predavany kazdej parsovacej funkcii
@@ -604,7 +605,7 @@ static AstStmt *parse_if(Parser *p) {
     expect(p, TOKEN_KW_THEN);
     expect(p, TOKEN_EOL);
     stmt->as.if_stmt.then_block = parse_block(p); // then
-    stmt->as.if_stmt.else_block = parse_else(p); // else
+    stmt->as.if_stmt.else_block = parse_else(p);  // else
     return stmt;
 }
 

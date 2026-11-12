@@ -2,12 +2,19 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: ast.c
  * Autor: Bambura Filip xbambuf00
+ * Popis: Implementacia AST uzlov a funkcii pre ich alokaciu a uvolnenie
  */
 
 /**
  * AI pomoc: Preklad komentarov v subore
  * Nastroj/Model: Claude Sonnet 5
  * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
+/**
+ * AI pomoc: Doplnanie a oprava komentarov v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
  */
 
 #include "ast.h"

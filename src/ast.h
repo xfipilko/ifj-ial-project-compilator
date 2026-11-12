@@ -2,12 +2,19 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: ast.h
  * Autor: Bambura Filip xbambuf00
+ * Popis: Vytvaranie, uvolnenie a ladiaci vypis uzlov abstraktneho syntaktickeho stromu
  */
 
 /**
  * AI pomoc: Preklad komentarov v subore
  * Nastroj/Model: Claude Sonnet 5
  * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
+/**
+ * AI pomoc: Doplnanie a oprava komentarov v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
  */
 
 #pragma once

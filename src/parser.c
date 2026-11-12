@@ -491,6 +491,7 @@ static AstStmt *parse_simple_stmt(Parser *p) {
 
 static AstStmt *parse_stmt_line(Parser *p);
 static AstStmt *parse_while(Parser *p);
+static AstStmt *parse_if(Parser *p);
 
 /**
  * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
@@ -519,6 +520,9 @@ static AstStmt *parse_stmt_line(Parser *p) {
     /* Pravidlo 27: cyklus nekonci EOL ale BLOCK_END, preto sa za nim nevola line_rest */
     if (check(p, TOKEN_KW_WHILE)) {
         return parse_while(p);
+    }
+    if (check(p, TOKEN_KW_IF)) {
+        return parse_if(p);
     }
     if (!starts_simple_stmt(p->current.type)) {
         syntax_error(p, "statement");
@@ -575,11 +579,38 @@ static AstStmt *parse_block(Parser *p) {
  */
 static AstStmt *parse_while(Parser *p) {
     AstStmt *stmt = ast_stmt_new(AST_STMT_WHILE, p->current.line);
-    advance(p); /* while */
+    advance(p); // while
     stmt->as.while_stmt.cond = parse_expr(p);
     expect(p, TOKEN_KW_DO);
     expect(p, TOKEN_EOL);
-    stmt->as.while_stmt.body = parse_block(p); /* prazdny blok da chybu uz v expect(BLOCK_BEG) */
+    stmt->as.while_stmt.body = parse_block(p); // prazdny blok da chybu uz v expect(BLOCK_BEG)
+    return stmt;
+}
+
+/**
+ * @brief Spracuje vetvu else (cast pravidla 39: else eol <block>)
+ * @param p Stav parsera, aktualny token musi byt else
+ * @return Zaciatok zretazeneho zoznamu prikazov vo vetve else
+ */
+static AstStmt *parse_else(Parser *p) {
+    expect(p, TOKEN_KW_ELSE);
+    expect(p, TOKEN_EOL);
+    return parse_block(p);
+}
+
+/**
+ * @brief Spracuje podmienku if (pravidlo 39: <if_stmt> -> if <expr> then eol <block> else eol <block>)
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AST_STMT_IF
+ */
+static AstStmt *parse_if(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_IF, p->current.line);
+    advance(p); // if
+    stmt->as.if_stmt.cond = parse_expr(p);
+    expect(p, TOKEN_KW_THEN);
+    expect(p, TOKEN_EOL);
+    stmt->as.if_stmt.then_block = parse_block(p); // then
+    stmt->as.if_stmt.else_block = parse_else(p); // else
     return stmt;
 }
 

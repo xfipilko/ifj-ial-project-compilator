@@ -4,6 +4,12 @@
  * Autor: Bambura Filip xbambuf00
  */
 
+/**
+ * AI pomoc: Preklad komentarov v subore
+ * Nastroj/Model: Claude Sonnet 5
+ * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
 #pragma once
 
 #include "ast.h"

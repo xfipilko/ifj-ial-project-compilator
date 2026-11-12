@@ -4,6 +4,12 @@
  * Autor: Bambura Filip xbambuf00
  */
 
+/**
+ * AI pomoc: Preklad komentarov v subore
+ * Nastroj/Model: Claude Sonnet 5
+ * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
 #include "ast.h"
 #include "error.h"
 
@@ -107,7 +113,7 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-/* ---------- Pomocne funkcie na uvolnenie pamate ---------- */
+// ---------- Pomocne funkcie na uvolnenie pamate ----------
 
 static void free_expr(AstExpr *expr);
 static void free_expr_list(AstExpr *expr);
@@ -263,7 +269,7 @@ void ast_program_free(AstProgram *program) {
     free(program);
 }
 
-/* ---------- Pomocne funkcie na ladiaci vypis ---------- */
+// ---------- Pomocne funkcie na ladiaci vypis ----------
 
 static void print_indent(int depth);
 static const char *type_to_string(AstType type);

@@ -4,23 +4,29 @@
  * Autor: Bambura Filip xbambuf00
  */
 
+/**
+ * AI pomoc: Preklad komentarov v subore
+ * Nastroj/Model: Claude Sonnet 5
+ * Prompt: "Preloz vsetky komentare v ast a parser do slovenciny"
+ */
+
 #pragma once
 
 #include <stdbool.h>
 
-/* ---------- Typy ---------- */
+// ---------- Typy ----------
 
-/** Datove typy. AST_TYPE_NONE znamena "v zdrojaku nenapisane / zatial nezname" */
+/// Datove typy. AST_TYPE_NONE znamena "v zdrojaku nenapisane / zatial nezname"
 typedef enum {
     AST_TYPE_NONE,
     AST_TYPE_INT,
     AST_TYPE_DOUBLE,
     AST_TYPE_STRING,
     AST_TYPE_UNIT,
-    AST_TYPE_BOOL /* vysledok porovnania, v zakladnom zadani nie je deklarovatelny typ */
+    AST_TYPE_BOOL // vysledok porovnania, v zakladnom zadani nie je deklarovatelny typ
 } AstType;
 
-/* ---------- Vyrazy ---------- */
+// ---------- Vyrazy ----------
 
 typedef enum {
     AST_OP_ADD,
@@ -33,33 +39,33 @@ typedef enum {
     AST_OP_GTE,
     AST_OP_EQ,
     AST_OP_NEQ,
-    AST_OP_NEG, /* unarne minus */
-    AST_OP_POS  /* unarne plus */
+    AST_OP_NEG, // unarne minus
+    AST_OP_POS  // unarne plus
 } AstOp;
 
 typedef enum {
-    AST_EXPR_INT,    /* literal typu Int */
-    AST_EXPR_DOUBLE, /* literal typu Double */
-    AST_EXPR_STRING, /* literal typu String */
-    AST_EXPR_UNIT,   /* literal () */
-    AST_EXPR_ID,     /* nazov premennej */
-    AST_EXPR_UNARY,  /* -a, +a */
-    AST_EXPR_BINARY, /* a + b, a < b, ... */
-    AST_EXPR_CALL,   /* f(arg1, arg2) */
-    AST_EXPR_MEMBER  /* pristup cez bodku, objekt.clen (rozsirenie) */
+    AST_EXPR_INT,    // literal typu Int
+    AST_EXPR_DOUBLE, // literal typu Double
+    AST_EXPR_STRING, // literal typu String
+    AST_EXPR_UNIT,   // literal ()
+    AST_EXPR_ID,     // nazov premennej
+    AST_EXPR_UNARY,  // -a, +a
+    AST_EXPR_BINARY, // a + b, a < b, ...
+    AST_EXPR_CALL,   // f(arg1, arg2)
+    AST_EXPR_MEMBER  // pristup cez bodku, objekt.clen (rozsirenie)
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;
 
 struct AstExpr {
     AstExprKind kind;
-    int line;     /* riadok v zdrojaku, pouziva sa v chybovych hlaseniach */
-    AstType type; /* vyplni semanticka analyza, dovtedy AST_TYPE_NONE */
+    int line;     // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
+    AstType type; // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
     union {
         int int_val;
         double double_val;
-        char *str_val; /* AST_EXPR_STRING */
-        char *name;    /* AST_EXPR_ID */
+        char *str_val; // AST_EXPR_STRING
+        char *name;    // AST_EXPR_ID
         struct {
             AstOp op;
             AstExpr *operand;
@@ -72,25 +78,25 @@ struct AstExpr {
         struct {
             char *name;
             AstExpr *args;
-        } call; /* args: prvy argument, ostatne cez next */
+        } call; // args: prvy argument, ostatne cez next
         struct {
             AstExpr *object;
             char *member_name;
-        } member; /* AST_EXPR_MEMBER, objekt je vyraz pred bodkou */
+        } member; // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
     } as;
-    AstExpr *next; /* dalsi argument volania, inak NULL */
+    AstExpr *next; // dalsi argument volania, inak NULL
 };
 
-/* ---------- Prikazy ---------- */
+// ---------- Prikazy ----------
 
 typedef enum {
-    AST_STMT_VARDEF, /* val / var */
-    AST_STMT_ASSIGN, /* x = expr */
+    AST_STMT_VARDEF, // val / var
+    AST_STMT_ASSIGN, // x = expr
     AST_STMT_RETURN,
     AST_STMT_IF,
     AST_STMT_WHILE,
-    AST_STMT_FOR, /* cyklus for (rozsirenie) */
-    AST_STMT_EXPR /* vyraz alebo volanie pouzite ako prikaz */
+    AST_STMT_FOR, // cyklus for (rozsirenie)
+    AST_STMT_EXPR // vyraz alebo volanie pouzite ako prikaz
 } AstStmtKind;
 
 typedef struct AstStmt AstStmt;
@@ -104,14 +110,14 @@ struct AstStmt {
             bool is_var;
             AstType type;
             AstExpr *init;
-        } var_def; /* is_var: var / val */
+        } var_def; // is_var: var / val
         struct {
             char *name;
             AstExpr *value;
         } assign;
         struct {
             AstExpr *value;
-        } ret; /* value je NULL pre holy "return" */
+        } ret; // value je NULL pre holy "return"
         struct {
             AstExpr *cond;
             AstStmt *then_block;
@@ -125,13 +131,13 @@ struct AstStmt {
             char *var_name;
             AstExpr *start_expr;
             AstStmt *body;
-        } for_stmt; /* riadiaca premenna, zaciatok rozsahu a telo cyklu */
+        } for_stmt; // riadiaca premenna, zaciatok rozsahu a telo cyklu
         AstExpr *expr;
     } as;
-    AstStmt *next; /* dalsi prikaz v tom istom bloku, pre posledny NULL */
+    AstStmt *next; // dalsi prikaz v tom istom bloku, pre posledny NULL
 };
 
-/* ---------- Funkcie a program ---------- */
+// ---------- Funkcie a program ----------
 
 typedef struct AstParam {
     char *name;
@@ -141,30 +147,30 @@ typedef struct AstParam {
 
 typedef struct AstFunc {
     char *name;
-    AstParam *params; /* NULL pre () */
-    AstType ret_type; /* AST_TYPE_NONE, ak nie je uvedeny v hlavicke */
-    bool is_main;     /* oznacena anotaciou @main */
-    AstStmt *body;    /* prvy prikaz, nikdy NULL */
+    AstParam *params; // NULL pre ()
+    AstType ret_type; // AST_TYPE_NONE, ak nie je uvedeny v hlavicke
+    bool is_main;     // oznacena anotaciou @main
+    AstStmt *body;    // prvy prikaz, nikdy NULL
     int line;
     struct AstFunc *next;
 } AstFunc;
 
 typedef struct {
-    AstFunc *functions; /* prva funkcia, ostatne cez next */
+    AstFunc *functions; // prva funkcia, ostatne cez next
 } AstProgram;
 
-/* ---------- Funkcie ---------- */
+// ---------- Funkcie ----------
 
-/** Alokuje vynulovany uzol vyrazu. Pri zlyhani malloc skonci cez error_exit (99) */
+/// Alokuje vynulovany uzol vyrazu. Pri zlyhani malloc skonci cez error_exit (99)
 AstExpr *ast_expr_new(AstExprKind kind, int line);
 
-/** Alokuje vynulovany uzol prikazu. Pri zlyhani malloc skonci cez error_exit (99) */
+/// Alokuje vynulovany uzol prikazu. Pri zlyhani malloc skonci cez error_exit (99)
 AstStmt *ast_stmt_new(AstStmtKind kind, int line);
 
-/** Uvolni cely strom vratane vsetkych retazcov */
+/// Uvolni cely strom vratane vsetkych retazcov
 void ast_program_free(AstProgram *program);
 
-/** Vypise strom na stderr v citatelnej podobe (na ladenie) */
+/// Vypise strom na stderr v citatelnej podobe (na ladenie)
 void ast_print(const AstProgram *program);
 
 /**

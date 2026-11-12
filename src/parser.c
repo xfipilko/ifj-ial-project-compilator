@@ -5,7 +5,6 @@
  * Popis: Syntakticka analyza metodou rekurzivneho zostupu podla LL gramatiky, vytvara AST programu
  */
 
-
 /**
  * AI pomoc: Preklad komentarov v subore
  * Nastroj/Model: Claude Sonnet 5
@@ -294,6 +293,9 @@ static AstType parse_type(Parser *p) {
     case TOKEN_KW_UNIT:
         advance(p);
         return AST_TYPE_UNIT;
+    case TOKEN_KW_BOOL:
+        advance(p);
+        return AST_TYPE_BOOL;
     default:
         syntax_error(p, "type");
         return AST_TYPE_NONE;
@@ -583,20 +585,25 @@ static AstStmt *parse_while(Parser *p) {
 }
 
 /**
- * @brief Spracuje vetvu else (cast pravidla 39: else eol <block>)
- * @param p Stav parsera, aktualny token musi byt else
- * @return Zaciatok zretazeneho zoznamu prikazov vo vetve else
+ * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
+ * @param p Stav parsera, aktualny token je prvy token za blokom then
+ * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
  */
 static AstStmt *parse_else(Parser *p) {
-    expect(p, TOKEN_KW_ELSE);
+    if (!accept(p, TOKEN_KW_ELSE)) {
+        return NULL; // else je volitelne
+    }
+    if (check(p, TOKEN_KW_IF)) {
+        return parse_if(p); // else if - vnoreny
+    }
     expect(p, TOKEN_EOL);
     return parse_block(p);
 }
 
 /**
- * @brief Spracuje podmienku if (pravidlo 39: <if_stmt> -> if <expr> then eol <block> else eol <block>)
+ * @brief Spracuje podmienku if (pravidlo 39: <if_stmt> -> if <expr> then eol <block> [else ...])
  * @param p Stav parsera
- * @return Novo alokovany uzol AST_STMT_IF
+ * @return Novo alokovany uzol AST_STMT_IF, jeho else_block je NULL, ak vetva else chyba
  */
 static AstStmt *parse_if(Parser *p) {
     AstStmt *stmt = ast_stmt_new(AST_STMT_IF, p->current.line);
@@ -605,7 +612,7 @@ static AstStmt *parse_if(Parser *p) {
     expect(p, TOKEN_KW_THEN);
     expect(p, TOKEN_EOL);
     stmt->as.if_stmt.then_block = parse_block(p); // then
-    stmt->as.if_stmt.else_block = parse_else(p);  // else
+    stmt->as.if_stmt.else_block = parse_else(p);  // else, moze byt NULL
     return stmt;
 }
 

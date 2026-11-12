@@ -120,7 +120,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 | 18 | `<ret_type> → : <type>` | Funkcia má explicitne uvedený návratový typ. |
 | 19 | `<ret_type> → ε` | Návratový typ nie je uvedený (`AST_TYPE_NONE`). |
 
-*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`.
+*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`. Vnútri zátvoriek však scanner koniec riadku nevydáva (sekcia 2, bod 5), preto súčasná implementácia prijme koncovú čiarku pred `)` vždy. Prísnejšia kontrola vyžaduje, aby scanner pri tokene oznámil, či mu predchádzal koniec riadku.
 
 ### 4.3 Telo funkcie a bloky príkazov
 

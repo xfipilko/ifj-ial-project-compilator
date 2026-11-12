@@ -1,0 +1,5 @@
+// Dve bodkociarky za sebou oddeluju prazdny prikaz.
+import ifj26.*
+
+@main def run(): Unit =
+  print("a");;

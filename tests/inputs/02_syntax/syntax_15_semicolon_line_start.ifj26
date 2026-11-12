@@ -1,0 +1,5 @@
+// Logicky riadok nemoze zacinat bodkociarkou.
+import ifj26.*
+
+@main def run(): Unit =
+  ; print("a")

@@ -1,0 +1,7 @@
+// Logicky riadok nemoze zacinat operatorom, vyraz nepokracuje na dalsom riadku.
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  + 2
+  print(x)

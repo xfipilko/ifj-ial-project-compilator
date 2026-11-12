@@ -1,0 +1,7 @@
+// Prikaz return mimo tela funkcie.
+import ifj26.*
+
+return 1
+
+@main def run(): Unit =
+  print("a")

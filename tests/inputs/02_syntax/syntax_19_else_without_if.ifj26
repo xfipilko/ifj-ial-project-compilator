@@ -1,0 +1,6 @@
+// Vetva else bez predchadzajuceho if.
+import ifj26.*
+
+@main def run(): Unit =
+  else
+    print("a")

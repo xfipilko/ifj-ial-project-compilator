@@ -1,0 +1,6 @@
+// Definicia funkcie je povolena len na najvyssej urovni.
+import ifj26.*
+
+@main def run(): Unit =
+  def g(): Int = 1
+  print("a")

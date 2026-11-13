@@ -6,7 +6,7 @@
 
 #pragma once
 
-// ErrorCode definition
+// ErrorCode definicie
 typedef enum {
     ERR_OK = 0,                  // Program bez chyby
     ERR_LEX = 1,                 // Lexikalna chyba
@@ -15,10 +15,10 @@ typedef enum {
     ERR_SEM_REDEFINED = 4,       // Semanticka chyba (Redefinovana funkcia, premenna,...)
     ERR_SEM_PRM_COUNT = 5,       // Semanticka chyba (Nespravny pocet parametrov)
     ERR_SEM_TYPE_COMPATIBLE = 6, // Semanticka chyba (Typova nekompatibilita)
-    ERR_SEM_MUTABILITY,          // Semanticka chyba (Zapis do nemodifikovatelnej premennej)
+    ERR_SEM_MUTABILITY = 7,      // Semanticka chyba (Zapis do nemodifikovatelnej premennej)
     ERR_SEM_ELSE = 10,           // Ostatne semanticke chyby
     ERR_INTERNAL = 99            // Interna chyba prekladace (Zlyhanie alokacie)
 } ErrorCode;
 
-// Exit with error function
+// Ukonci s error code a vypise chybovu spravu na stderr
 void error_exit(ErrorCode code, const char *message);

@@ -15,12 +15,23 @@
 //====================================================================================================
 // Deklaracia statickych premennych pre zdrojovy subor a aktualny riadok
 //====================================================================================================
+// Premenne pre citanie zdrojoveho suboru a aktualny riadok
 static FILE *source_file;
 static int current_line = 1;
 
+// Premenne pre peekovanie tokenu (lookahead)
 static Token peeked_token;
 static bool has_peeked_token = false;
 
+// Indentovanie a dedentovanie pre bloky
+#define MAX_INDENT_LEVELS 128
+
+static int indent_stack[MAX_INDENT_LEVELS];
+static int indent_top = 0;
+static int dedent_count = 0;
+static int paren_level = 0;
+static bool at_line_start = true;
+static bool line_has_tokens = false;
 //====================================================================================================
 // Inicializacna funkcia skenera, ktora nastavi zdrojovy subor a riadok na 1
 //====================================================================================================
@@ -32,6 +43,14 @@ void scanner_init(FILE *source) {
         token_free(&peeked_token);
         has_peeked_token = false;
     }
+
+    // Vynulovane pre indentovanie a dedentovanie
+    indent_stack[0] = 0;
+    indent_top = 0;
+    dedent_count = 0;
+    paren_level = 0;
+    at_line_start = true;
+    line_has_tokens = false;
 }
 
 //====================================================================================================
@@ -50,6 +69,7 @@ void token_free(Token *token) {
 
 typedef enum {
     STATE_START,
+    STATE_INDENT,
     STATE_IDENTIFIER,
     STATE_AT,
     STATE_INT,
@@ -155,6 +175,15 @@ int scanner_get_next_token(Token *token) {
         return 0;
     }
 
+    // Ak este ostal TOKEN_BLOCK_END z viacnasobneho vynorenia
+    if (dedent_count > 0) {
+        token->type = TOKEN_BLOCK_END;
+        token->line = current_line;
+        token->value.str_val = NULL;
+        dedent_count--;
+        return 0;
+    }
+
     // Inicializuje pomocny buffer pri prvom volani
     if (!buffer_initialized) {
         if (!str_init(&token_buffer)) {
@@ -170,10 +199,13 @@ int scanner_get_next_token(Token *token) {
     //====================================================================================================
     // Skenerovy stavovy automat
     //====================================================================================================
-    ScannerState state = STATE_START;
+
+    ScannerState state = (at_line_start && paren_level == 0) ? STATE_INDENT : STATE_START;
     int lexeme;
     int comment_level = 0;      // Pocitadlo pre vnorenie blokovych komentarov
-    static int paren_level = 0; // Kolko zatvoriek '(' je prave otvorenych
+    int spaces = 0;             // Pocitadlo medzier na zaciatku riadku pre indentovanie
+    bool has_tab = false;       // Flag pre kontrolu tabulatorov na zaciatku riadku
+    bool spaces_locked = false; // Pocitadlo uzamknutych medzier na zaciatku riadku (po zistení tabulatoru)
 
     token->line = current_line;
 
@@ -182,7 +214,106 @@ int scanner_get_next_token(Token *token) {
 
         switch (state) {
 
-        //====================================================================================================
+            //====================================================================================================
+        case STATE_INDENT:
+            //====================================================================================================
+            // Prida medzeru ak je na zaciatku riadku a nie je zablokovana
+            if (lexeme == ' ') {
+                if (!spaces_locked) {
+                    spaces++;
+                }
+                break;
+            }
+            // Prida tabulator ak je na zaciatku riadku a nie je zablokovany
+            if (lexeme == '\t') {
+                if (!spaces_locked) {
+                    has_tab = true;
+                }
+                break;
+            }
+
+            if (lexeme == '\r') {
+                break;
+            }
+            // Pri konci riadku vynuluje spaces a spaces_locked a inkrementuje current_line
+            if (lexeme == '\n') {
+                current_line++;
+                spaces = 0;
+                has_tab = false;
+                spaces_locked = false;
+                token->line = current_line;
+                break;
+            }
+            // Pri / prejde na stavy pre riadkove a blokove komentare
+            if (lexeme == '/') {
+                int next = fgetc(source_file);
+                if (next == '/') {
+                    state = STATE_LINE_COMMENT;
+                    break;
+                }
+                if (next == '*') {
+                    spaces_locked = true;
+                    state = STATE_BLOCK_COMMENT;
+                    break;
+                }
+                ungetc(next, source_file);
+            }
+            // Koniec subory EOF (EOF je interny priznak, nie symbol, nevracia sa cez ungetc)
+            if (lexeme == EOF) {
+                at_line_start = false;
+                token->line = current_line;
+                // Ak ostali odsadenia vratime prvy TOKEN_BLOCK_END a ostatok pri kontrole dedent_count
+                if (indent_top > 0) {
+                    dedent_count = indent_top - 1;
+                    indent_top = 0;
+                    token->type = TOKEN_BLOCK_END;
+                    return 0;
+                }
+                token->type = TOKEN_EOF;
+                return 0;
+            }
+            // Prisiel prvy realny znak na riadku: TAB + neprazdny riadok je chyba
+            if (has_tab) {
+                return 1;
+            }
+
+            ungetc(lexeme, source_file);
+            at_line_start = false;
+            token->line = current_line;
+
+            // 1. Väčšie odsadenie -> novy blok
+            if (spaces > indent_stack[indent_top]) {
+                if (indent_top + 1 >= MAX_INDENT_LEVELS) {
+                    return 99;
+                }
+                indent_stack[++indent_top] = spaces;
+                token->type = TOKEN_BLOCK_BEG;
+                return 0;
+            }
+            // 2. Menšie odsadenie -> koniec jedneho alebo viacerych blokov
+            else if (spaces < indent_stack[indent_top]) {
+                int closed = 0;
+                // Porovnava aktualnu uroven odsadenia s medzerami a pocita kolko blokov sa zatvori
+                while (indent_top > 0 && indent_stack[indent_top] > spaces) {
+                    indent_top--;
+                    closed++;
+                }
+                // Zachyti chybu neplatneho odsadenia
+                if (indent_stack[indent_top] != spaces) {
+                    return 1;
+                }
+                // Ukonci uroven odsadenia a nastavi dedent_count pre ukoncenie dalsich moznych odsadeni
+                dedent_count = closed - 1;
+                token->type = TOKEN_BLOCK_END;
+                return 0;
+            }
+            // 3. Rovnake odsadenie -> pokracujeme do STATE_START po prvy token
+            else {
+                state = STATE_START;
+                break;
+            }
+
+            //====================================================================================================
         case STATE_START:
             //====================================================================================================
 

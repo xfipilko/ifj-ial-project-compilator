@@ -14,8 +14,7 @@ static unsigned long label_counter = 0; // pocita pocet if/while v celom program
 static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt);
 
-bool codegen_init(const char *main_function_name)
-{
+static bool codegen_init(const char *main_function_name) {
     if (main_function_name == NULL)
     {
         return false;
@@ -30,8 +29,7 @@ bool codegen_init(const char *main_function_name)
     return fflush(stdout) != EOF;
 }
 
-bool codegen_end(void)
-{
+static bool codegen_end(void) {
     if (printf("LABEL $end_of_program\nEXIT int@0\n") < 0)
     {
         return false;
@@ -233,8 +231,7 @@ static bool codegen_emit_expression(const AstExpr *expr)
  * @param expr Ukazovatel na vyraz.
  * @return true pri uspechu, false pri nepodporovanom vyraze alebo chybe zapisu.
  */
-bool codegen_generate_expression(const AstExpr *expr)
-{
+static bool codegen_generate_expression(const AstExpr *expr) {
     if (!codegen_expression_is_supported(expr))
     {
         return false;
@@ -873,6 +870,27 @@ static bool codegen_generate_function(const AstFunc *func) {
         return false;
     }
     if (printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") < 0) {
+        return false;
+    }
+    return true;
+}
+
+bool codegen_generate(const AstProgram *program) {
+    if (program == NULL) {
+        return false;
+    }
+    if (!codegen_init("main")) {
+        return false;
+    }
+    if (!codegen_emit_builtins()) {
+        return false;
+    }
+    for (const AstFunc *curr = program->functions; curr != NULL; curr = curr->next) {
+        if (!codegen_generate_function(curr)) {
+            return false;
+        }
+    }
+    if (!codegen_end()) {
         return false;
     }
     return true;

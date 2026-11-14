@@ -30,8 +30,8 @@ static int indent_stack[MAX_INDENT_LEVELS];
 static int indent_top = 0;
 static int dedent_count = 0;
 static int paren_level = 0;
-static bool at_line_start = true;
-static bool line_has_tokens = false;
+static bool indent_await = true;
+static bool need_eol = false;
 //====================================================================================================
 // Inicializacna funkcia skenera, ktora nastavi zdrojovy subor a riadok na 1
 //====================================================================================================
@@ -49,8 +49,8 @@ void scanner_init(FILE *source) {
     indent_top = 0;
     dedent_count = 0;
     paren_level = 0;
-    at_line_start = true;
-    line_has_tokens = false;
+    indent_await = true;
+    need_eol = false;
 }
 
 //====================================================================================================
@@ -200,7 +200,7 @@ int scanner_get_next_token(Token *token) {
     // Skenerovy stavovy automat
     //====================================================================================================
 
-    ScannerState state = (at_line_start && paren_level == 0) ? STATE_INDENT : STATE_START;
+    ScannerState state = (indent_await && paren_level == 0) ? STATE_INDENT : STATE_START;
     int lexeme;
     int comment_level = 0;      // Pocitadlo pre vnorenie blokovych komentarov
     int spaces = 0;             // Pocitadlo medzier na zaciatku riadku pre indentovanie
@@ -260,7 +260,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Koniec subory EOF (EOF je interny priznak, nie symbol, nevracia sa cez ungetc)
             if (lexeme == EOF) {
-                at_line_start = false;
+                indent_await = false;
                 token->line = current_line;
                 // Ak ostali odsadenia vratime prvy TOKEN_BLOCK_END a ostatok pri kontrole dedent_count
                 if (indent_top > 0) {
@@ -278,7 +278,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             ungetc(lexeme, source_file);
-            at_line_start = false;
+            indent_await = false;
             token->line = current_line;
 
             // 1. Väčšie odsadenie -> novy blok
@@ -318,16 +318,59 @@ int scanner_get_next_token(Token *token) {
             //====================================================================================================
 
             //==================================================
-            // 1. Preskakovanie medzier
-            if (lexeme == ' ') {
+            // 1. Preskakovanie medzier a CR
+            if (lexeme == ' ' || lexeme == '\r' || lexeme == '\t') {
                 continue;
+            }
+
+            // 1.1 Koniec riadku LF
+            if (lexeme == '\n') {
+                current_line++;
+                // Ak je v zatvorkach pokracuje, ak nie prepne na STATE_INDENT
+                if (paren_level > 0) {
+                    continue;
+                }
+                indent_await = true; // Prepnutie na STATE_INDENT v dalsom volani
+
+                // Ak predosly riadok obsahoval nejake tokeny vrati EOL
+                if (need_eol) {
+                    need_eol = false;
+                    token->type = TOKEN_EOL;
+                    return 0;
+                }
+                // Prazdny riadok, parser nesmie dostat dva EOL po sebe, preto iba vynuluje
+                spaces = 0;
+                has_tab = false;
+                spaces_locked = false;
+                token->line = current_line;
+                state = STATE_INDENT;
+                break;
             }
 
             //==================================================
             // 2. Koniec suboru EOF
             if (lexeme == EOF) {
+                // Predosly riadok mal tokeny -> EOL
+                if (need_eol) {
+                    need_eol = false;
+                    token->type = TOKEN_EOL;
+                    return 0;
+                }
+                // Je v zanoreni -> vynorenie vsetkych blokov
+                if (indent_top > 0) {
+                    dedent_count = indent_top - 1;
+                    indent_top = 0;
+                    token->type = TOKEN_BLOCK_END;
+                    return 0;
+                }
+                // Inak iba EOF
                 token->type = TOKEN_EOF;
                 return 0;
+            }
+
+            // Kazdy znak okrem '/' (moze to byt komentar) znamena, ze riadok obsahuje token
+            if (lexeme != '/') {
+                need_eol = true;
             }
 
             //=================================================
@@ -352,10 +395,16 @@ int scanner_get_next_token(Token *token) {
                 return 0;
             }
             if (lexeme == '(') {
+                // Pocitadlo zanorenie zatvorkami
+                paren_level++;
                 token->type = TOKEN_LPAREN;
                 return 0;
             }
             if (lexeme == ')') {
+                // Pocitadlo vynorenia zatvorkami
+                if (paren_level > 0) {
+                    paren_level--;
+                }
                 token->type = TOKEN_RPAREN;
                 return 0;
             }
@@ -874,7 +923,9 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_BLOCK_COMMENT;
                 break;
             }
+            // Nejedna sa o komentar, vratime '/' ako token
             ungetc(lexeme, source_file);
+            need_eol = true; // nasleduju tokeny pretoze samotne '/' je token
             token->type = TOKEN_DIV;
             return 0;
 
@@ -884,7 +935,7 @@ int scanner_get_next_token(Token *token) {
             // Preskocime vsetky znaky az po koniec riadku alebo EOF
             if (lexeme == '\n' || lexeme == EOF) {
                 ungetc(lexeme, source_file);
-                state = STATE_START;
+                state = indent_await ? STATE_INDENT : STATE_START;
             }
             break;
 
@@ -920,7 +971,8 @@ int scanner_get_next_token(Token *token) {
             // Koniec alebo znizenie stupna zanorenia
             if (lexeme == '/') {
                 if (comment_level == 0) {
-                    state = STATE_START;
+                    // Ukoncenie blokoveho komentar
+                    state = indent_await ? STATE_INDENT : STATE_START;
                 } else {
                     comment_level--;
                     state = STATE_BLOCK_COMMENT;

@@ -846,12 +846,34 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
     return true;
 }
 
-static bool codegen_emit_paramas(const AstParam *param) {
+static bool codegen_emit_params(const AstParam *param) {
     if (param != NULL) {
-        if (!codegen_emit_paramas(param->next)) {
+        if (!codegen_emit_params(param->next)) {
             return false;
         }
-        return printf("DEFVAR LF@%s\n POPS LF@%s\n", param->name, param->name) >= 0;
+        return printf("DEFVAR LF@%s\nPOPS LF@%s\n", param->name, param->name) >= 0;
+    }
+    return true;
+}
+
+static bool codegen_generate_function(const AstFunc *func) {
+    if (func == NULL) {
+        return false;
+    }
+    if (printf("LABEL $%s\nCREATEFRAME\nPUSHFRAME\n", func->name) < 0) {
+        return false;
+    }
+    if (!codegen_emit_params(func->params)) {
+        return false;
+    }
+    if (!codegen_emit_locals(func->body)) {
+        return false;
+    }
+    if (!codegen_generate_statement_list(func->body)) {
+        return false;
+    }
+    if (printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") < 0) {
+        return false;
     }
     return true;
 }

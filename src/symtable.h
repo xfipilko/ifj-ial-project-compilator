@@ -1,6 +1,6 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
- * Subor: sematic.h
+ * Subor: symtable.h
  * Autor: Dominik Tatarko xtatard00
 */
 
@@ -30,10 +30,9 @@ typedef struct SymTable SymTable;
 
 /**
  * @brief Initializes new symbol table (or globyl scopes).
- * @param size Initial size (number of buckets) for the hashtable
  * @return SymTable* Pointer to the new symbol table, or NULL on failure.
  */
-SymTable *symtable_init();
+SymTable *symtable_init(void);
 
 /**
  * @brief Frees the entire symbol table and all its stored memory

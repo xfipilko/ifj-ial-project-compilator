@@ -17,6 +17,7 @@ static const size_t prime_sizes[] = {
 
 static int hash_function(const unsigned char *str, size_t table_size);
 static void HT_Rehash(Hash_Table *table);
+static void HT_DeleteAt(Hash_Table *table, size_t index);
 
 /**
  * @brief State of the hash table item (used for open addressing or tracking).
@@ -92,6 +93,10 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
         HT_Rehash(table);
     }
 
+    if(table->numOfElements >= table->numOfPlaces){
+        return false;
+    }
+
     int position = hash_function((const unsigned char *)key,table->numOfPlaces);
 
     while(table->items[position].state == TAKEN){
@@ -133,6 +138,15 @@ void * HT_FindItem(Hash_Table *table,const char *key){
 
 }
 
+
+static void HT_DeleteAt(Hash_Table *table, size_t index){
+    free(table->items[index].data);
+    table->items[index].key = NULL;
+    table->items[index].data = NULL;
+    table->items[index].state = DELETED;
+    table->numOfElements--;
+}
+
 bool HT_DeleteItem(Hash_Table *table,const char *key){
     if(table == NULL || key == NULL){
         return false;   
@@ -143,11 +157,7 @@ bool HT_DeleteItem(Hash_Table *table,const char *key){
 
     while(table->items[position].state != EMPTY){
         if(table->items[position].state == TAKEN && table->items[position].key != NULL && strcmp(table->items[position].key, key) == 0){
-            table->items[position].key = NULL;
-            table->items[position].data =  NULL;
-            table->items[position].state = DELETED;
-
-            table->numOfElements--;
+            HT_DeleteAt(table, position);
             return true;
         }
 
@@ -166,6 +176,12 @@ void HT_Dispose(Hash_Table *table){
         return;
     }
 
+    for(size_t i = 0; i < table->numOfPlaces; i++){
+        if(table->items[i].state == TAKEN){
+            HT_DeleteAt(table, i);
+        }
+    }
+
     free(table->items);
 
     free(table);
@@ -173,29 +189,29 @@ void HT_Dispose(Hash_Table *table){
 
 
 static void HT_Rehash(Hash_Table *table){
+    size_t max_prime_index = sizeof(prime_sizes) / sizeof(prime_sizes[0]) - 1;
+    if(table->primeIndex >= max_prime_index){
+        return;
+    }
+
     size_t old_size = table->numOfPlaces;
     Table_Item *old_items = table->items;
+    size_t new_size = prime_sizes[table->primeIndex + 1];
 
-    size_t max_prime_index = sizeof(prime_sizes) / sizeof(prime_sizes[0]) - 1;
-    if(table->primeIndex < max_prime_index){
-        table->primeIndex++;
-    }
-    
-    size_t new_size = prime_sizes[table->primeIndex];
-    table->numOfPlaces = new_size;
-
-
-    table->items = malloc(sizeof(Table_Item) * new_size);
-    if(table->items == NULL){
+    Table_Item *new_items = malloc(sizeof(Table_Item) * new_size);
+    if(new_items == NULL){
         return;
     }
 
     for(size_t i = 0; i < new_size; i++){
-        table->items[i].data = NULL;
-        table->items[i].key = NULL;
-        table->items[i].state = EMPTY;
+        new_items[i].data = NULL;
+        new_items[i].key = NULL;
+        new_items[i].state = EMPTY;
     }
 
+    table->items = new_items;
+    table->numOfPlaces = new_size;
+    table->primeIndex++;
     table->numOfElements = 0;
 
     for(size_t i = 0; i < old_size; i++){

@@ -1,6 +1,6 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
- * Subor: hashtable.c
+ * Subor: symtable.c
  * Autor: Dominik Tatarko xtatard00
 */
 
@@ -15,7 +15,7 @@ struct SymTable{
     SymTable *parentT;
 };
 
-SymTable *symtable_init(){
+SymTable *symtable_init(void){
     SymTable *table = malloc(sizeof(SymTable));
     if(table == NULL){
         return NULL;
@@ -55,7 +55,10 @@ bool symtable_insert(SymTable *table, const char *name, SymbolData data){
     }
 
     *new_data = data;
-    HT_InsertItem(table->hashT, name, new_data);
+    if(!HT_InsertItem(table->hashT, name, new_data)){
+        free(new_data);
+        return false;
+    }
     return true;
 }
 

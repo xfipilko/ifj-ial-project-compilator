@@ -1,13 +1,26 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -std=c11 -pedantic
+CC ?= gcc
+CFLAGS = -Wall -Wextra -std=c11 -pedantic -g
+TARGET = ifj26
+SRCS = $(wildcard src/*.c)
+HDRS = $(wildcard src/*.h)
 
-.PHONY: all clean test
+.PHONY: build all clean test check build-check
 
-all:
-		$(CC) $(CFLAGS) src/main.c src/error.c -o ifj26
+build: $(TARGET)
+
+all: build
+
+$(TARGET): $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) $(SRCS) -o $(TARGET)
+
+check:
+	clang-format --dry-run --Werror $(SRCS) $(HDRS)
+	cppcheck --enable=warning,performance,portability --error-exitcode=1 $(SRCS)
+
+build-check: check build
 
 clean:
-		rm -f ifj26
+	rm -f $(TARGET)
 
-test: all
-		@bash tests/run_tests.sh
+test: build
+	@bash tests/run_tests.sh

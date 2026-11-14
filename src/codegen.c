@@ -821,27 +821,37 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
 }
 
 static bool codegen_emit_locals(const AstStmt *stmt) {
-    for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) {
-        if (curr->kind == AST_STMT_VARDEF) {
+    for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) { // prejde cely list
+        if (curr->kind == AST_STMT_VARDEF) { // ak je to definicia tak sa iba definuje
             if (printf("DEFVAR LF@%s\n", curr->as.var_def.name) < 0) {
                 return false;
             }
         }
-        if (curr->kind == AST_STMT_IF) {
-            if (!codegen_emit_locals(curr->as.if_stmt.then_block)) {
+        if (curr->kind == AST_STMT_IF) {                             // ci ej to if
+            if (!codegen_emit_locals(curr->as.if_stmt.then_block)) { // rekurzivne sa spravi co ma
                 return false;
             }
-            if (curr->as.if_stmt.else_block != NULL) {
+            if (curr->as.if_stmt.else_block != NULL) { // ak sa zavola else a je tak sa aj to spravi
                 if (!codegen_emit_locals(curr->as.if_stmt.else_block)) {
                     return false;
                 }
             }
         }
         if (curr->kind == AST_STMT_WHILE) {
-            if (!codegen_emit_locals(curr->as.while_stmt.body)) {
+            if (!codegen_emit_locals(curr->as.while_stmt.body)) { // rekurzivne volania tela while
                 return false;
             }
         }
+    }
+    return true;
+}
+
+static bool codegen_emit_paramas(const AstParam *param) {
+    if (param != NULL) {
+        if (!codegen_emit_paramas(param->next)) {
+            return false;
+        }
+        return printf("DEFVAR LF@%s\n POPS LF@%s\n", param->name, param->name) >= 0;
     }
     return true;
 }

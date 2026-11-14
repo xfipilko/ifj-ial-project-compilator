@@ -819,3 +819,29 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
         return false;
     }
 }
+
+static bool codegen_emit_locals(const AstStmt *stmt) {
+    for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) {
+        if (curr->kind == AST_STMT_VARDEF) {
+            if (printf("DEFVAR LF@%s\n", curr->as.var_def.name) < 0) {
+                return false;
+            }
+        }
+        if (curr->kind == AST_STMT_IF) {
+            if (!codegen_emit_locals(curr->as.if_stmt.then_block)) {
+                return false;
+            }
+            if (curr->as.if_stmt.else_block != NULL) {
+                if (!codegen_emit_locals(curr->as.if_stmt.else_block)) {
+                    return false;
+                }
+            }
+        }
+        if (curr->kind == AST_STMT_WHILE) {
+            if (!codegen_emit_locals(curr->as.while_stmt.body)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}

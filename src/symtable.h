@@ -22,6 +22,8 @@ typedef struct{
     AstType type;
     bool is_const;
     bool is_initialized;
+    bool is_function;
+    int param_count;
 }SymbolData;
 
 typedef struct SymTable SymTable;

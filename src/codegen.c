@@ -13,7 +13,7 @@
 
 static unsigned long label_counter = 0; // pocita pocet if/while v celom programe
 static bool codegen_emit_builtins(void);
-static bool codegen_generate_statement(const AstStmt *stmt);
+static bool codegen_generate_statement(const AstStmt *stmt, bool isTale);
 
 typedef struct {
     const char *name;
@@ -61,67 +61,6 @@ static bool codegen_end(void) {
     }
     return fflush(stdout) != EOF;
 }
-
-// /**
-//  * @brief Kontroluje, ci je dany vyraz podporovany generatorom kodu.
-//  * @param expr Ukazovatel na vyraz.
-//  * @return true, ak je vyraz podporovany, false inak.
-//  */
-// static bool codegen_expression_is_supported(const AstExpr *expr)
-// {
-//     if (expr == NULL)
-//     {
-//         return false;
-//     }
-
-//     switch (expr->kind)
-//     {
-//     case AST_EXPR_INT:
-//     case AST_EXPR_DOUBLE:
-//     case AST_EXPR_STRING:
-//     case AST_EXPR_UNIT:
-//     case AST_EXPR_ID:
-//         return true;
-//     case AST_EXPR_UNARY:
-//         return (expr->as.unary.op == AST_OP_NEG || expr->as.unary.op == AST_OP_POS) &&
-//                codegen_expression_is_supported(expr->as.unary.operand);
-//     case AST_EXPR_BINARY:
-//         switch (expr->as.binary.op)
-//         {
-//         case AST_OP_ADD:
-//         case AST_OP_SUB:
-//         case AST_OP_MUL:
-//         case AST_OP_DIV:
-//         case AST_OP_LT:
-//         case AST_OP_LTE:
-//         case AST_OP_GT:
-//         case AST_OP_GTE:
-//         case AST_OP_EQ:
-//         case AST_OP_NEQ:
-//             return codegen_expression_is_supported(expr->as.binary.left) &&
-//                    codegen_expression_is_supported(expr->as.binary.right);
-
-//         default:
-//             return false;
-//         }
-//     case AST_EXPR_CALL:
-//         if (expr->as.call.name == NULL)
-//         {
-//             return false;
-//         }
-//         for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
-//         {
-//             if (!codegen_expression_is_supported(arg))
-//             {
-//                 return false;
-//             }
-//         }
-//         return true;
-
-//     default:
-//         return false;
-//     }
-// }
 
 static bool codegen_emit_strin_literal(const char *str) {
     for (const unsigned char *p = (const unsigned char *)str; *p != '\0'; p++) {
@@ -263,19 +202,6 @@ static bool codegen_emit_expression(const AstExpr *expr)
         return false;
     }
 }
-
-// /**
-//  * @brief Vygeneruje IFJcode26 pre dany vyraz a porovnanie cisel na datovy zasobnik.
-//  * @param expr Ukazovatel na vyraz.
-//  * @return true pri uspechu, false pri nepodporovanom vyraze alebo chybe zapisu.
-//  */
-// static bool codegen_generate_expression(const AstExpr *expr) {
-//     if (!codegen_expression_is_supported(expr))
-//     {
-//         return false;
-//     }
-//     return codegen_emit_expression(expr);
-// }
 
 /**
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
@@ -776,16 +702,18 @@ static bool codegen_emit_builtins(void)
     return true;
 }
 
-static bool codegen_generate_statement_list(const AstStmt *stmt) {
+static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTale) {
     for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) {
-        if (!codegen_generate_statement(curr)) {
+        bool stmt_is_tail =
+            isTale && (curr->next == NULL); // hovori ze prikaz je na konci lebo v IFJ26 netreba return
+        if (!codegen_generate_statement(curr, stmt_is_tail)) {
             return false;
         }
     }
     return true;
 }
 
-static bool codegen_generate_statement(const AstStmt *stmt) {
+static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
     if (stmt == NULL) {
         return true;
     }
@@ -799,18 +727,26 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
             return false;
         }
         print_var_name(stmt->as.assign.name);
-        return printf("\n") >= 0;
-
+        if (printf("\n") < 0) {
+            return false;
+        }
+        return !isTale || printf("PUSHS nil@nil\n") >= 0;
     case AST_STMT_VARDEF:
         if (stmt->as.var_def.init != NULL) {
             if (!codegen_emit_expression(stmt->as.var_def.init)) {
                 return false;
             }
             int id = register_local_var(stmt->as.var_def.name);
-            return printf("POPS LF@%s$%d\n", stmt->as.var_def.name, id) >= 0;
+            if (printf("POPS LF@%s$%d\n", stmt->as.var_def.name, id) < 0) {
+                return false;
+            }
+        } else {
+            int id = register_local_var(stmt->as.var_def.name);
+            if (printf("MOVE LF@%s$%d nil@nil\n", stmt->as.var_def.name, id) < 0) {
+                return false;
+            }
         }
-        int id = register_local_var(stmt->as.var_def.name);
-        return printf("MOVE LF@%s$%d nil@nil\n", stmt->as.var_def.name, id) >= 0;
+        return !isTale || printf("PUSHS nil@nil\n") >= 0;
 
     case AST_STMT_RETURN:
         if (stmt->as.ret.value != NULL) {
@@ -824,7 +760,10 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
         if (!codegen_emit_expression(stmt->as.expr)) {
             return false;
         }
-        return printf("POPS GF@$-tmp1\n") >= 0;
+        if (!isTale) {
+            return printf("POPS GF@$-tmp1\n") >= 0;
+        }
+        return true;
     case AST_STMT_IF: {
         unsigned long id = label_counter++; // vytvara id pre kazdy if
         if (!codegen_emit_expression(
@@ -835,20 +774,30 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
         if (printf("PUSHS bool@false\nJUMPIFEQS $else_%lu\n", id) < 0) {
             return false;
         }
-        int saved = var_stack_top;
-        bool ok = codegen_generate_statement_list(stmt->as.if_stmt.then_block);
-        var_stack_top = saved;
-        if (!ok) {
-            return false;
+        if (stmt->as.if_stmt.then_block != NULL) {
+            int saved = var_stack_top;
+            bool ok = codegen_generate_statement_list(stmt->as.if_stmt.then_block, isTale);
+            var_stack_top = saved;
+            if (!ok) {
+                return false;
+            }
+        } else if (isTale) {
+            if (printf("PUSHS nil@nil\n") < 0) {
+                return false;
+            }
         }
         if (printf("JUMP $if_end_%lu\nLABEL $else_%lu\n", id, id) < 0) {
             return false;
         }
         if (stmt->as.if_stmt.else_block != NULL) { // ak else neni NULL vygeneruje sa
-            int saved = var_stack_top;
-            bool ok = codegen_generate_statement_list(stmt->as.if_stmt.else_block);
-            var_stack_top = saved;
-            if (!ok) {
+            int saved_else = var_stack_top;
+            bool ok_else = codegen_generate_statement_list(stmt->as.if_stmt.else_block, isTale);
+            var_stack_top = saved_else;
+            if (!ok_else) {
+                return false;
+            }
+        } else if (isTale) {
+            if (printf("PUSHS nil@nil\n") < 0) {
                 return false;
             }
         }
@@ -870,7 +819,7 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
             return false;
         }
         int saved = var_stack_top;
-        bool ok = codegen_generate_statement_list(stmt->as.while_stmt.body);
+        bool ok = codegen_generate_statement_list(stmt->as.while_stmt.body, false);
         var_stack_top = saved;
         if (!ok) {
             return false;
@@ -884,7 +833,7 @@ static bool codegen_generate_statement(const AstStmt *stmt) {
         if (printf("LABEL $while_end_%lu\n", id) < 0) { // oznacenie konca
             return false;
         }
-        return true;
+        return !isTale || printf("PUSHS nil@nil\n") >= 0;
     }
     default:
         return false;
@@ -945,13 +894,13 @@ static bool codegen_generate_function(const AstFunc *func) {
     }
     var_stack_top = 0;
     var_next_id = 0;
-    if (!codegen_generate_statement_list(func->body)) {
-        return false;
+    if (func->body != NULL) {
+        if (!codegen_generate_statement_list(func->body, true)) {
+            return false;
+        }
+        return printf("POPFRAME\nRETURN\n") >= 0;
     }
-    if (printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") < 0) {
-        return false;
-    }
-    return true;
+    return printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
 }
 
 bool codegen_generate(const AstProgram *program) {

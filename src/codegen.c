@@ -47,7 +47,7 @@ static bool codegen_init(const char *main_function_name) {
     {
         return false;
     }
-    if (printf(".IFJcode26\nDEFVAR GF@$-tmp1\nDEFVAR GF@$-tmp2\nCALL $%s\nJUMP $end_of_program\n",
+    if (printf(".IFJcode26\nDEFVAR GF@$-tmp1\nDEFVAR GF@$-tmp2\nCALL $%s\nJUMP $$end_of_program\n",
                main_function_name) < 0) {
         return false;
     }
@@ -55,7 +55,7 @@ static bool codegen_init(const char *main_function_name) {
 }
 
 static bool codegen_end(void) {
-    if (printf("LABEL $end_of_program\nEXIT int@0\n") < 0)
+    if (printf("LABEL $$end_of_program\nEXIT int@0\n") < 0) // dva $ aby sa to nemylilo s nazvami funkcii
     {
         return false;
     }
@@ -225,19 +225,16 @@ static bool codegen_emit_builtin_print(void)
     {
         return false;
     }
-    if (printf("JUMPIFEQ $print_nil LF@type string@nil\n") < 0)
-    {
+    if (printf("JUMPIFEQ $$print_nil LF@type string@nil\n") < 0) {
         return false;
     }
-    if (printf("WRITE LF@val\n JUMP $print_end\n") < 0)
-    {
+    if (printf("WRITE LF@val\n JUMP $$print_end\n") < 0) {
         return false;
     }
-    if (printf("LABEL $print_nil\nWRITE string@()\n") < 0)
-    {
+    if (printf("LABEL $$print_nil\nWRITE string@()\n") < 0) {
         return false;
     }
-    if (printf("LABEL $print_end\nPUSHS nil@nil\nPOPFRAME\nRETURN\n") < 0) {
+    if (printf("LABEL $$print_end\nPUSHS nil@nil\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -261,16 +258,14 @@ static bool codegen_emit_builtin_readInt(void)
     {
         return false;
     }
-    if (printf("JUMPIFNEQ $readInt_ok LF@type string@nil\n") < 0)
-    {
+    if (printf("JUMPIFNEQ $$readInt_ok LF@type string@nil\n") < 0) {
         return false;
     }
     if (printf("MOVE LF@val int@0\n") < 0)
     {
         return false;
     }
-    if (printf("LABEL $readInt_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("LABEL $$readInt_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -323,16 +318,14 @@ static bool codegen_emit_builtin_readDouble(void)
     {
         return false;
     }
-    if (printf("JUMPIFNEQ $readDouble_ok LF@type string@nil\n") < 0)
-    {
+    if (printf("JUMPIFNEQ $$readDouble_ok LF@type string@nil\n") < 0) {
         return false;
     }
     if (printf("MOVE LF@val float@0x0p+0\n") < 0)
     {
         return false;
     }
-    if (printf("LABEL $readDouble_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("LABEL $$readDouble_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -356,16 +349,14 @@ static bool codegen_emit_builtin_readLine(void)
     {
         return false;
     }
-    if (printf("JUMPIFNEQ $readLine_ok LF@type string@nil\n") < 0)
-    {
+    if (printf("JUMPIFNEQ $$readLine_ok LF@type string@nil\n") < 0) {
         return false;
     }
     if (printf("MOVE LF@val string@\n") < 0)
     {
         return false;
     }
-    if (printf("LABEL $readLine_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("LABEL $$readLine_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -418,51 +409,48 @@ static bool codegen_emit_builtin_toStr(void)
     {
         return false;
     }
-    if (printf("JUMPIFEQ $intToStr LF@type string@int\n") < 0) {
+    if (printf("JUMPIFEQ $$intToStr LF@type string@int\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $isStr LF@type string@string\n") < 0) {
+    if (printf("JUMPIFEQ $$isStr LF@type string@string\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $strNil LF@type string@nil\n") < 0) {
+    if (printf("JUMPIFEQ $$strNil LF@type string@nil\n") < 0) {
         return false;
     }
     if (printf("FLOAT2STR LF@str LF@val\n") < 0)
     {
         return false;
     }
-    if (printf("JUMP $toStr_end\n") < 0)
-    {
+    if (printf("JUMP $$toStr_end\n") < 0) {
         return false;
     }
-    if (printf("LABEL $intToStr\n") < 0)
-    {
+    if (printf("LABEL $$intToStr\n") < 0) {
         return false;
     }
     if (printf("INT2STR LF@str LF@val\n") < 0)
     {
         return false;
     }
-    if (printf("JUMP $toStr_end\n") < 0) {
+    if (printf("JUMP $$toStr_end\n") < 0) {
         return false;
     }
-    if (printf("LABEL $isStr\n") < 0) {
+    if (printf("LABEL $$isStr\n") < 0) {
         return false;
     }
     if (printf("MOVE LF@str LF@val\n") < 0) {
         return false;
     }
-    if (printf("JUMP $toStr_end\n") < 0) {
+    if (printf("JUMP $$toStr_end\n") < 0) {
         return false;
     }
-    if (printf("LABEL $strNil\n") < 0) {
+    if (printf("LABEL $$strNil\n") < 0) {
         return false;
     }
     if (printf("MOVE LF@str string@()\n") < 0) {
         return false;
     }
-    if (printf("LABEL $toStr_end\n") < 0)
-    {
+    if (printf("LABEL $$toStr_end\n") < 0) {
         return false;
     }
     if (printf("PUSHS LF@str\nPOPFRAME\nRETURN\n") < 0)
@@ -503,19 +491,19 @@ static bool codegen_emit_builtin_subStr(void)
     if (printf("LT LF@tmpBool LF@start int@0\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("LT LF@tmpBool LF@end int@0\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("GT LF@tmpBool LF@start LF@end\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("STRLEN LF@len LF@val\n") < 0)
@@ -525,25 +513,22 @@ static bool codegen_emit_builtin_subStr(void)
     if (printf("GT LF@tmpBool LF@start LF@len\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@start LF@len\n") < 0)
-    {
+    if (printf("JUMPIFEQ $$subStr_end LF@start LF@len\n") < 0) {
         return false;
     }
     if (printf("GT LF@tmpBool LF@end LF@len\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_end LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("LABEL $subStr_loop\n") < 0)
-    {
+    if (printf("LABEL $$subStr_loop\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $subStr_endOK LF@cnt LF@end\n") < 0)
-    {
+    if (printf("JUMPIFEQ $$subStr_endOK LF@cnt LF@end\n") < 0) {
         return false;
     }
     if (printf("GETCHAR LF@char LF@val LF@cnt\n") < 0)
@@ -558,15 +543,13 @@ static bool codegen_emit_builtin_subStr(void)
     {
         return false;
     }
-    if (printf("JUMP $subStr_loop\n") < 0)
-    {
+    if (printf("JUMP $$subStr_loop\n") < 0) {
         return false;
     }
-    if (printf("LABEL $subStr_end\nEXIT int@40\n") < 0) {
+    if (printf("LABEL $$subStr_end\nEXIT int@40\n") < 0) {
         return false;
     }
-    if (printf("LABEL $subStr_endOK\nPUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("LABEL $$subStr_endOK\nPUSHS LF@res\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -585,8 +568,7 @@ static bool codegen_emit_builtin_ord(void)
     {
         return false;
     }
-    if (printf("JUMPIFEQ $ord_error LF@val string@\n") < 0)
-    {
+    if (printf("JUMPIFEQ $$ord_error LF@val string@\n") < 0) {
         return false;
     }
     if (printf("STRLEN LF@len LF@val\n") < 0)
@@ -596,33 +578,29 @@ static bool codegen_emit_builtin_ord(void)
     if (printf("GT LF@tmpBool LF@idx LF@len\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $ord_error LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$ord_error LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $ord_error LF@idx LF@len\n") < 0)
-    {
+    if (printf("JUMPIFEQ $$ord_error LF@idx LF@len\n") < 0) {
         return false;
     }
     if (printf("LT LF@tmpBool LF@idx int@0\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $ord_error LF@tmpBool bool@true\n") < 0) {
+    if (printf("JUMPIFEQ $$ord_error LF@tmpBool bool@true\n") < 0) {
         return false;
     }
     if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0)
     {
         return false;
     }
-    if (printf("JUMP $ord_end\n") < 0)
-    {
+    if (printf("JUMP $$ord_end\n") < 0) {
         return false;
     }
-    if (printf("LABEL $ord_error\nMOVE LF@res int@-1\n") < 0)
-    {
+    if (printf("LABEL $$ord_error\nMOVE LF@res int@-1\n") < 0) {
         return false;
     }
-    if (printf("LABEL $ord_end\n") < 0)
-    {
+    if (printf("LABEL $$ord_end\n") < 0) {
         return false;
     }
     if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
@@ -771,7 +749,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
             return false;
         }
         // da na stack false a ak su 2 false na stacku tak skoci
-        if (printf("PUSHS bool@false\nJUMPIFEQS $else_%lu\n", id) < 0) {
+        if (printf("PUSHS bool@false\nJUMPIFEQS $$else_%lu\n", id) < 0) {
             return false;
         }
         if (stmt->as.if_stmt.then_block != NULL) {
@@ -786,7 +764,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
                 return false;
             }
         }
-        if (printf("JUMP $if_end_%lu\nLABEL $else_%lu\n", id, id) < 0) {
+        if (printf("JUMP $$if_end_%lu\nLABEL $$else_%lu\n", id, id) < 0) {
             return false;
         }
         if (stmt->as.if_stmt.else_block != NULL) { // ak else neni NULL vygeneruje sa
@@ -801,21 +779,21 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
                 return false;
             }
         }
-        if (printf("LABEL $if_end_%lu\n", id) < 0) {
+        if (printf("LABEL $$if_end_%lu\n", id) < 0) {
             return false;
         }
         return true;
     }
     case AST_STMT_WHILE: {
         unsigned long id = label_counter++; // vytvara id pre kazdy while
-        if (printf("LABEL $while_start_%lu\n", id) < 0) {
+        if (printf("LABEL $$while_start_%lu\n", id) < 0) {
             return false;
         }
         if (!codegen_emit_expression(stmt->as.while_stmt.cond)) { // skontroluje paltnost podmienky
             return false;
         }
         // da na stack false a ak su 2 false na stacku tak skoci
-        if (printf("PUSHS bool@false\nJUMPIFEQS $while_end_%lu\n", id) < 0) {
+        if (printf("PUSHS bool@false\nJUMPIFEQS $$while_end_%lu\n", id) < 0) {
             return false;
         }
         int saved = var_stack_top;
@@ -827,10 +805,10 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
         // if (!codegen_generate_statement_list(stmt->as.while_stmt.body)) { // vygeneruje telo
         //     return false;
         // }
-        if (printf("JUMP $while_start_%lu\n", id) < 0) { // skoci na zaciatok
+        if (printf("JUMP $$while_start_%lu\n", id) < 0) { // skoci na zaciatok
             return false;
         }
-        if (printf("LABEL $while_end_%lu\n", id) < 0) { // oznacenie konca
+        if (printf("LABEL $$while_end_%lu\n", id) < 0) { // oznacenie konca
             return false;
         }
         return !isTale || printf("PUSHS nil@nil\n") >= 0;

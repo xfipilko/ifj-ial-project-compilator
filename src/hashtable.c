@@ -44,7 +44,7 @@ typedef enum {
  */
 typedef struct Table_Item{
     void *data; // Pointer to the stored data/symbol
-    const char *key; // String key
+    char *key; // String key
     Item_State state; // Cuerent state of the item
 }Table_Item;
 
@@ -107,8 +107,14 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data){
         position = (position + 1) % table->numOfPlaces;
     }
 
-    table->items[position].key = key;
-    table->items[position].data =  data;
+    char *key_copy = malloc(strlen(key) + 1);
+    if(key_copy == NULL){
+        return false;
+    }
+    strcpy(key_copy, key);
+
+    table->items[position].key = key_copy;
+    table->items[position].data = data;
     table->items[position].state = TAKEN;
     table->numOfElements++;
     return true;
@@ -140,6 +146,7 @@ void * HT_FindItem(Hash_Table *table,const char *key){
 
 
 static void HT_DeleteAt(Hash_Table *table, size_t index){
+    free(table->items[index].key);
     free(table->items[index].data);
     table->items[index].key = NULL;
     table->items[index].data = NULL;
@@ -208,6 +215,18 @@ static void HT_Rehash(Hash_Table *table){
         new_items[i].key = NULL;
         new_items[i].state = EMPTY;
     }
+
+    for(size_t i = 0; i < old_size; i++){
+        if(old_items[i].state != TAKEN){
+            continue;
+        }
+        size_t pos = (size_t)hash_function((const unsigned char *)old_items[i].key, new_size);
+        while(new_items[pos].state == TAKEN){
+            pos = (pos + 1) % new_size;
+        }
+        new_items[pos] = old_items[i];
+    }
+
 
     table->items = new_items;
     table->numOfPlaces = new_size;

@@ -802,12 +802,9 @@ int scanner_get_next_token(Token *token) {
         }
     }
 }
-<<<<<<< HEAD
-=======
 
 // Placeholder function for scanner_peek_token, currently not implemented
 int scanner_peek_token(Token *token) {
     (void)token;
     return 99;
 }
->>>>>>> main

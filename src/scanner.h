@@ -116,6 +116,13 @@ void scanner_init(FILE *source);
 int scanner_get_next_token(Token *token);
 
 /**
+ * Nahliadne na dalsi token bez jeho spotrebovania.
+ * @param token Ukazovatel na strukturu 'token'.
+ * @return ERR_OK (0) pri uspechu, ERR_LEX (1) alebo ERR_INTERNAL (99) pri chybe.
+ */
+int scanner_peek_token(Token *token);
+
+/**
  * Uvolni dynamicku pamat alokovanu pre token.
  * @param Token ukazovatel na strukturu 'token'.
  * @return void.

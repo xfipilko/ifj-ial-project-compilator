@@ -110,3 +110,11 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope);
 
 int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 AstType semantic_check_member(AstExpr *expr, SymTable *scope);
+
+/**
+ * @brief Skontroluje unarny vyraz (unarne + a -)
+ * @param expr Vyraz s unarnym operatorom
+ * @param scope Aktualny rozsah platnosti
+ * @return Typ operandu (operator typ nemeni), alebo AST_TYPE_NONE pri chybe
+ */
+AstType semantic_check_unary(AstExpr *expr, SymTable *scope);

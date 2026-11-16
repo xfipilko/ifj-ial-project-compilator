@@ -111,3 +111,13 @@ SymTable *symtable_exit_scope(SymTable *current){
 
     return parentT;
 }
+
+SymTable *symtable_get_global(SymTable *table){
+    if(table == NULL){
+        return NULL;
+    }
+    while(table->parentT != NULL){
+        table = table->parentT;
+    }
+    return table;
+}

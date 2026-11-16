@@ -24,6 +24,11 @@ typedef struct{
     bool is_initialized;
     bool is_function;
     int param_count;
+    AstParam *params;     
+    bool any_param;       
+    AstFunc *decl;       
+    bool body_checked;    
+    bool body_in_progress;
 }SymbolData;
 
 typedef struct SymTable SymTable;
@@ -72,5 +77,12 @@ SymTable *symtable_enter_scope(SymTable *parent);
  * @return SymTable* Pointer to the parent symbol tablenie .
  */
 SymTable *symtable_exit_scope(SymTable *current);
+
+/**
+ * @brief Najde globalny (najvyssi) rozsah platnosti
+ * @param table Lubovolny rozsah platnosti
+ * @return Globalna tabulka, alebo NULL ak je table NULL
+ */
+SymTable *symtable_get_global(SymTable *table);
 
 #endif

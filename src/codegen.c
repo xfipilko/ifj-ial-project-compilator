@@ -14,6 +14,7 @@ static unsigned long label_counter = 0; // pocita pocet if/while v celom program
 static bool current_function_is_unit = false;
 static const AstProgram *current_program = NULL;
 static AstType current_function_ret_type = AST_TYPE_NONE;
+static const AstParam *current_function_params = NULL;
 static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTail);
 
@@ -40,6 +41,11 @@ static AstType lookup_var_type(const char *name) {
     for (int i = var_stack_top - 1; i >= 0; i--) {
         if (strcmp(var_stack[i].name, name) == 0) {
             return var_stack[i].type;
+        }
+    }
+    for (const AstParam *p = current_function_params; p != NULL; p = p->next) {
+        if (strcmp(p->name, name) == 0) {
+            return p->type;
         }
     }
     return AST_TYPE_NONE;
@@ -223,6 +229,7 @@ static bool codegen_emit_expression(const AstExpr *expr)
     }
     case AST_EXPR_CALL: {
         const AstParam *param = codegen_find_params(expr->as.call.name);
+        bool is_builtin_to_int = (param == NULL && strcmp(expr->as.call.name, "toInt") == 0);
         for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
         {
             if (!codegen_emit_expression(arg))
@@ -234,6 +241,10 @@ static bool codegen_emit_expression(const AstExpr *expr)
                     return false;
                 }
                 param = param->next;
+            } else if (is_builtin_to_int) {
+                if (!codegen_emit_conversion(arg->type, AST_TYPE_DOUBLE)) {
+                    return false;
+                }
             }
         }
         return printf("CALL $%s\n", expr->as.call.name) >= 0;
@@ -941,6 +952,7 @@ static bool codegen_generate_function(const AstFunc *func) {
     if (!codegen_emit_locals(func->body)) {
         return false;
     }
+    current_function_params = func->params;
     current_function_is_unit = (func->ret_type == AST_TYPE_UNIT);
     current_function_ret_type = func->ret_type;
     var_stack_top = 0;

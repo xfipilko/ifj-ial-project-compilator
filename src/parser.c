@@ -728,3 +728,23 @@ AstProgram *parser_parse(void) {
 
     return program;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// TODO: Docasna implementacia
+AstExpr *parse_if_expr(Token *current_token) {
+    (void)current_token;
+    error_exit(ERR_INTERNAL, "parse_if_expr is not implemented yet");
+    return NULL;
+}

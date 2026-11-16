@@ -20,6 +20,7 @@
 #pragma once
 
 #include "ast.h"
+#include "scanner.h"
 
 /**
  * Spracuje cely program nacitany scannerom a vytvori jeho syntakticky strom
@@ -29,3 +30,13 @@
  * @return Koren syntaktickeho stromu (uvolni ho volajuci)
  */
 AstProgram *parser_parse(void);
+
+/**
+ * @brief Spracuje if ako vyraz (if podmienka then vetva else vetva)
+ * Vola ju expr_parser, ked na mieste operandu narazi na KW_IF
+ * @param current_token Vstup: token KW_IF (zaciatok if-vyrazu)
+ *                      Vystup: prvy token za if-vyrazom, patri volajucemu
+ * @return Uzol AST_EXPR_IF (uvolni sa spolu s celym stromom programu)
+ *         Pri syntaktickej chybe sa prekladac ukonci cez error_exit (kod 2)
+ */
+AstExpr *parse_if_expr(Token *current_token);

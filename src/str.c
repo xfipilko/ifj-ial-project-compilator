@@ -75,7 +75,7 @@ bool str_add_char(DynamicString *string, char character) {
     }
 
     if (string->length + 1 >= string->capacity) {
-        size_t new_capacity = string->capacity * 2;
+        size_t new_capacity = (string->capacity == 0) ? STR_INIT_CAPACITY : string->capacity * 2;
         char *new_data = (char *)realloc(string->data, new_capacity * sizeof(char));
         if (new_data == NULL) {
             return false;

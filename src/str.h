@@ -35,20 +35,19 @@ void str_clear(DynamicString *string);
  * Prida jeden znak na koniec dynamickeho retazca.
  * Ak nestaci kapacita, automaticky ju zvacsi.
  * @param string Ukazovatel na retazec.
- * @param char Znak, ktorý sa má pridat.
- * @return true pri úspechu, false pri zlyhaní realokácie.
+ * @param character Znak, ktory sa ma pridat.
+ * @return true pri uspechu, false pri zlyhani realokacie.
  */
 bool str_add_char(DynamicString *string, char character);
 
 /**
- * Porovná obsah dynamického reťazca s konštantným reťazcom (C-string).
+ * Porovna obsah dynamickeho retazca s konstantnym retazcom (C-string).
  * Funguje obdobne ako standardny strcmp.
  * @param string Ukazovatel na dynamicky retazec.
- * @param text Klasicky nulou ukončený retazec (napr. "while").
- * @return 0 ak su zhodne, zápornu alebo kladnu hodnotu podľa lexikografickeho poradia.
+ * @param keyword Klasicky nulou ukonceny retazec (napr. "while").
+ * @return 0 ak su zhodne, zapornu alebo kladnu hodnotu podla lexikografickeho poradia.
  */
 int str_cmp_kw(DynamicString *string, const char *keyword);
-
 
 /**
  * Uplne uvolni alokovanu pamat retazca.

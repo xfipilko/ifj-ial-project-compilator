@@ -36,18 +36,21 @@ typedef enum {
 // ---------- Vyrazy ----------
 
 typedef enum {
-    AST_OP_ADD,
-    AST_OP_SUB,
-    AST_OP_MUL,
-    AST_OP_DIV,
-    AST_OP_LT,
-    AST_OP_LTE,
-    AST_OP_GT,
-    AST_OP_GTE,
-    AST_OP_EQ,
-    AST_OP_NEQ,
+    AST_OP_ADD, // +
+    AST_OP_SUB, // -
+    AST_OP_MUL, // *
+    AST_OP_DIV, // /
+    AST_OP_LT,  // mensie ako <
+    AST_OP_LTE, // mensie alebo rovne <=
+    AST_OP_GT,  // vacsie ako >
+    AST_OP_GTE, // vacsie alebo rovne >=
+    AST_OP_EQ,  // ==
+    AST_OP_NEQ, // !=
     AST_OP_NEG, // unarne minus
-    AST_OP_POS  // unarne plus
+    AST_OP_POS, // unarne plus
+    AST_OP_NOT, // logicka negacia !a (BOOLTHEN)
+    AST_OP_AND, // a && b (BOOLTHEN)
+    AST_OP_OR   // a || b (BOOLTHEN)
 } AstOp;
 
 typedef enum {
@@ -59,10 +62,13 @@ typedef enum {
     AST_EXPR_UNARY,  // -a, +a
     AST_EXPR_BINARY, // a + b, a < b, ...
     AST_EXPR_CALL,   // f(arg1, arg2)
-    AST_EXPR_MEMBER  // pristup cez bodku, objekt.clen (rozsirenie)
+    AST_EXPR_MEMBER, // pristup cez bodku, objekt.clen (rozsirenie)
+    AST_EXPR_BOOL,   // literal true alebo false (BOOLTHEN)
+    AST_EXPR_IF      // if ako vyraz (CONTROL)
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;
+typedef struct AstStmt AstStmt;
 
 struct AstExpr {
     AstExprKind kind;
@@ -90,6 +96,12 @@ struct AstExpr {
             AstExpr *object;
             char *member_name;
         } member; // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
+        bool bool_val; // AST_EXPR_BOOLm true alebo false
+        struct {
+            AstExpr *cond; // podmienka
+            AstStmt *then_block;
+            AstStmt *else_block;
+        } if_expr; // AST_EXPR_IF, else je tu povinne, nikdy NULL
     } as;
     AstExpr *next; // dalsi argument volania, inak NULL
 };
@@ -105,8 +117,6 @@ typedef enum {
     AST_STMT_FOR, // cyklus for (rozsirenie)
     AST_STMT_EXPR // vyraz alebo volanie pouzite ako prikaz
 } AstStmtKind;
-
-typedef struct AstStmt AstStmt;
 
 struct AstStmt {
     AstStmtKind kind;
@@ -136,7 +146,11 @@ struct AstStmt {
         } while_stmt;
         struct {
             char *var_name;
-            AstExpr *start_expr;
+            AstExpr *start_expr;    // zaciatok rozsahu (0)
+            AstExpr *end_expr;      // horna hranica (10)
+            AstExpr *step_expr;     // krok (2), NULL ak "by" nie je
+            bool is_inclusive;      // true pre "to", false pre "until"
+            AstExpr *guards;        // prva straz (if i != 4), dalsie cez next, NULL ak ziadna
             AstStmt *body;
         } for_stmt; // riadiaca premenna, zaciatok rozsahu a telo cyklu
         AstExpr *expr;

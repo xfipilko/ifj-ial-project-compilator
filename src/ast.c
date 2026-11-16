@@ -135,38 +135,56 @@ static void free_func(AstFunc *func);
  * @param expr Uzol vyrazu na uvolnenie
  */
 static void free_expr(AstExpr *expr) {
+    // NULL uzol nie je co uvolnovat (koniec rekurzie)
     if (expr == NULL) {
         return;
     }
+    // Najprv uvolnime vsetko, co uzol vlastni, podla jeho druhu
     switch (expr->kind) {
     case AST_EXPR_STRING:
+        // retazcovy literal je dynamicky alokovany
         free(expr->as.str_val);
         break;
     case AST_EXPR_ID:
+        // nazov identifikatora je dynamicky alokovany
         free(expr->as.name);
         break;
     case AST_EXPR_UNARY:
+        // unarny operator ma jediny operand
         free_expr(expr->as.unary.operand);
         break;
     case AST_EXPR_BINARY:
+        // binarny operator ma lavy a pravy podvyraz
         free_expr(expr->as.binary.left);
         free_expr(expr->as.binary.right);
         break;
     case AST_EXPR_CALL:
+        // volanie funkcie: nazov funkcie + zoznam argumentov
         free(expr->as.call.name);
         free_expr_list(expr->as.call.args);
         break;
     case AST_EXPR_MEMBER:
+        // pristup k clenu (object.member): objekt + nazov clena
         free_expr(expr->as.member.object);
         free(expr->as.member.member_name);
+        break;
+    case AST_EXPR_IF:
+        // if ako vyraz: podmienka + obe vetvy (kazda je zoznam prikazov)
+        free_expr(expr->as.if_expr.cond);               // if
+        free_stmt_list(expr->as.if_expr.then_block);    // then
+        free_stmt_list(expr->as.if_expr.else_block);    // else
         break;
     case AST_EXPR_INT:
     case AST_EXPR_DOUBLE:
     case AST_EXPR_UNIT:
+    case AST_EXPR_BOOL: // literal true alebo false (BOOLTHEN)
+        // literaly bez dynamickych dat, nie je co uvolnit okrem samotneho uzla
         break;
     }
+    // Nakoniec uvolnime samotny uzol vyrazu
     free(expr);
 }
+
 
 /**
  * @brief Uvolni zretazeny zoznam vyrazov
@@ -185,41 +203,56 @@ static void free_expr_list(AstExpr *expr) {
  * @param stmt Uzol prikazu na uvolnenie
  */
 static void free_stmt(AstStmt *stmt) {
+    // NULL uzol nie je co uvolnovat (koniec rekurzie)
     if (stmt == NULL) {
         return;
     }
+    // Najprv uvolnime vsetko, co uzol vlastni, podla jeho druhu
     switch (stmt->kind) {
     case AST_STMT_VARDEF:
+        // definicia premennej: nazov + inicializacny vyraz
         free(stmt->as.var_def.name);
         free_expr(stmt->as.var_def.init);
         break;
     case AST_STMT_ASSIGN:
+        // priradenie: nazov cielovej premennej + priradzovana hodnota
         free(stmt->as.assign.name);
         free_expr(stmt->as.assign.value);
         break;
     case AST_STMT_RETURN:
+        // return: vracany vyraz
         free_expr(stmt->as.ret.value);
         break;
     case AST_STMT_IF:
-        free_expr(stmt->as.if_stmt.cond);
-        free_stmt_list(stmt->as.if_stmt.then_block);
-        free_stmt_list(stmt->as.if_stmt.else_block);
+        // if prikaz: podmienka + obe vetvy (kazda je zoznam prikazov)
+        free_expr(stmt->as.if_stmt.cond); // if
+        free_stmt_list(stmt->as.if_stmt.then_block); // then
+        free_stmt_list(stmt->as.if_stmt.else_block); // else
         break;
     case AST_STMT_WHILE:
-        free_expr(stmt->as.while_stmt.cond);
-        free_stmt_list(stmt->as.while_stmt.body);
+        // while cyklus: podmienka + telo cyklu
+        free_expr(stmt->as.while_stmt.cond);        // while cond
+        free_stmt_list(stmt->as.while_stmt.body);   // body
         break;
     case AST_STMT_FOR:
-        free(stmt->as.for_stmt.var_name);
-        free_expr(stmt->as.for_stmt.start_expr);
-        free_stmt_list(stmt->as.for_stmt.body);
+        // for cyklus: nazov iteracnej premennej, vyrazy rozsahu
+        // (start, end, step), guards a telo cyklu
+        free(stmt->as.for_stmt.var_name); 
+        free_expr(stmt->as.for_stmt.start_expr);    // for start
+        free_expr(stmt->as.for_stmt.end_expr);      // for end
+        free_expr(stmt->as.for_stmt.step_expr);     // for step
+        free_expr_list(stmt->as.for_stmt.guards);        // for guards
+        free_stmt_list(stmt->as.for_stmt.body);     // for body
         break;
     case AST_STMT_EXPR:
+        // prikaz tvoreny samotnym vyrazom (napr. volanie funkcie)
         free_expr(stmt->as.expr);
         break;
     }
+    // Nakoniec uvolnime samotny uzol prikazu
     free(stmt);
 }
+
 
 /**
  * @brief Uvolni zretazeny zoznam prikazov
@@ -350,6 +383,12 @@ static const char *op_to_string(AstOp op) {
         return "-";
     case AST_OP_POS:
         return "+";
+    case AST_OP_NOT:
+        return "!";
+    case AST_OP_AND:
+        return "&&";
+    case AST_OP_OR:
+        return "||";
     }
     return "?";
 }

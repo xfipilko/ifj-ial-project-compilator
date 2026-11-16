@@ -194,7 +194,6 @@ void HT_Dispose(Hash_Table *table){
     free(table);
 }
 
-
 static void HT_Rehash(Hash_Table *table){
     size_t max_prime_index = sizeof(prime_sizes) / sizeof(prime_sizes[0]) - 1;
     if(table->primeIndex >= max_prime_index){
@@ -216,6 +215,8 @@ static void HT_Rehash(Hash_Table *table){
         new_items[i].state = EMPTY;
     }
 
+    // presun obsadenych poloziek: kluc aj data sa len prepisu do novej tabulky (ziadna kopia),
+    // pocet prvkov sa preto nemeni
     for(size_t i = 0; i < old_size; i++){
         if(old_items[i].state != TAKEN){
             continue;
@@ -227,21 +228,12 @@ static void HT_Rehash(Hash_Table *table){
         new_items[pos] = old_items[i];
     }
 
-
     table->items = new_items;
     table->numOfPlaces = new_size;
     table->primeIndex++;
-    table->numOfElements = 0;
-
-    for(size_t i = 0; i < old_size; i++){
-        if(old_items[i].state == TAKEN){
-            HT_InsertItem(table, old_items[i].key, old_items[i].data);
-        }
-    }
 
     free(old_items);
 }
-
 
 
 static int hash_function(const unsigned char *str, size_t table_size){

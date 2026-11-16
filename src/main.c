@@ -17,6 +17,11 @@ int main(void) {
     scanner_init(stdin);
     // Inicializacia parsera
     AstProgram *program = parser_parse();
+    if (program == NULL) {
+        scanner_free();
+        error_exit(ERR_INTERNAL, "Failed to parse program");
+    }
+
     // Inicializacia globalnej symbolickej tabulky
     SymTable *global_table = symtable_init();
 
@@ -24,24 +29,27 @@ int main(void) {
     // Kontrola, ci sa podarilo inicializovat globalnu symbolicku tabulku
     if (global_table == NULL) {
         ast_program_free(program);
+        scanner_free();
         error_exit(ERR_INTERNAL, "Failed to initialize global symbol table");
     }
-    // Kontrola, ci sa podarilo vytvorit AST programu
+    // Kontrola semanticka analyza AST programu
     int sem_result = semantic_analyze(program, global_table);
-    if (sem_result != 0) {
+    if (sem_result != ERR_OK) {
         symtable_free(global_table);
         ast_program_free(program);
-        error_exit(sem_result, "Semantic error detected");
+        scanner_free();
+        error_exit((ErrorCode)sem_result, "Semantic error detected");
     }
     //==================================================
 
     // TODO: Ked Ales doplni implementaciu codegen_generate
     codegen_generate(program);
 
-    // Uvolnenie pamate pre globalnu symbolicku tabulku a AST programu
+    // Uvolnenie pamate pre globalnu symbolicku tabulku, AST programu + buffery skenera
     symtable_free(global_table);
     ast_program_free(program);
+    scanner_free();
 
-    return 0;
+    return ERR_OK;
 }
 //====================================================================================================

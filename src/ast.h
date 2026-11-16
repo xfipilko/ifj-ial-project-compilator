@@ -95,7 +95,7 @@ struct AstExpr {
         struct {
             AstExpr *object;
             char *member_name;
-        } member; // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
+        } member;      // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
         bool bool_val; // AST_EXPR_BOOLm true alebo false
         struct {
             AstExpr *cond; // podmienka
@@ -146,11 +146,11 @@ struct AstStmt {
         } while_stmt;
         struct {
             char *var_name;
-            AstExpr *start_expr;    // zaciatok rozsahu (0)
-            AstExpr *end_expr;      // horna hranica (10)
-            AstExpr *step_expr;     // krok (2), NULL ak "by" nie je
-            bool is_inclusive;      // true pre "to", false pre "until"
-            AstExpr *guards;        // prva straz (if i != 4), dalsie cez next, NULL ak ziadna
+            AstExpr *start_expr; // zaciatok rozsahu (0)
+            AstExpr *end_expr;   // horna hranica (10)
+            AstExpr *step_expr;  // krok (2), NULL ak "by" nie je
+            bool is_inclusive;   // true pre "to", false pre "until"
+            AstExpr *guards;     // prva straz (if i != 4), dalsie cez next, NULL ak ziadna
             AstStmt *body;
         } for_stmt; // riadiaca premenna, zaciatok rozsahu a telo cyklu
         AstExpr *expr;

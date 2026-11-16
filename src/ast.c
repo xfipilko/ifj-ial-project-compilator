@@ -170,9 +170,9 @@ static void free_expr(AstExpr *expr) {
         break;
     case AST_EXPR_IF:
         // if ako vyraz: podmienka + obe vetvy (kazda je zoznam prikazov)
-        free_expr(expr->as.if_expr.cond);               // if
-        free_stmt_list(expr->as.if_expr.then_block);    // then
-        free_stmt_list(expr->as.if_expr.else_block);    // else
+        free_expr(expr->as.if_expr.cond);            // if
+        free_stmt_list(expr->as.if_expr.then_block); // then
+        free_stmt_list(expr->as.if_expr.else_block); // else
         break;
     case AST_EXPR_INT:
     case AST_EXPR_DOUBLE:
@@ -184,7 +184,6 @@ static void free_expr(AstExpr *expr) {
     // Nakoniec uvolnime samotny uzol vyrazu
     free(expr);
 }
-
 
 /**
  * @brief Uvolni zretazeny zoznam vyrazov
@@ -225,24 +224,24 @@ static void free_stmt(AstStmt *stmt) {
         break;
     case AST_STMT_IF:
         // if prikaz: podmienka + obe vetvy (kazda je zoznam prikazov)
-        free_expr(stmt->as.if_stmt.cond); // if
+        free_expr(stmt->as.if_stmt.cond);            // if
         free_stmt_list(stmt->as.if_stmt.then_block); // then
         free_stmt_list(stmt->as.if_stmt.else_block); // else
         break;
     case AST_STMT_WHILE:
         // while cyklus: podmienka + telo cyklu
-        free_expr(stmt->as.while_stmt.cond);        // while cond
-        free_stmt_list(stmt->as.while_stmt.body);   // body
+        free_expr(stmt->as.while_stmt.cond);      // while cond
+        free_stmt_list(stmt->as.while_stmt.body); // body
         break;
     case AST_STMT_FOR:
         // for cyklus: nazov iteracnej premennej, vyrazy rozsahu
         // (start, end, step), guards a telo cyklu
-        free(stmt->as.for_stmt.var_name); 
-        free_expr(stmt->as.for_stmt.start_expr);    // for start
-        free_expr(stmt->as.for_stmt.end_expr);      // for end
-        free_expr(stmt->as.for_stmt.step_expr);     // for step
-        free_expr_list(stmt->as.for_stmt.guards);        // for guards
-        free_stmt_list(stmt->as.for_stmt.body);     // for body
+        free(stmt->as.for_stmt.var_name);
+        free_expr(stmt->as.for_stmt.start_expr);  // for start
+        free_expr(stmt->as.for_stmt.end_expr);    // for end
+        free_expr(stmt->as.for_stmt.step_expr);   // for step
+        free_expr_list(stmt->as.for_stmt.guards); // for guards
+        free_stmt_list(stmt->as.for_stmt.body);   // for body
         break;
     case AST_STMT_EXPR:
         // prikaz tvoreny samotnym vyrazom (napr. volanie funkcie)
@@ -252,7 +251,6 @@ static void free_stmt(AstStmt *stmt) {
     // Nakoniec uvolnime samotny uzol prikazu
     free(stmt);
 }
-
 
 /**
  * @brief Uvolni zretazeny zoznam prikazov
@@ -441,7 +439,105 @@ static void print_expr(const AstExpr *expr, int depth) {
                 expr->as.member.member_name ? expr->as.member.member_name : "", expr->line);
         print_expr(expr->as.member.object, depth + 1);
         break;
+    case AST_EXPR_BOOL:
+        fprintf(stderr, "Bool %s (line %d)\n", expr->as.bool_val ? "true" : "false", expr->line);
+        break;
+    case AST_EXPR_IF:
+        fprintf(stderr, "IfExpr (line %d)\n", expr->line); // if
+        print_expr(expr->as.if_expr.cond, depth + 1);
+        print_indent(depth + 1);
+        fprintf(stderr, "Then:\n");                              // then
+        print_stmt_list(expr->as.if_expr.then_block, depth + 2); // blok
+        print_indent(depth + 1);
+        fprintf(stderr, "Else:\n");                              // else
+        print_stmt_list(expr->as.if_expr.else_block, depth + 2); // blok
+        break;
     }
+}
+
+// ================================ PRINT STMT LIST ================================
+// =================================================================================
+
+/**
+ * @brief Vypise prikaz while
+ * @param stmt Prikaz typu AST_STMT_WHILE
+ * @param depth Aktualna hlbka odsadenia
+ */
+static void print_while(const AstStmt *stmt, int depth) {
+    fprintf(stderr, "While (line %d)\n", stmt->line);
+    print_expr(stmt->as.while_stmt.cond, depth + 1);
+    print_indent(depth + 1);
+    fprintf(stderr, "Body:\n");
+    print_stmt_list(stmt->as.while_stmt.body, depth + 2);
+}
+
+/**
+ * @brief Vypise prikaz if
+ * @param stmt Prikaz typu AST_STMT_IF
+ * @param depth Aktualna hlbka odsadenia
+ */
+static void print_if(const AstStmt *stmt, int depth) {
+    fprintf(stderr, "If (line %d)\n", stmt->line);
+    print_expr(stmt->as.if_stmt.cond, depth + 1);
+    print_indent(depth + 1);
+    fprintf(stderr, "Then:\n");
+    print_stmt_list(stmt->as.if_stmt.then_block, depth + 2);
+    print_indent(depth + 1);
+    if (stmt->as.if_stmt.else_block != NULL) {
+        fprintf(stderr, "Else:\n");
+        print_stmt_list(stmt->as.if_stmt.else_block, depth + 2);
+    } else {
+        fprintf(stderr, "Else: none\n");
+    }
+}
+
+/**
+ * @brief Vypise cyklus for: premennu, rozsah, krok, strazy a telo
+ * @param stmt Prikaz typu AST_STMT_FOR
+ * @param depth Aktualna hlbka odsadenia
+ */
+static void print_for(const AstStmt *stmt, int depth) {
+    // hlavicka: meno riadiacej premennej, 'to` alebo `until` a riadok
+    fprintf(stderr, "For %s %s (line %d)\n",
+            stmt->as.for_stmt.var_name ? stmt->as.for_stmt.var_name
+                                       : "", // ak "var_name" je NULL, vypise sa prazdny retazec
+            stmt->as.for_stmt.is_inclusive ? "to" : "until",
+            stmt->line); // "to" alebo "until" podla hodnoty is_inclusive
+
+    // zaciatok rozsahu (povinny)
+    print_indent(depth + 1);
+    fprintf(stderr, "From:\n");
+    print_expr(stmt->as.for_stmt.start_expr, depth + 2);
+
+    // horna hranica rozsahu (povinna)
+    print_indent(depth + 1);
+    fprintf(stderr, "End:\n");
+    print_expr(stmt->as.for_stmt.end_expr, depth + 2);
+
+    // krok (volitelny, bez "by" je NULL)
+    print_indent(depth + 1);
+    if (stmt->as.for_stmt.step_expr != NULL) {
+        fprintf(stderr, "Step:\n");
+        print_expr(stmt->as.for_stmt.step_expr, depth + 2);
+    } else {
+        fprintf(stderr, "Step: none\n");
+    }
+
+    // strazy (volitelne, zretazene cez next)
+    print_indent(depth + 1);
+    if (stmt->as.for_stmt.guards != NULL) {
+        fprintf(stderr, "Guards:\n");
+        for (const AstExpr *guard = stmt->as.for_stmt.guards; guard != NULL; guard = guard->next) {
+            print_expr(guard, depth + 2);
+        }
+    } else {
+        fprintf(stderr, "Guards: none\n");
+    }
+
+    // telo cyklu
+    print_indent(depth + 1);
+    fprintf(stderr, "Body:\n");
+    print_stmt_list(stmt->as.for_stmt.body, depth + 2);
 }
 
 /**
@@ -453,6 +549,7 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
     while (stmt != NULL) {
         print_indent(depth);
         switch (stmt->kind) {
+
         case AST_STMT_VARDEF:
             fprintf(stderr, "VarDef %s %s: %s (line %d)\n", stmt->as.var_def.is_var ? "var" : "val",
                     stmt->as.var_def.name ? stmt->as.var_def.name : "", type_to_string(stmt->as.var_def.type),
@@ -461,46 +558,32 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
                 print_expr(stmt->as.var_def.init, depth + 1);
             }
             break;
+
         case AST_STMT_ASSIGN:
             fprintf(stderr, "Assign %s (line %d)\n", stmt->as.assign.name ? stmt->as.assign.name : "",
                     stmt->line);
             print_expr(stmt->as.assign.value, depth + 1);
             break;
+
         case AST_STMT_RETURN:
             fprintf(stderr, "Return (line %d)\n", stmt->line);
             if (stmt->as.ret.value != NULL) {
                 print_expr(stmt->as.ret.value, depth + 1);
             }
             break;
+
         case AST_STMT_IF:
-            fprintf(stderr, "If (line %d)\n", stmt->line);
-            print_expr(stmt->as.if_stmt.cond, depth + 1);
-            print_indent(depth + 1);
-            fprintf(stderr, "Then:\n");
-            print_stmt_list(stmt->as.if_stmt.then_block, depth + 2);
-            print_indent(depth + 1);
-            if (stmt->as.if_stmt.else_block != NULL) {
-                fprintf(stderr, "Else:\n");
-                print_stmt_list(stmt->as.if_stmt.else_block, depth + 2);
-            } else {
-                fprintf(stderr, "Else: none\n");
-            }
+            print_if(stmt, depth);
             break;
+
         case AST_STMT_WHILE:
-            fprintf(stderr, "While (line %d)\n", stmt->line);
-            print_expr(stmt->as.while_stmt.cond, depth + 1);
-            print_indent(depth + 1);
-            fprintf(stderr, "Body:\n");
-            print_stmt_list(stmt->as.while_stmt.body, depth + 2);
+            print_while(stmt, depth);
             break;
+
         case AST_STMT_FOR:
-            fprintf(stderr, "For %s (line %d)\n",
-                    stmt->as.for_stmt.var_name ? stmt->as.for_stmt.var_name : "", stmt->line);
-            print_expr(stmt->as.for_stmt.start_expr, depth + 1);
-            print_indent(depth + 1);
-            fprintf(stderr, "Body:\n");
-            print_stmt_list(stmt->as.for_stmt.body, depth + 2);
+            print_for(stmt, depth);
             break;
+
         case AST_STMT_EXPR:
             fprintf(stderr, "Expr (line %d)\n", stmt->line);
             print_expr(stmt->as.expr, depth + 1);
@@ -509,6 +592,9 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
         stmt = stmt->next;
     }
 }
+
+// =================================================================================
+// ================================ PRINT STMT LIST ================================
 
 /**
  * @brief Vypise zoznamy parametrov funkcie, kazdy zoznam v zatvorkach, aj prazdny

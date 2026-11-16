@@ -36,7 +36,7 @@ int main(void) {
     //==================================================
 
     // TODO: Ked Ales doplni implementaciu codegen_generate
-    // codegen_generate(program);
+    codegen_generate(program);
 
     // Uvolnenie pamate pre globalnu symbolicku tabulku a AST programu
     symtable_free(global_table);

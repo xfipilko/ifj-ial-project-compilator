@@ -6,12 +6,12 @@
 
 #include "codegen.h"
 #include "ast.h"
-#include "error.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
 static unsigned long label_counter = 0; // pocita pocet if/while v celom programe
+static bool current_function_is_unit = false;
 static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTale);
 
@@ -418,6 +418,9 @@ static bool codegen_emit_builtin_toStr(void)
     if (printf("JUMPIFEQ $$strNil LF@type string@nil\n") < 0) {
         return false;
     }
+    if (printf("JUMPIFEQ $$boolToStr LF@type string@bool\n") < 0) {
+        return false;
+    }
     if (printf("FLOAT2STR LF@str LF@val\n") < 0)
     {
         return false;
@@ -450,6 +453,21 @@ static bool codegen_emit_builtin_toStr(void)
     if (printf("MOVE LF@str string@()\n") < 0) {
         return false;
     }
+    if (printf("JUMP $$toStr_end\n") < 0) {
+        return false;
+    }
+    if (printf("LABEL $$boolToStr\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFEQ $$boolTrue LF@val bool@true\n") < 0) {
+        return false;
+    }
+    if (printf("MOVE LF@str string@false\nJUMP $$toStr_end\n") < 0) {
+        return false;
+    }
+    if (printf("LABEL $$boolTrue\nMOVE LF@str string@true\n") < 0)
+        return false;
+
     if (printf("LABEL $$toStr_end\n") < 0) {
         return false;
     }
@@ -731,6 +749,9 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTale) {
             if (!codegen_emit_expression(stmt->as.ret.value)) {
                 return false;
             }
+            if (current_function_is_unit) {
+                return printf("POPS GF@$-tmp1\nPUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
+            }
             return printf("POPFRAME\nRETURN\n") >= 0;
         }
         return printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
@@ -870,11 +891,15 @@ static bool codegen_generate_function(const AstFunc *func) {
     if (!codegen_emit_locals(func->body)) {
         return false;
     }
+    current_function_is_unit = (func->ret_type == AST_TYPE_UNIT);
     var_stack_top = 0;
     var_next_id = 0;
     if (func->body != NULL) {
-        if (!codegen_generate_statement_list(func->body, true)) {
+        if (!codegen_generate_statement_list(func->body, !current_function_is_unit)) {
             return false;
+        }
+        if (current_function_is_unit) {
+            return printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
         }
         return printf("POPFRAME\nRETURN\n") >= 0;
     }

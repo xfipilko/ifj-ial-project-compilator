@@ -5,10 +5,193 @@
  */
 
 #include "expr_parser.h"
+#include <stdbool.h>
 #include <stddef.h>
 
+// ====================================================================================================
+// Precedencne symboly a tabulka (PSA)
+// ====================================================================================================
+
+// Precedencne symboly
+typedef enum {
+    PSA_UNARY,  /* unarne +, -    priorita 1, prava asociativita */
+    PSA_MUL,    /* *, /           priorita 2, lava asociativita  */
+    PSA_ADD,    /* +, -           priorita 3, lava asoc  */
+    PSA_REL,    /* <, <=, >, >=   priorita 4, bez */
+    PSA_EQ,     /* ==, !=         priorita 5, bez  */
+    PSA_LPAREN, /* (                                            */
+    PSA_RPAREN, /* )                                            */
+    PSA_ID,     /* i: identifikator, literal, volanie f(...)    */
+    PSA_END,    /* $: dno zasobnika*/
+    PSA_COUNT
+} PsaSymbol;
+
+// Precedencne relacie
+typedef enum {
+    PREC_ERR = 0, /* zla kombinacia -> syntakticka chyba 2 */
+    PREC_SHIFT,   /* < : posun vstupneho terminala na zasobnik   */
+    PREC_REDUCE,  /* > : redukcia handle na zasobniku na E        */
+    PREC_EQUAL    /* = : parovanie zatvoriek '(' a ')'            */
+} PrecRelation;
+
+// =====================================================================================================
+// Makra pre tabulku
+#define SH PREC_SHIFT
+#define RD PREC_REDUCE
+#define EQ PREC_EQUAL
+#define __ PREC_ERR
+
+/*
+ * Precedencna tabulka:
+ *                      riadok = najvrchnejsi terminal na zasobniku
+ *                      stlpec = aktualny vstupny terminal
+ */
+static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
+    /*                  u+/-    * /    + -      rel     eq       (       )      i        $  */
+    /* u+/- */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* * /  */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* + -  */ {SH, SH, RD, RD, RD, SH, RD, SH, RD},
+    /* rel  */ {SH, SH, SH, __, RD, SH, RD, SH, RD},
+    /* eq   */ {SH, SH, SH, SH, __, SH, RD, SH, RD},
+    /* (    */ {SH, SH, SH, SH, SH, SH, EQ, SH, __},
+    /* )    */ {__, RD, RD, RD, RD, __, RD, __, RD},
+    /* i    */ {__, RD, RD, RD, RD, __, RD, __, RD},
+    /* $    */ {SH, SH, SH, SH, SH, SH, __, SH, __},
+};
+
+#undef SH
+#undef RD
+#undef EQ
+#undef __
+// ====================================================================================================
+
+// ====================================================================================================
+// Mapovanie tokenov na symboly precedencnej tabulky
+// ==================================================================================================== */
+
+static bool is_expr_end(TokenType type) {
+    switch (type) {
+    case TOKEN_EOF:
+    case TOKEN_EOL:
+    case TOKEN_BLOCK_END:
+    case TOKEN_SEMICOLON:
+    case TOKEN_COMMA:
+    case TOKEN_ASSIGN:
+    case TOKEN_KW_THEN:
+    case TOKEN_KW_DO:
+    case TOKEN_KW_ELSE:
+    case TOKEN_KW_VAL:
+    case TOKEN_KW_VAR:
+    case TOKEN_KW_RETURN:
+    case TOKEN_KW_WHILE:
+    case TOKEN_KW_DEF:
+    case TOKEN_KW_FOR:
+    case TOKEN_KW_EXTENS:
+    case TOKEN_KW_CLASS:
+    case TOKEN_KW_TYPE:
+    case TOKEN_KW_MATCH:
+    case TOKEN_KW_CASE:
+    case TOKEN_KW_IMPORT:
+    case TOKEN_AT_MAIN:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// ====================================================================================================
+// Implementacia precedencnej syntaktickej analyzy vyrazu
+// ====================================================================================================
+/**
+ * @brief Namapuje aktualny token zo scannera na symbol precedencnej tabulky
+ *
+ * @param token          Aktualny token.
+ * @param expect_operand True, ak je na zaciatku vyrazu, po '(' alebo po operatore
+ *                       (sluzi rozlisuje unarne +/- od binarneho +/-).
+ *
+ * @param paren_depth    Aktualny pocet otvorenych zatvoriek '(' vnutri vyrazu
+ * @param output_symbol        Vystupny PSA symbol.
+ *
+ * @return True pri platnom mapovani (vratane ukoncovacov -> PSA_END)
+ *         False ak token vobec nepatri do vyrazu (syntakticka chyba)
+ */
+static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_depth,
+                             PsaSymbol *output_symbol) {
+    // Prazdny token alebo prazdny ukazovatel vrati false
+    if (token == NULL || output_symbol == NULL) {
+        return false;
+    }
+
+    // Vrati $ ak je token ukoncovac
+    if (is_expr_end(token->type)) {
+        *output_symbol = PSA_END;
+        return true;
+    }
+
+    // Ostatne mapovanie
+    switch (token->type) {
+    case TOKEN_IDENTIFIER:
+    case TOKEN_INT_LIT:
+    case TOKEN_DOUBLE_LIT:
+    case TOKEN_STRING_LIT:
+        *output_symbol = PSA_ID;
+        return true;
+
+    // +/- unarne alebo binarne, zalezi od expect_operand
+    case TOKEN_PLUS:
+    case TOKEN_MINUS:
+        *output_symbol = expect_operand ? PSA_UNARY : PSA_ADD;
+        return true;
+
+    case TOKEN_MUL:
+    case TOKEN_DIV:
+        *output_symbol = PSA_MUL;
+        return true;
+
+    case TOKEN_LT:
+    case TOKEN_LTE:
+    case TOKEN_GT:
+    case TOKEN_GTE:
+        *output_symbol = PSA_REL;
+        return true;
+
+    case TOKEN_EQ:
+    case TOKEN_NEQ:
+        *output_symbol = PSA_EQ;
+        return true;
+
+    case TOKEN_LPAREN:
+        *output_symbol = PSA_LPAREN;
+        return true;
+
+    case TOKEN_RPAREN:
+        /* ')' mimo zatvoriek vyrazu patri parseru. */
+        *output_symbol = (paren_depth > 0) ? PSA_RPAREN : PSA_END;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+// ====================================================================================================
+// Implementacia precedencnej syntaktickej analyzy vyrazu
+// ====================================================================================================
 AstExpr *parse_expression(Token *current_token) {
-    (void)current_token;
-    error_exit(ERR_INTERNAL, "parse_expression is not implemented yet");
+    // Kontrola vstupneho tokenu
+    if (current_token == NULL) {
+        error_exit(ERR_INTERNAL, "parse_expression called with NULL current_token");
+    }
+
+    // Prvy symbol je $
+    PsaSymbol first_sym = PSA_END;
+
+    // Kontrola namapovania tokenu na symbol precedencnej tabulky
+    if (!map_token_to_psa(current_token, true, 0, &first_sym) || prec_table[PSA_END][first_sym] == PREC_ERR) {
+        error_exit(ERR_SYNTAX, "Invalid or empty expression");
+    }
+
+    // Placeholder na loop
+    error_exit(ERR_INTERNAL, "parse_expression: PSA loop not implemented yet");
     return NULL;
 }

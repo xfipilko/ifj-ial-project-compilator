@@ -81,7 +81,7 @@ bool HT_InsertItem(Hash_Table *table, const char *key, void *data) {
         HT_Rehash(table);
     }
 
-    if (table->numOfElements >= table->numOfPlaces) {
+    if (table->numOfElements + 1 >= table->numOfPlaces) {
         return false;
     }
 
@@ -202,8 +202,7 @@ static void HT_Rehash(Hash_Table *table) {
         new_items[i].state = EMPTY;
     }
 
-    // presun obsadenych poloziek: kluc aj data sa len prepisu do novej tabulky (ziadna kopia),
-    // pocet prvkov sa preto nemeni
+    
     for (size_t i = 0; i < old_size; i++) {
         if (old_items[i].state != TAKEN) {
             continue;

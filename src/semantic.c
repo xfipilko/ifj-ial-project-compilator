@@ -381,7 +381,6 @@ int semantic_check_var_decl(AstStmt *stmt, SymTable *scope) {
         }
 
         if (declared_type == AST_TYPE_NONE) {
-            /* typ nie je uvedeny: musi sa dat odvodit z inicializacie */
             if (expr_type == AST_TYPE_NONE) {
                 return ERR_SEM_TYPE_COMPATIBLE;
             }
@@ -518,10 +517,10 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
         return g_sem_err;
     }
     if (start_type != AST_TYPE_INT) {
-        return ERR_SEM_TYPE_COMPATIBLE; /* meze rozsahu su vyrazy typu Int */
+        return ERR_SEM_TYPE_COMPATIBLE;
     }
 
-    SymTable *for_scope = symtable_enter_scope(scope); /* potomok okolitého rozsahu */
+    SymTable *for_scope = symtable_enter_scope(scope);
     if (for_scope == NULL) {
         return ERR_INTERNAL;
     }
@@ -529,7 +528,7 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
     SymbolData var_data = {0};
     var_data.name = stmt->as.for_stmt.var_name;
     var_data.type = AST_TYPE_INT;
-    var_data.is_const = true; /* riadiaca premenna je nemodifikovatelna */
+    var_data.is_const = true; 
     var_data.is_initialized = true;
 
     if (!symtable_insert(for_scope, stmt->as.for_stmt.var_name, var_data)) {

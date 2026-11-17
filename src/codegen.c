@@ -2,6 +2,7 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.c
  * Autor: Gruber Ales xgrubea00
+ * Popis: Generator cieloveho kodu IFJcode26
  */
 
 #include "codegen.h"
@@ -28,6 +29,7 @@ typedef struct {
 /*
  * Nasledujuci segment kodu (zasobnik lokalnych premennych a premenovanie
  * prekrytych premennych pomocou unikatneho sufixu $id) bol vytvoreny s pomocou AI.
+ * Model: Gemini - Flash
  * Pouzity prompt: "Ako v generatore kodu IFJcode26 riesit prekryvanie lokalnych
  * premennych s rovnakym menom vo vnorenych blokoch if a while v ramci jedneho LF?"
  */
@@ -43,6 +45,9 @@ static int var_next_id = 0;      // pocitadlo pre generovanie unikatnych identif
  * @return Unikatny identifikator lokalnej premennej.
  */
 static int register_local_var(const char *name, AstType type) {
+    if (var_stack_top >= 1024) {
+        return -1;
+    }
     int id = var_next_id++;
     var_stack[var_stack_top].name = name;
     var_stack[var_stack_top].id = id;
@@ -253,21 +258,7 @@ static bool codegen_emit_expression(const AstExpr *expr)
         case AST_OP_MUL:
             return printf("MULS\n") >= 0;
         case AST_OP_DIV:
-            if (expr->type == AST_TYPE_INT) // ak je typ int, tak sa pouzije INT2FLOATS a FLOAT2INTS - aby sa
-                                            // delilo s zaokruhlenim k nule
-            {
-                if (printf("POPS GF@$-tmp1\nINT2FLOATS\n") < 0) {
-                    return false;
-                }
-                if (printf("PUSHS GF@$-tmp1\nINT2FLOATS\n") < 0) {
-                    return false;
-                }
-                if (printf("DIVS\nFLOAT2INTS\n") < 0) {
-                    return false;
-                }
-                return true;
-            }
-            return printf("DIVS\n") >= 0;
+            return printf(expr->type == AST_TYPE_INT ? "IDIVS\n" : "DIVS\n") >= 0;
         case AST_OP_LT:
             return printf("LTS\n") >= 0;
         case AST_OP_LTE:
@@ -907,11 +898,17 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
             }
             AstType var_type = (declared != AST_TYPE_NONE) ? declared : init->type;
             int id = register_local_var(stmt->as.var_def.name, var_type);
+            if (id < 0) {
+                return false;
+            }
             if (printf("POPS LF@%s$%d\n", stmt->as.var_def.name, id) < 0) {
                 return false;
             }
         } else {
             int id = register_local_var(stmt->as.var_def.name, stmt->as.var_def.type);
+            if (id < 0) {
+                return false;
+            }
             if (printf("MOVE LF@%s$%d nil@nil\n", stmt->as.var_def.name, id) < 0) {
                 return false;
             }
@@ -946,6 +943,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
          * Generovanie navesti pre vetvenie a cykly bolo implementovane samostatne;
          * AI bolo vyuzite iba pri uprave formatu internych navesti (pouzitie prefixu $$)
          * na zabranenie kolizii s nazvami pouzivatelskych a vstavanych funkcii.
+         * Model: Gemini - Flash
          * Pouzity prompt: "Ako upravit pomenovanie internych navesti pre if a while v IFJcode26,
          * aby nekolidovali s nazvami funkcii?"
          */
@@ -997,6 +995,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
      * Generovanie navesti pre vetvenie a cykly bolo implementovane samostatne;
      * AI bolo vyuzite iba pri uprave formatu internych navesti (pouzitie prefixu $$)
      * na zabranenie kolizii s nazvami pouzivatelskych a vstavanych funkcii.
+     * Model: Gemini - Flash
      * Pouzity prompt: "Ako upravit pomenovanie internych navesti pre if a while v IFJcode26,
      * aby nekolidovali s nazvami funkcii?"
      */
@@ -1018,9 +1017,6 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
         if (!ok) {
             return false;
         }
-        // if (!codegen_generate_statement_list(stmt->as.while_stmt.body)) { // vygeneruje telo
-        //     return false;
-        // }
         if (printf("JUMP $$while_start_%lu\n", id) < 0) { // skoci na zaciatok
             return false;
         }
@@ -1042,6 +1038,9 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
     for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) { // prejde cely list
         if (curr->kind == AST_STMT_VARDEF) { // ak je to definicia tak sa iba definuje
             int id = register_local_var(curr->as.var_def.name, AST_TYPE_NONE);
+            if (id < 0) {
+                return false;
+            }
             if (printf("DEFVAR LF@%s$%d\n", curr->as.var_def.name, id) < 0) {
                 return false;
             }

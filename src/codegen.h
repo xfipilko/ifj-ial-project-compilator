@@ -2,6 +2,7 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: codegen.h
  * Autor: Gruber Ales xgrubea00
+ * Popis: Hlavickovy subor generatora cieloveho kodu IFJcode26
  */
 
 #pragma once

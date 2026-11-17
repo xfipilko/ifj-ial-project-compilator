@@ -316,15 +316,16 @@ Množiny $\text{Predict}$:
 
 ### 7.4 Rozšírenie `CONTROL`
 
+<!-- 60, 61, 62 su podovne 32, 33, 34 -->
 | C   | Pravidlo                                         | Vyznam                                                 |
 | :-: | :---                                             | :---                                                   |
 | 56  | `<if_stmt> -> if <expr> then <body> <else_part>` | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)  |
 | 57  | `<body> -> eol <block>`                          | blokova vetva                                          |
 | 58  | `<body> -> <inline_smtmt>`                       | Jednoriadkova veta                                     |
-| 59  | `<else body>`                                    | vetva `else` v lubovolbonm tvare <nahradca 45>         |
-| 60  |
-| 61  |
-| 62  |
+| 59  | `<else body> -> <body>`                          | vetva `else` v lubovolbonm tvare <nahradca 45>         |
+| 60  | `<inline_stmt> -> return <ret_val>`              | Navrat funkcie v jednoriadkovej vetve                  |
+| 61  | `<inline_stmt> -> id = <expr>`                   | Pripradenie v jednoriadkovej vete                      |
+| 62  | `<inline_stmtm> -> <expr>`                       | Vyraz alebo volanie funcmie v jednoriadkovej vetve     |
 | 63  |
 | 64  |
 | 65  |

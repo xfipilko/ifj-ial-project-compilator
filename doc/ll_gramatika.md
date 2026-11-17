@@ -331,4 +331,14 @@ Množiny $\text{Predict}$:
 | 65  |
 ...
 
+<!-- TODO: sformatovat na ltex-->
+* Preditct(56) = {if}
+* Preditct(57) = {eol}
+* Predccit(58) = First(<inline_stmt>) = {return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
+* Predccit(59) = First(<body>) = {eol} U Predict(58)
+* Predccit(60) = {return}
+* Predccit(61) = {id} (ak nenasleduje =)
+* Predccit(62) = {id,int_lit,double_lit,str_lit,(,-,+,true,false,!} (pri `id` ak nasleduje `=`)
 
+
+Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`

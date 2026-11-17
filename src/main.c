@@ -10,13 +10,17 @@
 #include "scanner.h"
 #include "semantic.h"
 #include "symtable.h"
+#include <stdlib.h>
 
 //====================================================================================================
 int main(void) {
     // Inicializacia skenera s stdin ako vstupny subor
     scanner_init(stdin);
+    atexit(scanner_free);
+
     // Inicializacia parsera
     AstProgram *program = parser_parse();
+
     // Inicializacia globalnej symbolickej tabulky
     SymTable *global_table = symtable_init();
 
@@ -26,22 +30,26 @@ int main(void) {
         ast_program_free(program);
         error_exit(ERR_INTERNAL, "Failed to initialize global symbol table");
     }
-    // Kontrola, ci sa podarilo vytvorit AST programu
+    // Kontrola semanticka analyza AST programu
     int sem_result = semantic_analyze(program, global_table);
-    if (sem_result != 0) {
+    if (sem_result != ERR_OK) {
         symtable_free(global_table);
         ast_program_free(program);
-        error_exit(sem_result, "Semantic error detected");
+        error_exit((ErrorCode)sem_result, "Semantic error detected");
     }
     //==================================================
 
-    // TODO: Ked Ales doplni implementaciu codegen_generate
-    codegen_generate(program);
+    // Kontrola generovania kodu a spustenie
+    if (!codegen_generate(program)) {
+        symtable_free(global_table);
+        ast_program_free(program);
+        error_exit(ERR_INTERNAL, "Code generation failed");
+    }
 
-    // Uvolnenie pamate pre globalnu symbolicku tabulku a AST programu
+    // Uvolnenie pamate pre globalnu symbolicku tabulku, AST programu + buffery skenera
     symtable_free(global_table);
     ast_program_free(program);
 
-    return 0;
+    return ERR_OK;
 }
 //====================================================================================================

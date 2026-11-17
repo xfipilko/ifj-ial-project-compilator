@@ -20,5 +20,9 @@ typedef enum {
     ERR_INTERNAL = 99            // Interna chyba prekladace (Zlyhanie alokacie)
 } ErrorCode;
 
-// Ukonci s error code a vypise chybovu spravu na stderr
+/**
+ * Vypise chybovu spravu na stderr a ukonci prekladac s navratovym kodom.
+ * @param code chybovy navratovy kod zo specifikacie IFJ26.
+ * @param message Textovy popis chyby (pri NULL bude unknown error).
+ */
 void error_exit(ErrorCode code, const char *message);

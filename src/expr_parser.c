@@ -266,3 +266,39 @@ static size_t stack_top_terminal_index(const PsaStack *stack) {
     }
     return 0;
 }
+
+// ====================================================================================================
+// Pomocne funkcie pre posun tokenov, volania funkcii a tvorbu uzlov AST
+// ====================================================================================================
+
+// Posunie sa na dalsi token zo scannera a uvolni predchadzajuci token
+static void advance_token(Token *current_token, PsaStack *stack) {
+    // Uvolni predchadzajuci token
+    token_free(current_token);
+    // Ziska dalsi token zo scannera
+    int result = scanner_get_next_token(current_token);
+    if (result != ERR_OK) {
+        stack_free(stack);
+        error_exit(result, "Reading of the next token failed");
+    }
+}
+
+// Skontroluje, ci je dalsi token '(' ale nevezme ho
+static bool next_is_lparen(PsaStack *stack) {
+    Token next;
+    int result = scanner_peek_token(&next);
+    // Kontrola citania
+    if (result != ERR_OK) {
+        stack_free(stack);
+        error_exit(result, "Reading of the next token failed");
+    }
+    // Kontrola ci je '('
+    bool is_lparen = (next.type == TOKEN_LPAREN);
+    token_free(&next);
+    return is_lparen;
+}
+
+// Kontrola ci je symbol binarny operator (pre redukciu)
+static bool is_binary_psa(PsaSymbol symbol) {
+    return symbol == PSA_MUL || symbol == PSA_ADD || symbol == PSA_REL || symbol == PSA_EQ;
+}

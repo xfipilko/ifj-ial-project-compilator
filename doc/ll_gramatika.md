@@ -346,12 +346,12 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 | 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)                |
 | 72  | `<opt_step> → by <expr>`                      | Krok                                                               |
 | 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                    |
-| 74  | `<guards> -> if <expr> <guards>`
-| 75  | `<guards> -> ε`
-| 76  | `<guard_lines> -> if <expr> eol <guard_lines`
-| 77  | `<guard_lines> -> ε`
-| 78  | `<for_body> -> eol <block>`
-| 79  | `<for_body> -> <inline_stmt> <line_rest>`
+| 74  | `<guards> -> if <expr> <guards>`              | guards v jednoriadkovej hlacike (moze byt viac)                    |
+| 75  | `<guards> -> ε`                               | koniec gaurds (dalej ide `do`)                                     |
+| 76  | `<guard_lines> -> if <expr> eol <guard_lines` | guards na vlastnom riadku vo viacradkovej hlavbicke                |
+| 77  | `<guard_lines> -> ε`                          | koniec guards (dalej `dedent`)                                     |
+| 78  | `<for_body> -> eol <block>`                   | blokova forma tela                                                 |
+| 79  | `<for_body> -> <inline_stmt> <line_rest>`     | jednoriadkove telo, koniec riadku alebo `;` sa spotrebuje          |
 ...
 
 <!-- TODO: sformatovat na ltex-->
@@ -359,7 +359,7 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 * Predict(57) = {eol}
 * Predict(58) = First(⟨inline_stmt⟩)={return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
 * Predict(59) = {else}
-* Predict(60) = {eol}
+* Predict(60) = {;,eol}
 * Predict(61) = First(⟨inline_stmt⟩) (rovnako ako 58)
 * Predict(62) = {return}
 * Predict(63) = {id} ak nasleduje `=`

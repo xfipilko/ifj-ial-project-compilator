@@ -316,12 +316,12 @@ Množiny $\text{Predict}$:
 
 ### 7.4 Rozšírenie `CONTROL`
 
-| C   | Pravidlo                 | Vyznam |
-| :-: | :---                     | :---   |
-| 56  |
-| 57  |
-| 58  |
-| 59  |
+| C   | Pravidlo                                         | Vyznam                                                 |
+| :-: | :---                                             | :---                                                   |
+| 56  | `<if_stmt> -> if <expr> then <body> <else_part>` | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)  |
+| 57  | `<body> -> eol <block>`                          | blokova vetva                                          |
+| 58  | `<body> -> <inline_smtmt>`                       | Jednoriadkova veta                                     |
+| 59  | `<else body>`                                    | vetva `else` v lubovolbonm tvare <nahradca 45>         |
 | 60  |
 | 61  |
 | 62  |

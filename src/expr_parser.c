@@ -7,6 +7,7 @@
 #include "expr_parser.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 
 // ====================================================================================================
 // Precedencne symboly a tabulka (PSA)
@@ -175,23 +176,93 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
 }
 
 // ====================================================================================================
-// Implementacia precedencnej syntaktickej analyzy vyrazu
+// Dvojstopovy zasobnik pre precedencnu analyzu (syntakticka + semanticka stopa AST)
 // ====================================================================================================
-AstExpr *parse_expression(Token *current_token) {
-    // Kontrola vstupneho tokenu
-    if (current_token == NULL) {
-        error_exit(ERR_INTERNAL, "parse_expression called with NULL current_token");
+
+#define PSA_STACK_INIT_CAP 64
+
+typedef enum {
+    STACK_TERM,    // terminal zo vstupu (PSA_ID, operator, '(', ')', '$')
+    STACK_NONTERM, // neterminal E s hotovym podstromom AstExpr *
+    STACK_MARK     // znacka zaciatku handle '$'
+} StackKind;
+
+typedef struct {
+    StackKind kind;
+    PsaSymbol symbol; /* platne pre STACK_TERM */
+    AstOp op;         /* platne pre operatory (unarne aj binarne) */
+    int line;         /* cislo riadku tokenu */
+    AstExpr *expr;    /* platne pre STACK_NONTERM (a docasne pre PSA_ID) */
+} PsaItem;
+
+typedef struct {
+    PsaItem *items;
+    size_t size;
+    size_t capacity;
+} PsaStack;
+
+// ====================================================================================================
+// Pomocne funkcie pre zasobnik
+// ====================================================================================================
+
+// Uvolni zasobnik a jeho polia
+static void stack_free(PsaStack *stack) {
+    if (stack == NULL) {
+        return;
     }
+    free(stack->items);
+    stack->items = NULL;
+    stack->size = 0;
+    stack->capacity = 0;
+}
 
-    // Prvy symbol je $
-    PsaSymbol first_sym = PSA_END;
-
-    // Kontrola namapovania tokenu na symbol precedencnej tabulky
-    if (!map_token_to_psa(current_token, true, 0, &first_sym) || prec_table[PSA_END][first_sym] == PREC_ERR) {
-        error_exit(ERR_SYNTAX, "Invalid or empty expression");
+// Inicializuje zasobnik s prazdnou polozkou
+static void stack_init(PsaStack *stack) {
+    stack->items = malloc(PSA_STACK_INIT_CAP * sizeof(PsaItem));
+    if (stack->items == NULL) {
+        error_exit(ERR_INTERNAL, "Memory allocation failed for PSA stack");
     }
+    stack->size = 0;
+    stack->capacity = PSA_STACK_INIT_CAP;
+}
 
-    // Placeholder na loop
-    error_exit(ERR_INTERNAL, "parse_expression: PSA loop not implemented yet");
-    return NULL;
+// Zabezpeci dostatocnu kapacitu zasobnika, pripadne zdvojnasobi
+static void stack_ensure_capacity(PsaStack *stack) {
+    if (stack->size < stack->capacity) {
+        return;
+    }
+    size_t new_cap = stack->capacity * 2;
+    PsaItem *new_items = realloc(stack->items, new_cap * sizeof(PsaItem));
+    if (new_items == NULL) {
+        stack_free(stack);
+        error_exit(ERR_INTERNAL, "Memory reallocation failed for PSA stack");
+    }
+    stack->items = new_items;
+    stack->capacity = new_cap;
+}
+
+// Prida polozku na vrchol zasobnika
+static void stack_push(PsaStack *stack, PsaItem item) {
+    stack_ensure_capacity(stack);
+    stack->items[stack->size++] = item;
+}
+
+// Vlozi polozku na zasobnik na index (posunie ostatne doprava)
+static void stack_insert_at(PsaStack *stack, size_t index, PsaItem item) {
+    stack_ensure_capacity(stack);
+    for (size_t i = stack->size; i > index; i--) {
+        stack->items[i] = stack->items[i - 1];
+    }
+    stack->items[index] = item;
+    stack->size++;
+}
+
+// Zisti index najvrchnejsieho terminalu na zasobniku (vracia 0 ak nie je)
+static size_t stack_top_terminal_index(const PsaStack *stack) {
+    for (size_t i = stack->size; i > 0; i--) {
+        if (stack->items[i - 1].kind == STACK_TERM) {
+            return i - 1;
+        }
+    }
+    return 0;
 }

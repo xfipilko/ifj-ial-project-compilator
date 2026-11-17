@@ -352,6 +352,7 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 | 77  | `<guard_lines> -> ε`                          | koniec guards (dalej `dedent`)                                     |
 | 78  | `<for_body> -> eol <block>`                   | blokova forma tela                                                 |
 | 79  | `<for_body> -> <inline_stmt> <line_rest>`     | jednoriadkove telo, koniec riadku alebo `;` sa spotrebuje          |
+| 
 ...
 
 <!-- TODO: sformatovat na ltex-->

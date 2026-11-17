@@ -17,6 +17,12 @@
  * Prompt: *bez promptu
  */
 
+/**
+ * AI pomoc: Doplnanie kodu v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
+ */
+
 #include "parser.h"
 #include "error.h"
 #include "expr_parser.h"

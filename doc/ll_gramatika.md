@@ -352,7 +352,10 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 | 77  | `<guard_lines> -> ε`                          | koniec guards (dalej `dedent`)                                     |
 | 78  | `<for_body> -> eol <block>`                   | blokova forma tela                                                 |
 | 79  | `<for_body> -> <inline_stmt> <line_rest>`     | jednoriadkove telo, koniec riadku alebo `;` sa spotrebuje          |
-| 
+| 80  | `<if_expr> -> if <expr> then <val_body> else <val_body>`        | `if` ako vyraz, `else` je povinne (`AST_EXPR_IF`)|
+| 81  | `<val_body> -> eol <block>`                   | vetva ako blok.                                                    |
+| 82  | `<val_body> -> <expr>`                        | vetva aji hidbita v jednom riadku. Tym je pokryte aj `else if`, lebo `<expr> moze byt znova `if` |
+| 83  | `<line_rest> -> ε`                            | prikaz s `if` na konci, kory skonci blokom: `eol` uz neni          |
 ...
 
 <!-- TODO: sformatovat na ltex-->
@@ -373,5 +376,9 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 * Predict(74) = {if}, Predict(75) = {do}
 * Predict(76) = {if}, Predict(77) = {dedent}
 * Predict(78) = {eol}, Predict(79) = First(<inline_stmt>)
+* Predict(80) = {if}
+* Predict(81) = {eol}
+* Predict(82) = First(<expr>) = {id, int_lit, doubel_lit, str_lit, (, -, +, true, false, !, if}
+* Predict(83) = Follow(<stmt_line>) (zaciatky prkaz a `dedent`)
 
 Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`

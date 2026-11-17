@@ -370,3 +370,73 @@ static AstExpr *create_ast_node(const Token *token) {
         return NULL;
     }
 }
+
+// ====================================================================================================
+// Posun, Literal, Identifikator, Volanie funkcie
+// ====================================================================================================
+
+// Spracuje volanie funkcie id(arg1, arg2, ...) do uzla AST_EXPR_CALL
+// Vstup: v current_token je identifikator, za ktorym nasleduje '('
+// Vystup: v current_token ostane prvy token za uzatvaracou zatvorkou ')'
+
+static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
+
+    // Ulozi riadok a skopiruje nazov volanej funkcie pred posunom tokenu
+    int line = current_token->line;
+    char *func_name = ast_strdup(current_token->value.str_val);
+
+    // Spotrebuje identifikator funkcie a otvaraciu zatvorku '('
+    advance_token(current_token, stack);
+    advance_token(current_token, stack);
+
+    // Zoznam argumentov volania (zretazeny cez arg->next)
+    AstExpr *args_head = NULL;
+    AstExpr *args_tail = NULL;
+
+    // Ak za '(' hned nie je ')', postupne nacita vsetky argumenty
+    if (current_token->type != TOKEN_RPAREN) {
+
+        //==================================================
+        // Nekonecny cyklus cez argumenty, skonci pri ')' alebo chybou
+        while (true) {
+
+            // Rekurzivne sparsuje jeden argument ako samostatny vyraz (zastavi sa na ',' alebo ')')
+            AstExpr *arg = parse_expression(current_token);
+            arg->next = NULL;
+
+            // Pripoji novy argument na koniec zretazeneho zoznamu
+            if (args_head == NULL) {
+                args_head = arg;
+            } else {
+                args_tail->next = arg;
+            }
+            args_tail = arg;
+
+            // Rozhodne podla oddelovaca za argumentom: bud ',' (dalsi arg) alebo ')' (koniec volania)
+            if (current_token->type == TOKEN_COMMA) {
+                // Spotrebuje ',' a overi, ci po nej nenasleduje uzatvaracia ')'
+                advance_token(current_token, stack);
+                if (current_token->type == TOKEN_RPAREN) {
+                    break;
+                }
+            } else if (current_token->type == TOKEN_RPAREN) {
+                // Vsetky argumenty su nacitane, vyskoci z cyklu
+                break;
+            } else {
+                // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
+                stack_free(stack);
+                error_exit(ERR_SYNTAX, "Expected ',' or ')' in function call arguments");
+            }
+        }
+        //==================================================
+    }
+
+    // Spotrebuje uzatvaraciu zatvorku ')' volania funkcie
+    advance_token(current_token, stack);
+
+    // Vytvori uzol volania AST_EXPR_CALL s menom funkcie a zoznamom argumentov
+    AstExpr *call = ast_expr_new(AST_EXPR_CALL, line);
+    call->as.call.name = func_name;
+    call->as.call.args = args_head;
+    return call;
+}

@@ -243,6 +243,7 @@ static bool starts_expression(TokenType type) {
     case TOKEN_LPAREN:
     case TOKEN_MINUS:
     case TOKEN_PLUS:
+    case TOKEN_KW_IF: // if ako vyraz (if <expr> then <expr> else <expr>), vyraz moze zacit s if
         return true;
     default:
         return false;
@@ -393,7 +394,7 @@ static AstType parse_ret_type(Parser *p) {
  * @return True, ak token moze zacat vyrazovy prikaz (unarne + a - su zakazane)
  */
 static bool starts_line_expression(TokenType type) {
-    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS;
+    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS && type != TOKEN_KW_IF; // if ako vyraz na zaciatku riadku nie je povoleny
 }
 
 /**
@@ -632,6 +633,22 @@ static AstStmt *parse_else(Parser *p) {
     }
     expect(p, TOKEN_EOL);
     return parse_block(p);
+}
+
+/**
+ * @brief Spracuje telo funkcie (pravidla 81, 82: <val_body> -> eol <block> | <expr> eol)
+ * @param p Stav parsera
+ * @return Zoznam prikazov vetvy, jednoriadkova hodnota je jeden prikaz AST_STMT_EXPR
+ */
+static AstStmt *parse_val_body(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 81:
+    }
+
+    // Pravidlo 82: hodnota v jednom riadku, ulozena ako blok s jednym prikazom
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, p->current.line);
+    stmt->as.expr = parse_expression(&p->current);
+    return stmt;
 }
 
 /**

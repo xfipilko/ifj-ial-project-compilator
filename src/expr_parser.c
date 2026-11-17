@@ -417,6 +417,7 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
                 // Spotrebuje ',' a overi, ci po nej nenasleduje uzatvaracia ')'
                 advance_token(current_token, stack);
                 if (current_token->type == TOKEN_RPAREN) {
+                    // TODO: po pridani Token.newline_before odmietnut koncovu ciarku bez EOL
                     break;
                 }
             } else if (current_token->type == TOKEN_RPAREN) {
@@ -513,30 +514,36 @@ static void reduce_handle(PsaStack *stack) {
     //==================================================
     // Porovna handle s pravidlami gramatiky (dlzka 1, 2 alebo 3) a vytvori prislusny uzol AST
     if (handle_len == 1 && h[0].kind == STACK_TERM && h[0].symbol == PSA_ID) {
+
         // Pravidlo E -> i: preberie uz vytvoreny listovy uzol alebo uzol volania funkcie
         reduced_expr = h[0].expr;
     } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_UNARY &&
                h[1].kind == STACK_NONTERM) {
+
         // Pravidlo E -> u+ E | u- E: obali operand unarnym uzlom AST_EXPR_UNARY
         reduced_expr = ast_expr_new(AST_EXPR_UNARY, h[0].line);
         reduced_expr->as.unary.op = h[0].op;
         reduced_expr->as.unary.operand = h[1].expr;
     } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
                h[1].kind == STACK_TERM && h[1].symbol == PSA_RPAREN) {
+
         // Pravidlo E -> ( ): prazdne zatvorky su v IFJ26 literal typu Unit
         reduced_expr = ast_expr_new(AST_EXPR_UNIT, h[0].line);
     } else if (handle_len == 3 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
                h[1].kind == STACK_NONTERM && h[2].kind == STACK_TERM && h[2].symbol == PSA_RPAREN) {
+
         // Pravidlo E -> ( E ): zatvorky iba zrusia obal a zachovaju vnutorny podstrom E
         reduced_expr = h[1].expr;
     } else if (handle_len == 3 && h[0].kind == STACK_NONTERM && h[1].kind == STACK_TERM &&
                is_binary_psa(h[1].symbol) && h[2].kind == STACK_NONTERM) {
+
         // Pravidlo E -> E op E: spoji lavy a pravy podstrom do uzla AST_EXPR_BINARY
         reduced_expr = ast_expr_new(AST_EXPR_BINARY, h[1].line);
         reduced_expr->as.binary.op = h[1].op;
         reduced_expr->as.binary.left = h[0].expr;
         reduced_expr->as.binary.right = h[2].expr;
     } else {
+
         // Ziadne pravidlo nesedi (napr. chyba pravy operand pri "1 +") -> syntakticka chyba 2
         stack_free(stack);
         error_exit(ERR_SYNTAX, "Invalid expression syntax during reduction");
@@ -549,4 +556,97 @@ static void reduce_handle(PsaStack *stack) {
     nonterm.kind = STACK_NONTERM;
     nonterm.expr = reduced_expr;
     stack_push(stack, nonterm);
+}
+
+// ====================================================================================================
+// Implementacia precedencnej syntaktickej analyzy vyrazu (Hlavny PSA loop)
+// ====================================================================================================
+AstExpr *parse_expression(Token *current_token) {
+
+    // Bezpecnostna kontrola vstupneho ukazovatela na token
+    if (current_token == NULL) {
+        error_exit(ERR_INTERNAL, "parse_expression called with NULL current_token");
+    }
+
+    // Inicializacia prazdneho dvojstopoveho zasobnika a vlozenie dna '$' (PSA_END)
+    PsaStack stack = {0};
+    stack_init(&stack);
+
+    PsaItem end_marker = {0};
+    end_marker.kind = STACK_TERM;
+    end_marker.symbol = PSA_END;
+    stack_push(&stack, end_marker);
+
+    // expect_operand rozlisuje unarne +/- od binarneho +/-; paren_depth pocita vnutorne zatvorky '('
+    bool expect_operand = true;
+    int paren_depth = 0;
+
+    //==================================================
+    // Hlavny cyklus PSA: opakuje kroky shift/reduce/equal, kym sa cely vyraz nezredukuje na [ '$', E ]
+    //==================================================
+    while (true) {
+
+        // Prevedie aktualny vstupny token na symbol precedencnej tabulky (vratane ukoncovacov -> PSA_END)
+        PsaSymbol input_sym = PSA_END;
+        if (!map_token_to_psa(current_token, expect_operand, paren_depth, &input_sym)) {
+            stack_free(&stack);
+            error_exit(ERR_SYNTAX, "Unexpected token in expression");
+        }
+
+        // Najde najvrchnejsi terminal na zasobniku (ignoruje neterminaly E nad nim)
+        size_t top_term_idx = stack_top_terminal_index(&stack);
+        PsaSymbol top_term = stack.items[top_term_idx].symbol;
+
+        // Podmienka uspesneho konca: na zasobniku ostalo len [ '$', E ] a na vstupe je ukoncovac '$'
+        // Ukoncovaci token sa NEPOSUVA, zostava v *current_token pre hlavny parser
+        if (top_term == PSA_END && input_sym == PSA_END && stack.size == 2 &&
+            stack.items[1].kind == STACK_NONTERM) {
+            AstExpr *result = stack.items[1].expr;
+            stack_free(&stack);
+            return result;
+        }
+
+        // Vyhlada v precedencnej tabulke akciu medzi terminalom na zasobniku a aktualnym vstupom
+        PrecRelation rel = prec_table[top_term][input_sym];
+
+        if (rel == PREC_ERR) {
+            // Zakazana kombinacia v tabulke (napr. prazdny vyraz, "a < b < c", "a b") -> chyba 2
+            stack_free(&stack);
+            error_exit(ERR_SYNTAX, "Invalid or empty expression");
+
+        } else if (rel == PREC_SHIFT) {
+            // POSUN ('<'): oznacime zaciatok handle '<' priamo za najvrchnejsi terminal na zasobniku
+            PsaItem mark = {0};
+            mark.kind = STACK_MARK;
+            stack_insert_at(&stack, top_term_idx + 1, mark);
+
+            // Vezmeme vstupny token (alebo cele volanie funkcie), dame ho na zasobnik a posunieme vstup
+            PsaItem shifted = read_shift_item(current_token, input_sym, &stack);
+            stack_push(&stack, shifted);
+
+            // Aktualizujeme stav zatvoriek a ocakavania operandu pre dalsi token zo vstupu
+            if (input_sym == PSA_LPAREN) {
+                paren_depth++;
+            }
+            expect_operand = (input_sym != PSA_ID);
+
+        } else if (rel == PREC_EQUAL) {
+            // PAROVANIE ('='): '(' a ')' sa sparuju bez '<' a zatvorka ')' sa prida na zasobnik
+            PsaItem rparen = {0};
+            rparen.kind = STACK_TERM;
+            rparen.symbol = PSA_RPAREN;
+            rparen.line = current_token->line;
+            stack_push(&stack, rparen);
+
+            // Uzavreli sme jednu zatvorku: znizi sa hlbka, po ')' cakame operator a posunieme vstup
+            paren_depth--;
+            expect_operand = false;
+            advance_token(current_token, &stack);
+
+        } else {
+            // REDUKCIA ('>'): zredukuje handle nad poslednym '<' na neterminal E (vstupny token ostava stat)
+            reduce_handle(&stack);
+        }
+    }
+    //==================================================
 }

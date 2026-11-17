@@ -308,3 +308,26 @@ Množiny $\text{Predict}$:
 Množiny $\text{Predict}$:
 * $\text{Predict}(51) = \{ \text{extension} \}$, $\text{Predict}(52) = \{ \text{extension} \}$
 * $\text{Predict}(53) = \{ \text{def} \}$, $\text{Predict}(54) = \{ \text{dedent} \}$, $\text{Predict}(55) = \{ \text{def} \}$
+
+
+---
+
+# TODO: Naformatovat sekciu
+
+### 7.4 Rozšírenie `CONTROL`
+
+| C   | Pravidlo                 | Vyznam |
+| :-: | :---                     | :---   |
+| 56  |
+| 57  |
+| 58  |
+| 59  |
+| 60  |
+| 61  |
+| 62  |
+| 63  |
+| 64  |
+| 65  |
+...
+
+

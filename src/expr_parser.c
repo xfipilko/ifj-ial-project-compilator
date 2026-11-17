@@ -68,7 +68,7 @@ static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
 
 // ====================================================================================================
 // Mapovanie tokenov na symboly precedencnej tabulky
-// ==================================================================================================== */
+// ====================================================================================================
 
 static bool is_expr_end(TokenType type) {
     switch (type) {
@@ -184,7 +184,7 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
 typedef enum {
     STACK_TERM,    // terminal zo vstupu (PSA_ID, operator, '(', ')', '$')
     STACK_NONTERM, // neterminal E s hotovym podstromom AstExpr *
-    STACK_MARK     // znacka zaciatku handle '$'
+    STACK_MARK     // znacka zaciatku handle '<'
 } StackKind;
 
 typedef struct {
@@ -205,7 +205,49 @@ typedef struct {
 // Pomocne funkcie pre zasobnik
 // ====================================================================================================
 
-// Uvolni zasobnik a jeho polia
+// Uvolni ciastocne vytvoreny podstrom AST pri syntaktickej alebo lexikalnej chybe
+static void free_expr_partial(AstExpr *expr) {
+
+    // Kontrola vstupneho ukazovatela
+    if (expr == NULL) {
+        return;
+    }
+
+    // Uvolni podstromy a ich polozky rekurzivne podla typu uzla
+    switch (expr->kind) {
+    case AST_EXPR_STRING:
+        free(expr->as.str_val);
+        break;
+    case AST_EXPR_ID:
+        free(expr->as.name);
+        break;
+    case AST_EXPR_UNARY:
+        free_expr_partial(expr->as.unary.operand);
+        break;
+    case AST_EXPR_BINARY:
+        free_expr_partial(expr->as.binary.left);
+        free_expr_partial(expr->as.binary.right);
+        break;
+    case AST_EXPR_CALL:
+        free(expr->as.call.name);
+        for (AstExpr *arg = expr->as.call.args; arg != NULL;) {
+            AstExpr *next = arg->next;
+            free_expr_partial(arg);
+            arg = next;
+        }
+        break;
+    case AST_EXPR_MEMBER:
+        free_expr_partial(expr->as.member.object);
+        free(expr->as.member.member_name);
+        break;
+    default:
+        break;
+    }
+    // Uvolni samotny uzol
+    free(expr);
+}
+
+// Uvolni zasobnik a jeho polia (samotne AST uzly ponecha pre volajuceho)
 static void stack_free(PsaStack *stack) {
     if (stack == NULL) {
         return;
@@ -214,6 +256,17 @@ static void stack_free(PsaStack *stack) {
     stack->items = NULL;
     stack->size = 0;
     stack->capacity = 0;
+}
+
+// Uvolni zasobnik vratane vsetkych rozpracovanych uzlov AST (pri chybe pred error_exit)
+static void stack_free_with_ast(PsaStack *stack) {
+    if (stack == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < stack->size; i++) {
+        free_expr_partial(stack->items[i].expr);
+    }
+    stack_free(stack);
 }
 
 // Inicializuje zasobnik s prazdnou polozkou
@@ -234,7 +287,7 @@ static void stack_ensure_capacity(PsaStack *stack) {
     size_t new_cap = stack->capacity * 2;
     PsaItem *new_items = realloc(stack->items, new_cap * sizeof(PsaItem));
     if (new_items == NULL) {
-        stack_free(stack);
+        stack_free_with_ast(stack);
         error_exit(ERR_INTERNAL, "Memory reallocation failed for PSA stack");
     }
     stack->items = new_items;
@@ -278,7 +331,7 @@ static void advance_token(Token *current_token, PsaStack *stack) {
     // Ziska dalsi token zo scannera
     int result = scanner_get_next_token(current_token);
     if (result != ERR_OK) {
-        stack_free(stack);
+        stack_free_with_ast(stack);
         error_exit(result, "Reading of the next token failed");
     }
 }
@@ -289,7 +342,7 @@ static bool next_is_lparen(PsaStack *stack) {
     int result = scanner_peek_token(&next);
     // Kontrola citania
     if (result != ERR_OK) {
-        stack_free(stack);
+        stack_free_with_ast(stack);
         error_exit(result, "Reading of the next token failed");
     }
     // Kontrola ci je '('
@@ -307,12 +360,11 @@ static bool is_binary_psa(PsaSymbol symbol) {
 // Prevod tokenu na AST operaciu (unarna alebo binarna)
 // =====================================================================================================
 static AstOp token_to_ast(TokenType type, bool is_unary) {
-    //
     if (is_unary) {
         return (type == TOKEN_MINUS) ? AST_OP_NEG : AST_OP_POS;
     }
 
-    // Swintch na token type a vrat AST operaciu
+    // Podla typu tokenu vrati prislusnu binarnu AST operaciu
     switch (type) {
     case TOKEN_PLUS:
         return AST_OP_ADD;
@@ -334,7 +386,9 @@ static AstOp token_to_ast(TokenType type, bool is_unary) {
         return AST_OP_EQ;
     case TOKEN_NEQ:
         return AST_OP_NEQ;
+        // Uprava: Poistka pre neocakavany typ tokenu aby sa chyba zachytila
     default:
+        error_exit(ERR_INTERNAL, "Unexpected operator token in token_to_ast");
         return AST_OP_ADD;
     }
 }
@@ -366,7 +420,7 @@ static AstExpr *create_ast_node(const Token *token) {
         return expr;
         // default
     default:
-        error_exit(ERR_INTERNAL, "Unexpected token type in create_literal_or_id_expr");
+        error_exit(ERR_INTERNAL, "Unexpected token type in create_ast_node");
         return NULL;
     }
 }
@@ -405,7 +459,10 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
             arg->next = NULL;
 
             // Pripoji novy argument na koniec zretazeneho zoznamu
-            if (args_head == NULL) {
+            /* Po oprave kontroluje args_tail miesto args_head len pre cppcheck, pretoze vyhadzoval warning
+            kvoli dereferencii NULL */
+
+            if (args_tail == NULL) {
                 args_head = arg;
             } else {
                 args_tail->next = arg;
@@ -425,7 +482,13 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
                 break;
             } else {
                 // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
-                stack_free(stack);
+                free(func_name);
+                for (AstExpr *a = args_head; a != NULL;) {
+                    AstExpr *next = a->next;
+                    free_expr_partial(a);
+                    a = next;
+                }
+                stack_free_with_ast(stack);
                 error_exit(ERR_SYNTAX, "Expected ',' or ')' in function call arguments");
             }
         }
@@ -445,7 +508,7 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
 // ====================================================================================================
 // Priprava polozky pri posune (shift): vytvori STACK_TERM zo vstupneho tokenu a posunie vstup
 // ====================================================================================================
-// Touto funkciou nemusi hlavny loop riesit rizdiel medzi 55, foo(5,5) + ani (
+// Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5) + ani (
 static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
 
     // Pripravi cistu polozku typu STACK_TERM pre dany PSA symbol a riadok
@@ -487,7 +550,7 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
 // Najde najvrchnejsiu znacku '<' a zredukuje handle nad nou na neterminal E (s uzlom AST)
 static void reduce_handle(PsaStack *stack) {
 
-    // Hladas zvrchu zasobnika prvu znacku STACK_MARK ('<'), kde zacina aktualny handle
+    // Hlada zvrchu zasobnika prvu znacku STACK_MARK ('<'), kde zacina aktualny handle
     size_t mark_idx = 0;
     bool found_mark = false;
     for (size_t i = stack->size; i > 0; i--) {
@@ -500,7 +563,7 @@ static void reduce_handle(PsaStack *stack) {
 
     // Ak znacka '<' chyba, na zasobniku je neplatna postupnost -> syntakticka chyba 2
     if (!found_mark) {
-        stack_free(stack);
+        stack_free_with_ast(stack);
         error_exit(ERR_SYNTAX, "Syntax error in expression (missing handle marker)");
     }
 
@@ -545,7 +608,7 @@ static void reduce_handle(PsaStack *stack) {
     } else {
 
         // Ziadne pravidlo nesedi (napr. chyba pravy operand pri "1 +") -> syntakticka chyba 2
-        stack_free(stack);
+        stack_free_with_ast(stack);
         error_exit(ERR_SYNTAX, "Invalid expression syntax during reduction");
     }
     //==================================================
@@ -589,7 +652,7 @@ AstExpr *parse_expression(Token *current_token) {
         // Prevedie aktualny vstupny token na symbol precedencnej tabulky (vratane ukoncovacov -> PSA_END)
         PsaSymbol input_sym = PSA_END;
         if (!map_token_to_psa(current_token, expect_operand, paren_depth, &input_sym)) {
-            stack_free(&stack);
+            stack_free_with_ast(&stack);
             error_exit(ERR_SYNTAX, "Unexpected token in expression");
         }
 
@@ -611,7 +674,7 @@ AstExpr *parse_expression(Token *current_token) {
 
         if (rel == PREC_ERR) {
             // Zakazana kombinacia v tabulke (napr. prazdny vyraz, "a < b < c", "a b") -> chyba 2
-            stack_free(&stack);
+            stack_free_with_ast(&stack);
             error_exit(ERR_SYNTAX, "Invalid or empty expression");
 
         } else if (rel == PREC_SHIFT) {

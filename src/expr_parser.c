@@ -478,3 +478,75 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
     advance_token(current_token, stack);
     return item;
 }
+
+// ====================================================================================================
+// Redukcia a stavba AST stromu
+// ====================================================================================================
+
+// Najde najvrchnejsiu znacku '<' a zredukuje handle nad nou na neterminal E (s uzlom AST)
+static void reduce_handle(PsaStack *stack) {
+
+    // Hladas zvrchu zasobnika prvu znacku STACK_MARK ('<'), kde zacina aktualny handle
+    size_t mark_idx = 0;
+    bool found_mark = false;
+    for (size_t i = stack->size; i > 0; i--) {
+        if (stack->items[i - 1].kind == STACK_MARK) {
+            mark_idx = i - 1;
+            found_mark = true;
+            break;
+        }
+    }
+
+    // Ak znacka '<' chyba, na zasobniku je neplatna postupnost -> syntakticka chyba 2
+    if (!found_mark) {
+        stack_free(stack);
+        error_exit(ERR_SYNTAX, "Syntax error in expression (missing handle marker)");
+    }
+
+    // Urci zaciatok a dlzku handle (casti zasobnika nad znackou '<')
+    size_t handle_start = mark_idx + 1;
+    size_t handle_len = stack->size - handle_start;
+    const PsaItem *h = &stack->items[handle_start];
+    AstExpr *reduced_expr = NULL;
+
+    // GRAMATIKA PRE REDUKCIU (pravidla vyrazu E):
+    //==================================================
+    // Porovna handle s pravidlami gramatiky (dlzka 1, 2 alebo 3) a vytvori prislusny uzol AST
+    if (handle_len == 1 && h[0].kind == STACK_TERM && h[0].symbol == PSA_ID) {
+        // Pravidlo E -> i: preberie uz vytvoreny listovy uzol alebo uzol volania funkcie
+        reduced_expr = h[0].expr;
+    } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_UNARY &&
+               h[1].kind == STACK_NONTERM) {
+        // Pravidlo E -> u+ E | u- E: obali operand unarnym uzlom AST_EXPR_UNARY
+        reduced_expr = ast_expr_new(AST_EXPR_UNARY, h[0].line);
+        reduced_expr->as.unary.op = h[0].op;
+        reduced_expr->as.unary.operand = h[1].expr;
+    } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
+               h[1].kind == STACK_TERM && h[1].symbol == PSA_RPAREN) {
+        // Pravidlo E -> ( ): prazdne zatvorky su v IFJ26 literal typu Unit
+        reduced_expr = ast_expr_new(AST_EXPR_UNIT, h[0].line);
+    } else if (handle_len == 3 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
+               h[1].kind == STACK_NONTERM && h[2].kind == STACK_TERM && h[2].symbol == PSA_RPAREN) {
+        // Pravidlo E -> ( E ): zatvorky iba zrusia obal a zachovaju vnutorny podstrom E
+        reduced_expr = h[1].expr;
+    } else if (handle_len == 3 && h[0].kind == STACK_NONTERM && h[1].kind == STACK_TERM &&
+               is_binary_psa(h[1].symbol) && h[2].kind == STACK_NONTERM) {
+        // Pravidlo E -> E op E: spoji lavy a pravy podstrom do uzla AST_EXPR_BINARY
+        reduced_expr = ast_expr_new(AST_EXPR_BINARY, h[1].line);
+        reduced_expr->as.binary.op = h[1].op;
+        reduced_expr->as.binary.left = h[0].expr;
+        reduced_expr->as.binary.right = h[2].expr;
+    } else {
+        // Ziadne pravidlo nesedi (napr. chyba pravy operand pri "1 +") -> syntakticka chyba 2
+        stack_free(stack);
+        error_exit(ERR_SYNTAX, "Invalid expression syntax during reduction");
+    }
+    //==================================================
+
+    // Odstrani zo zasobnika '<' aj cely spracovany handle a nahradi ich jedinym neterminalom E
+    stack->size = mark_idx;
+    PsaItem nonterm = {0};
+    nonterm.kind = STACK_NONTERM;
+    nonterm.expr = reduced_expr;
+    stack_push(stack, nonterm);
+}

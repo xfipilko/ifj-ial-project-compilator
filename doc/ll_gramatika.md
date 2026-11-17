@@ -346,6 +346,12 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 | 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)                |
 | 72  | `<opt_step> → by <expr>`                      | Krok                                                               |
 | 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                    |
+| 74  | `<guards> -> if <expr> <guards>`
+| 75  | `<guards> -> ε`
+| 76  | `<guard_lines> -> if <expr> eol <guard_lines`
+| 77  | `<guard_lines> -> ε`
+| 78  | `<for_body> -> eol <block>`
+| 79  | `<for_body> -> <inline_stmt> <line_rest>`
 ...
 
 <!-- TODO: sformatovat na ltex-->
@@ -363,5 +369,8 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 * Predict(69) = {id}
 * Predict(70) = {to}, Predict(71) = {until}, Predict(72) = {by}
 * Predict(73) = Follow(<opt_step>) = {if, do, eol}
+* Predict(74) = {if}, Predict(75) = {do}
+* Predict(76) = {if}, Predict(77) = {dedent}
+* Predict(78) = {eol}, Predict(79) = First(<inline_stmt>)
 
 Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`

@@ -302,3 +302,71 @@ static bool next_is_lparen(PsaStack *stack) {
 static bool is_binary_psa(PsaSymbol symbol) {
     return symbol == PSA_MUL || symbol == PSA_ADD || symbol == PSA_REL || symbol == PSA_EQ;
 }
+
+// =====================================================================================================
+// Prevod tokenu na AST operaciu (unarna alebo binarna)
+// =====================================================================================================
+static AstOp token_to_ast(TokenType type, bool is_unary) {
+    //
+    if (is_unary) {
+        return (type == TOKEN_MINUS) ? AST_OP_NEG : AST_OP_POS;
+    }
+
+    // Swintch na token type a vrat AST operaciu
+    switch (type) {
+    case TOKEN_PLUS:
+        return AST_OP_ADD;
+    case TOKEN_MINUS:
+        return AST_OP_SUB;
+    case TOKEN_MUL:
+        return AST_OP_MUL;
+    case TOKEN_DIV:
+        return AST_OP_DIV;
+    case TOKEN_LT:
+        return AST_OP_LT;
+    case TOKEN_LTE:
+        return AST_OP_LTE;
+    case TOKEN_GT:
+        return AST_OP_GT;
+    case TOKEN_GTE:
+        return AST_OP_GTE;
+    case TOKEN_EQ:
+        return AST_OP_EQ;
+    case TOKEN_NEQ:
+        return AST_OP_NEQ;
+    default:
+        return AST_OP_ADD;
+    }
+}
+
+// Vytvori uzol AST pre literal alebo identifikator
+static AstExpr *create_ast_node(const Token *token) {
+    AstExpr *expr = NULL;
+
+    switch (token->type) {
+        // int/long
+    case TOKEN_INT_LIT:
+        expr = ast_expr_new(AST_EXPR_INT, token->line);
+        expr->as.int_val = (int)token->value.long_val;
+        return expr;
+        // double
+    case TOKEN_DOUBLE_LIT:
+        expr = ast_expr_new(AST_EXPR_DOUBLE, token->line);
+        expr->as.double_val = token->value.double_val;
+        return expr;
+        // string
+    case TOKEN_STRING_LIT:
+        expr = ast_expr_new(AST_EXPR_STRING, token->line);
+        expr->as.str_val = ast_strdup(token->value.str_val);
+        return expr;
+        // identifier
+    case TOKEN_IDENTIFIER:
+        expr = ast_expr_new(AST_EXPR_ID, token->line);
+        expr->as.name = ast_strdup(token->value.str_val);
+        return expr;
+        // default
+    default:
+        error_exit(ERR_INTERNAL, "Unexpected token type in create_literal_or_id_expr");
+        return NULL;
+    }
+}

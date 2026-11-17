@@ -317,15 +317,14 @@ Množiny $\text{Predict}$:
 ### 7.4 Rozšírenie `CONTROL`
 
 <!-- 60, 61, 62 su podovne 32, 33, 34 -->
-| C   | Pravidlo                                         | Vyznam                                                 |
-| :-: | :---                                             | :---                                                   |
-| 56  | `<if_stmt> -> if <expr> then <body> <else_part>` | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)  |
-| 57  | `<body> -> eol <block>`                          | blokova vetva                                          |
-| 58  | `<body> -> <inline_smtmt>`                       | Jednoriadkova veta                                     |
-| 59  | `<else body> -> <body>`                          | vetva `else` v lubovolbonm tvare <nahradca 45>         |
-| 60  | `<inline_stmt> -> return <ret_val>`              | Navrat funkcie v jednoriadkovej vetve                  |
-| 61  | `<inline_stmt> -> id = <expr>`                   | Pripradenie v jednoriadkovej vete                      |
-| 62  | `<inline_stmtm> -> <expr>`                       | Vyraz alebo volanie funcmie v jednoriadkovej vetve     |
+| C   | Pravidlo                                   | Vyznam                                                       |
+| :-: | :---                                       | :---                                                         |
+| 56  | `<if_stmt> -> if <expr> then <then part>`  | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)        |
+| 57  | `<then part> -> eol <block> <else part>`   | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44    |
+| 58  | `<then part> -> <inline_stmt> <then_tail>` | `then` v jednom riadku                                       |
+| 59  | `<then_tail> -> else <else body>`          | za jednoriadkovym else nasleduje `then` na tom istom riadku  |
+| 60  | `<then_tail> -> eol`                       | za jednoriadkovym `then` je koniec riadku, `else` nie je     |
+| 61  | `<else_body> -> <inline_stmt>` eol         | jednoriadkovy `else`. tu sa spotrebuje `EOL`
 | 63  |
 | 64  |
 | 65  |

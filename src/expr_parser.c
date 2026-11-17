@@ -440,3 +440,41 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
     call->as.call.args = args_head;
     return call;
 }
+
+// ====================================================================================================
+// Priprava polozky pri posune (shift): vytvori STACK_TERM zo vstupneho tokenu a posunie vstup
+// ====================================================================================================
+// Touto funkciou nemusi hlavny loop riesit rizdiel medzi 55, foo(5,5) + ani (
+static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
+
+    // Pripravi cistu polozku typu STACK_TERM pre dany PSA symbol a riadok
+    PsaItem item = {0};
+    item.kind = STACK_TERM;
+    item.symbol = input_sym;
+    item.line = current_token->line;
+
+    //==================================================
+    // Ak ide o operand (i): bud volanie funkcie id(...), alebo jednoduchy literal/identifikator
+    if (input_sym == PSA_ID) {
+
+        // Ak je to identifikator nasledovany '(', spracuje cele volanie a posunie sa za ')'
+        if (current_token->type == TOKEN_IDENTIFIER && next_is_lparen(stack)) {
+            item.expr = parse_function_call(current_token, stack);
+        } else {
+            // Inak vytvori list AST (cislo, retazec, premenna) a spotrebuje dany token
+            item.expr = create_ast_node(current_token);
+            advance_token(current_token, stack);
+        }
+        return item;
+    }
+    //==================================================
+
+    // Pre operatory (vsetko okrem '(') si zapamata presnu operaciu AstOp (napr. + vs -, u+ vs u-)
+    if (input_sym != PSA_LPAREN) {
+        item.op = token_to_ast(current_token->type, input_sym == PSA_UNARY);
+    }
+
+    // Spotrebuje operator alebo '(' a posunie vstup na dalsi token
+    advance_token(current_token, stack);
+    return item;
+}

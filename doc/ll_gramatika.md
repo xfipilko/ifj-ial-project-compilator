@@ -297,13 +297,13 @@ Množiny $\text{Predict}$:
 
 ### 7.3 Rozšírenie `EXTKW`
 
-| Č. | Pravidlo | Význam |
-| :-: | :--- | :--- |
-| 51 | `<top_list> → <extension> <top_list>` | Blok `extension` na najvyššej úrovni programu. |
-| 52 | `<extension> → extension ( <param> ) eol indent <method> <methods> dedent` | Definícia rozširujúcich metód pre daný typ parametra. |
-| 53 | `<methods> → <method> <methods>` | Ďalšia metóda v bloku `extension`. |
-| 54 | `<methods> → ε` | Koniec bloku metód. |
-| 55 | `<method> → def id <param_lists> <ret_type> = <func_body>` | Definícia jednej rozširujúcej metódy. |
+| Č.  | Pravidlo                                                                    | Význam                                                 |
+| :-: | :---                                                                        | :---                                                   |
+| 51  | `<top_list> → <extension> <top_list>`                                       | Blok `extension` na najvyššej úrovni programu.         |
+| 52  | `<extension> → extension ( <param> ) eol indent <method> <methods> dedent`  | Definícia rozširujúcich metód pre daný typ parametra.  |
+| 53  | `<methods> → <method> <methods>`                                            | Ďalšia metóda v bloku `extension`.                     |
+| 54  | `<methods> → ε`                                                             | Koniec bloku metód.                                    |
+| 55  | `<method> → def id <param_lists> <ret_type> = <func_body>`                  | Definícia jednej rozširujúcej metódy. |
 
 Množiny $\text{Predict}$:
 * $\text{Predict}(51) = \{ \text{extension} \}$, $\text{Predict}(52) = \{ \text{extension} \}$

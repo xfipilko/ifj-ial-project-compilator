@@ -317,27 +317,28 @@ Množiny $\text{Predict}$:
 ### 7.4 Rozšírenie `CONTROL`
 
 <!-- 60, 61, 62 su podovne 32, 33, 34 -->
-| C   | Pravidlo                                   | Vyznam                                                       |
-| :-: | :---                                       | :---                                                         |
-| 56  | `<if_stmt> -> if <expr> then <then part>`  | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)        |
-| 57  | `<then part> -> eol <block> <else part>`   | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44    |
-| 58  | `<then part> -> <inline_stmt> <then_tail>` | `then` v jednom riadku                                       |
-| 59  | `<then_tail> -> else <else body>`          | za jednoriadkovym else nasleduje `then` na tom istom riadku  |
-| 60  | `<then_tail> -> eol`                       | za jednoriadkovym `then` je koniec riadku, `else` nie je     |
-| 61  | `<else_body> -> <inline_stmt>` eol         | jednoriadkovy `else`. tu sa spotrebuje `EOL`
-| 63  |
-| 64  |
-| 65  |
+| C   | Pravidlo                                   | Vyznam                                                          |
+| :-: | :---                                       | :---                                                            |
+| 56  | `<if_stmt> -> if <expr> then <then part>`  | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)           |
+| 57  | `<then part> -> eol <block> <else part>`   | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44       |
+| 58  | `<then part> -> <inline_stmt> <then_tail>` | `then` v jednom riadku                                          |
+| 59  | `<then_tail> -> else <else body>`          | za jednoriadkovym `then` nasleduje `else` na tom istom riadku   |
+| 60  | `<then_tail> -> eol`                       | za jednoriadkovym `then` je koniec riadku, `else` nie je        |
+| 61  | `<else_body> -> <inline_stmt>` eol         | jednoriadkovy `else`. tu sa spotrebuje `EOL`                    |
+| 62  | `<inline_stmt> -> return <ret_value>`      | Navrat funkcie v jednoriadkovej vetve                           |
+| 63  | `<inline_stmt> -> id = <expr>`             | Pripradenie v jednoriadkovej vete                               |
+| 64  | `<inline_stmtm> -> <expr>`                 | Vyraz alebo volanie funcmie v jednoriadkovej vetve              |
 ...
 
 <!-- TODO: sformatovat na ltex-->
 * Preditct(56) = {if}
 * Preditct(57) = {eol}
-* Predccit(58) = First(<inline_stmt>) = {return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
-* Predccit(59) = First(<body>) = {eol} U Predict(58)
-* Predccit(60) = {return}
-* Predccit(61) = {id} (ak nenasleduje =)
-* Predccit(62) = {id,int_lit,double_lit,str_lit,(,-,+,true,false,!} (pri `id` ak nasleduje `=`)
-
+* Predccit(58) = First(⟨inline_stmt⟩)={return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
+* Predccit(59) = {else}
+* Predccit(60) = {eol}
+* Predccit(61) = First(⟨inline_stmt⟩) (rovnako ako 58)
+* Predccit(62) = {return}
+* Predccit(63) = {id} ak nasleduje `=`
+* Predicit(64) = {id,int_lit,double_lit,str_lit,(,-,+,true,false,!} pri id ak nenasleduje `=`
 
 Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`

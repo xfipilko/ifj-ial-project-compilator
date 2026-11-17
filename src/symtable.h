@@ -8,28 +8,27 @@
 #define SYMTABLE_H
 
 /* ----------- Libraries --------------*/
-#include<string.h>
-#include<stdlib.h>
-#include<stdbool.h>
-#include"hashtable.h"
-#include"ast.h"
+#include "ast.h"
+#include "hashtable.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* ----------- Data Stractures ---------------*/
 
-
-typedef struct{
+typedef struct {
     char *name;
     AstType type;
     bool is_const;
     bool is_initialized;
     bool is_function;
     int param_count;
-    AstParam *params;     
-    bool any_param;       
-    AstFunc *decl;       
-    bool body_checked;    
+    AstParam *params;
+    bool any_param;
+    AstFunc *decl;
+    bool body_checked;
     bool body_in_progress;
-}SymbolData;
+} SymbolData;
 
 typedef struct SymTable SymTable;
 

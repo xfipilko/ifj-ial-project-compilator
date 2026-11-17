@@ -115,7 +115,7 @@ void *HT_FindItem(Hash_Table *table, const char *key) {
 
     int position = hash_function((const unsigned char *)key, table->numOfPlaces);
 
-    int start_position = position - 1;
+    int start_position = position;
 
     while (table->items[position].state != EMPTY) {
         if (table->items[position].state == TAKEN && strcmp(table->items[position].key, key) == 0) {

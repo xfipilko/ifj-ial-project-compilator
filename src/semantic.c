@@ -1,9 +1,9 @@
-   /**
-    * Projekt: Prekladac jazyka IFJ26
-    * Subor: semantic.c
-    * Autor: Dominik Tatarko xtatard00
-    * Popis: Semanticka analyza nad AST: registracia funkcii, kontrola prikazov, vyrazov a typov
-    */
+/**
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: semantic.c
+ * Autor: Dominik Tatarko xtatard00
+ * Popis: Semanticka analyza nad AST: registracia funkcii, kontrola prikazov, vyrazov a typov
+ */
 
 #include "semantic.h"
 #include "error.h"
@@ -51,6 +51,99 @@ static bool sem_compatible(AstType to, AstType from) {
 }
 
 static bool sem_is_numeric(AstType t) { return t == AST_TYPE_INT || t == AST_TYPE_DOUBLE; }
+
+/**
+ * @brief Vrati posledny prikaz bloku
+ * @param block Prvy prikaz bloku (nesmie byt NULL)
+ * @return Posledny prikaz zapisany priamo v bloku
+ */
+static const AstStmt *sem_last_stmt(const AstStmt *block) {
+    while (block->next != NULL) {
+        block = block->next;
+    }
+    return block;
+}
+
+/**
+ * @brief Zisti, ci blok vzdy konci prikazom return
+ * @param block Prvy prikaz bloku, NULL je chybajuca vetva (spravia sa ako ())
+ * @return true ak kazda cesta cez posledne prikazy konci prikazom return
+ */
+static bool sem_block_returns(const AstStmt *block) {
+    if (block == NULL) {
+        return false;
+    }
+    const AstStmt *last = sem_last_stmt(block);
+    if (last->kind == AST_STMT_RETURN) {
+        return true;
+    }
+    if (last->kind == AST_STMT_IF) {
+        return sem_block_returns(last->as.if_stmt.then_block) &&
+               sem_block_returns(last->as.if_stmt.else_block);
+    }
+    return false;
+}
+
+/**
+ * @brief Zisti, ci ma blok vysledok typu Unit
+ * @param block Prvy prikaz bloku, NULL je chybajuca vetva s ()
+ * @return true ak je vysledok bloku ()
+ */
+static bool sem_block_is_unit(const AstStmt *block) {
+    if (block == NULL) {
+        return true;
+    }
+    const AstStmt *last = sem_last_stmt(block);
+    switch (last->kind) {
+    case AST_STMT_EXPR:
+        return last->as.expr->type == AST_TYPE_UNIT;
+    case AST_STMT_IF:
+        return sem_block_is_unit(last->as.if_stmt.then_block) &&
+               sem_block_is_unit(last->as.if_stmt.else_block);
+    case AST_STMT_RETURN:
+        return false;
+    default:
+
+        return true;
+    }
+}
+
+/**
+ * @brief Overi vysledok tela funkcie (specifikacia 2.3, pravidla 2 az 4) a urci navratovy typ
+ * @param declared Navratovy typ z hlavicky, AST_TYPE_NONE ak nebol uvedeny
+ * @param body Prvy prikaz tela funkcie
+ * @param result Sem sa zapise typ vysledku tela
+ * @return 0 alebo kod chyby
+ */
+static int sem_check_body_result(AstType declared, const AstStmt *body, AstType *result) {
+    if (body == NULL || declared == AST_TYPE_UNIT) {
+
+        *result = AST_TYPE_UNIT;
+        return 0;
+    }
+    const AstStmt *last = sem_last_stmt(body);
+
+    AstType res = AST_TYPE_UNIT;
+    if (last->kind == AST_STMT_EXPR) {
+        res = last->as.expr->type;
+    } else if (sem_block_returns(last)) {
+        *result = declared;
+        return 0;
+    } else if (last->kind == AST_STMT_IF) {
+
+        if (declared != AST_TYPE_NONE || !sem_block_is_unit(last)) {
+            return ERR_SEM_TYPE_COMPATIBLE;
+        }
+    }
+
+    if (declared == AST_TYPE_NONE) {
+        *result = res;
+        return (res == AST_TYPE_NONE) ? ERR_SEM_TYPE_COMPATIBLE : 0;
+    }
+
+    *result = declared;
+    return sem_compatible(declared, res) ? 0 : ERR_SEM_TYPE_COMPATIBLE;
+}
 
 static int semantic_register_functions(AstProgram *program, SymTable *global_table) {
 
@@ -211,7 +304,6 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
 
     AstStmt *currentStmt = function->body;
     AstType expected_return_type = function->ret_type;
-    AstStmt *last = NULL;
 
     while (currentStmt != NULL) {
         int nodeCheck = semantic_check_node(currentStmt, local_scope, expected_return_type);
@@ -219,31 +311,14 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
             symtable_exit_scope(local_scope);
             return nodeCheck;
         }
-        last = currentStmt;
         currentStmt = currentStmt->next;
     }
 
-    AstType result = expected_return_type;
-
-    if (expected_return_type == AST_TYPE_NONE) {
-        result = AST_TYPE_UNIT;
-        if (last != NULL && last->kind == AST_STMT_EXPR && last->as.expr != NULL) {
-            result = last->as.expr->type;
-        }
-        if (result == AST_TYPE_NONE) {
-            symtable_exit_scope(local_scope);
-            return ERR_SEM_TYPE_COMPATIBLE;
-        }
-    } else if (expected_return_type != AST_TYPE_UNIT && last != NULL &&
-               (last->kind == AST_STMT_VARDEF || last->kind == AST_STMT_ASSIGN ||
-                last->kind == AST_STMT_WHILE || last->kind == AST_STMT_FOR)) {
+    AstType result = AST_TYPE_NONE;
+    int body_check = sem_check_body_result(expected_return_type, function->body, &result);
+    if (body_check != 0) {
         symtable_exit_scope(local_scope);
-        return ERR_SEM_TYPE_COMPATIBLE;
-    } else if (last != NULL && last->kind == AST_STMT_EXPR && expected_return_type != AST_TYPE_UNIT &&
-               last->as.expr != NULL && last->as.expr->type != AST_TYPE_NONE &&
-               !sem_compatible(expected_return_type, last->as.expr->type)) {
-        symtable_exit_scope(local_scope);
-        return ERR_SEM_TYPE_COMPATIBLE;
+        return body_check;
     }
 
     if (function->is_main && result != AST_TYPE_UNIT) {
@@ -479,6 +554,10 @@ int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_retur
         return 0;
     }
 
+    if (expected_return_type == AST_TYPE_NONE) {
+        return ERR_SEM_TYPE_COMPATIBLE;
+    }
+
     AstExpr *ret_value = stmt->as.ret.value;
 
     if (ret_value == NULL) {
@@ -614,7 +693,7 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope) {
         count++;
         if (!callee->any_param && param != NULL) {
             if (!sem_compatible(param->type, arg_type)) {
-                return sem_fail(ERR_SEM_PRM_COUNT); 
+                return sem_fail(ERR_SEM_PRM_COUNT);
             }
             param = param->next;
         }

@@ -316,27 +316,36 @@ Množiny $\text{Predict}$:
 
 ### 7.4 Rozšírenie `CONTROL`
 
+<!-- K74
+Pravidla 60, 61 a 79 pouzivaju <line_rest> (pravidla 28, 29) namiesto holeho eol.
+Dovod: jednoriadkove telo je jediny prikaz a bodkociarka ukoncuje cely if (alebo for).
+Zdroj: forum IFJ, diskusia 8 "Jednorádková těla v rozšíření CONTROL" (discuss.php?d=7956),
+odpoved 4.1, Ondryas Ondrej, 7. 11. 2026, 17.44:
+"Ne, protože středník v tomto případě ukončuje celý blok if. [...] if 2 > 3 then print("a"); print("b")
+vždy vypíše b, protože už to není součástí toho těla příkazu if. Kdybych v takovém případě pokračoval
+klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if už „skončil“."
+-->
 <!-- 60, 61, 62 su podovne 32, 33, 34 -->
-| C   | Pravidlo                                      | Vyznam                                                          |
-| :-: | :---                                          | :---                                                            |
-| 56  | `<if_stmt> -> if <expr> then <then part>`     | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)           |
-| 57  | `<then part> -> eol <block> <else part>`      | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44       |
-| 58  | `<then part> -> <inline_stmt> <then_tail>`    | `then` v jednom riadku                                          |
-| 59  | `<then_tail> -> else <else body>`             | za jednoriadkovym `then` nasleduje `else` na tom istom riadku   |
-| 60  | `<then_tail> -> eol`                          | za jednoriadkovym `then` je koniec riadku, `else` nie je        |
-| 61  | `<else_body> -> <inline_stmt>` eol            | jednoriadkovy `else`. tu sa spotrebuje `EOL`                    |
-| 62  | `<inline_stmt> -> return <ret_value>`         | Navrat funkcie v jednoriadkovej vetve                           |
-| 63  | `<inline_stmt> -> id = <expr>`                | Pripradenie v jednoriadkovej vete                               |
-| 64  | `<inline_stmtm> -> <expr>`                    | Vyraz alebo volanie funcmie v jednoriadkovej vetve              |
-| 65  | `<stmt_line> -> <for_stmt>`                   | Cyklus `for` ako prikaz (konci telom, `EOL` riesi pravidlo 79)  |
-| 66  | `<for_stmt> -> for <for_head> do <for_body>`  | Uzol `AST_STMT_FOR`                                             |
-| 67  | `<for_head> -> <generator> <guards>`          | Jednoriadkova hlavicke, guards na tom istom riadku              |
+| C   | Pravidlo                                      | Vyznam                                                             |
+| :-: | :---                                          | :---                                                               |
+| 56  | `<if_stmt> -> if <expr> then <then part>`     | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)              |
+| 57  | `<then part> -> eol <block> <else part>`      | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44          |
+| 58  | `<then part> -> <inline_stmt> <then_tail>`    | `then` v jednom riadku                                             |
+| 59  | `<then_tail> -> else <else body>`             | za jednoriadkovym `then` nasleduje `else` na tom istom riadku      | 
+| 60  | `<then_tail> -> <line_rest>`                  | za jednoriadkovym `then` je koniec riadku alebo `;`, `else` nie je |
+| 61  | `<else_body> -> <inline_stmt>` <line_rest>    | jednoriadkovy `else`. tu sa spotrebuje `EOL`                       |
+| 62  | `<inline_stmt> -> return <ret_value>`         | Navrat funkcie v jednoriadkovej vetve                              |
+| 63  | `<inline_stmt> -> id = <expr>`                | Pripradenie v jednoriadkovej vete                                  |
+| 64  | `<inline_stmtm> -> <expr>`                    | Vyraz alebo volanie funcmie v jednoriadkovej vetve                 |
+| 65  | `<stmt_line> -> <for_stmt>`                   | Cyklus `for` ako prikaz (konci telom, `EOL` riesi pravidlo 79)     |
+| 66  | `<for_stmt> -> for <for_head> do <for_body>`  | Uzol `AST_STMT_FOR`                                                |
+| 67  | `<for_head> -> <generator> <guards>`          | Jednoriadkova hlavicke, guards na tom istom riadku                 |
 | 68  | `<for_head> → eol indent <generator> eol <guard_lines> dedent`  | Viacradkova hlavicka, generator a guards kazdy na svojom riadku          |
 | 69  | `<generator> → id <- <expr> <range_op> <expr> <opt_step>`       | Premenna zaciatok rozsahu, typ rozshoah horna hranica a volitelny krok   |
-| 70  | `<range_op> → to`                             | Horna hradnica je zahrnuta (`is_inclusive = true`)              |
-| 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)             |
-| 72  | `<opt_step> → by <expr>`                      | Krok                                                            |
-| 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                 |
+| 70  | `<range_op> → to`                             | Horna hradnica je zahrnuta (`is_inclusive = true`)                 |
+| 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)                |
+| 72  | `<opt_step> → by <expr>`                      | Krok                                                               |
+| 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                    |
 ...
 
 <!-- TODO: sformatovat na ltex-->

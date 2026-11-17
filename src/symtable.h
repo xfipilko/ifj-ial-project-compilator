@@ -1,6 +1,6 @@
 /**
  * Projekt: Prekladac jazyka IFJ26
- * Subor: sematic.h
+ * Subor: symtable.h
  * Autor: Dominik Tatarko xtatard00
 */
 
@@ -8,21 +8,27 @@
 #define SYMTABLE_H
 
 /* ----------- Libraries --------------*/
-#include<string.h>
-#include<stdlib.h>
-#include<stdbool.h>
-#include"hashtable.h"
-#include"ast.h"
+#include "ast.h"
+#include "hashtable.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 /* ----------- Data Stractures ---------------*/
 
-
-typedef struct{
+typedef struct {
     char *name;
     AstType type;
     bool is_const;
     bool is_initialized;
-}SymbolData;
+    bool is_function;
+    int param_count;
+    AstParam *params;
+    bool any_param;
+    AstFunc *decl;
+    bool body_checked;
+    bool body_in_progress;
+} SymbolData;
 
 typedef struct SymTable SymTable;
 
@@ -30,10 +36,9 @@ typedef struct SymTable SymTable;
 
 /**
  * @brief Initializes new symbol table (or globyl scopes).
- * @param size Initial size (number of buckets) for the hashtable
  * @return SymTable* Pointer to the new symbol table, or NULL on failure.
  */
-SymTable *symtable_init();
+SymTable *symtable_init(void);
 
 /**
  * @brief Frees the entire symbol table and all its stored memory
@@ -71,5 +76,12 @@ SymTable *symtable_enter_scope(SymTable *parent);
  * @return SymTable* Pointer to the parent symbol tablenie .
  */
 SymTable *symtable_exit_scope(SymTable *current);
+
+/**
+ * @brief Najde globalny (najvyssi) rozsah platnosti
+ * @param table Lubovolny rozsah platnosti
+ * @return Globalna tabulka, alebo NULL ak je table NULL
+ */
+SymTable *symtable_get_global(SymTable *table);
 
 #endif

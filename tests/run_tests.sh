@@ -14,12 +14,28 @@ NC='\033[0m' # No Color
 # =====================================================================================================
 
 USE_VALGRIND=0
-if [ "${1:-}" = "--valgrind" ]; then
+if [ "$#" -gt 1 ]; then
+  echo -e "${RED}[ERROR]${NC} Prilis vela argumentov. Pouzitie: $0 [--valgrind]" >&2
+  exit 1
+elif [ "$#" -eq 1 ]; then
+  if [ "$1" = "--valgrind" ]; then
+    USE_VALGRIND=1
+  else
+    echo -e "${RED}[ERROR]${NC} Neznamy parameter '$1'. Pouzitie: $0 [--valgrind]" >&2
+    exit 1
+  fi
+elif [ "${VALGRIND:-0}" = "1" ]; then
+  USE_VALGRIND=1
+fi
+
+VALGRIND_LOG=""
+if [ "$USE_VALGRIND" -eq 1 ]; then
   if ! command -v valgrind >/dev/null 2>&1; then
     echo -e "${RED}[ERROR]${NC} valgrind nie je nainstalovany." >&2
     exit 1
   fi
-  USE_VALGRIND=1
+  VALGRIND_LOG=$(mktemp) || exit 1
+  trap 'rm -f "$VALGRIND_LOG"' EXIT
 fi
 
 if [ ! -x "./ifj26" ]; then
@@ -61,7 +77,8 @@ for file in tests/inputs/*/*.ifj26; do
 
   # Spusti kompilator ifj26 a zachyt navratovy kod (volitelne pod valgrindom)
   if [ "$USE_VALGRIND" -eq 1 ]; then
-    valgrind --quiet --error-exitcode=199 ./ifj26 <"$file" >/dev/null 2>&1
+    valgrind --quiet --leak-check=full --errors-for-leak-kinds=definite,indirect,possible \
+      --error-exitcode=199 --log-file="$VALGRIND_LOG" ./ifj26 <"$file" >/dev/null 2>&1
     ACTUAL=$?
   else
     ./ifj26 <"$file" >/dev/null 2>&1
@@ -76,6 +93,9 @@ for file in tests/inputs/*/*.ifj26; do
   else
     # Vypise chybovu spravu cervenou farbou
     echo -e "${RED}[FAIL]${NC} $file (Ocakavany: $EXPECTED, Skutocny: $ACTUAL)"
+    if [ "$USE_VALGRIND" -eq 1 ] && [ "$ACTUAL" -eq 199 ] && [ -s "$VALGRIND_LOG" ]; then
+      cat "$VALGRIND_LOG" >&2
+    fi
   fi
 done
 

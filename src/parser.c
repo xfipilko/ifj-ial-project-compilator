@@ -394,7 +394,12 @@ static AstType parse_ret_type(Parser *p) {
  * @return True, ak token moze zacat vyrazovy prikaz (unarne + a - su zakazane)
  */
 static bool starts_line_expression(TokenType type) {
-    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS && type != TOKEN_KW_IF; // if ako vyraz na zaciatku riadku nie je povoleny
+    // if ako vyraz na zaciatku riadku nie je povoleny
+    return  starts_expression(type) && 
+            type != TOKEN_MINUS && 
+            type != TOKEN_PLUS && 
+            type != TOKEN_KW_IF; 
+    
 }
 
 /**
@@ -636,7 +641,7 @@ static AstStmt *parse_else(Parser *p) {
 }
 
 /**
- * @brief Spracuje telo funkcie (pravidla 81, 82: <val_body> -> eol <block> | <expr> eol)
+ * @brief Spracuje vetvu if-vyrazu (pravidla 81, 82: <val_body> -> eol <block> | <expr> eol)
  * @param p Stav parsera
  * @return Zoznam prikazov vetvy, jednoriadkova hodnota je jeden prikaz AST_STMT_EXPR
  */
@@ -647,7 +652,7 @@ static AstStmt *parse_val_body(Parser *p) {
 
     // Pravidlo 82: hodnota v jednom riadku, ulozena ako blok s jednym prikazom
     AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, p->current.line);
-    stmt->as.expr = parse_expression(&p->current);
+    stmt->as.expr = parse_expr(p);
     return stmt;
 }
 

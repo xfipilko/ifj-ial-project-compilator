@@ -767,12 +767,31 @@ AstProgram *parser_parse(void) {
 
 
 
+/**
+ * @brief Spracuje if ako vyraz (pravidlo 80: <if_expr> -> if <expr> then <val_body> else <val_body>)
+ * @param p Stav parsera, aktualny token je if
+ * @return Novo alokovany uzol AST_EXPR_IF, else je pri vyraze povinne, inak syntax error
+ */
+static AstExpr *parse_if_value(Parser *p) {
+    AstExpr *if_expr = ast_expr_new(AST_EXPR_IF, p->current.line);
+    advance(p); // if
 
+    if_expr->as.if_expr.cond = parse_expr(p);
+    expect(p, TOKEN_KW_THEN);
 
+    if_expr->as.if_expr.then_block = parse_val_body(p);
+    expect(p, TOKEN_KW_ELSE); //else je pri if-vyraze povinne (chyba syntakticka kod2)
+
+    if_expr->as.if_expr.else_block = parse_val_body(p);
+    return if_expr;
+}
 
 // TODO: Docasna implementacia
 AstExpr *parse_if_expr(Token *current_token) {
-    (void)current_token;
-    error_exit(ERR_INTERNAL, "parse_if_expr is not implemented yet");
-    return NULL;
+    Parser p;
+    p.current = *current_token; // Vytvorenie lokalneho parsera s aktualnym tokenom
+    
+    AstExpr *if_expr = parse_if_value(&p);
+    *current_token = p.current; // terminator, ktory ukoncif if-vyraz, vracia volajucemu
+    return if_expr;
 }

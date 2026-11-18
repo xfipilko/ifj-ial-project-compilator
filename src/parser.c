@@ -35,6 +35,8 @@
 /// Velkost bufferu pre spravu o syntaktickej chybe
 #define MESSAGE_MAX 256
 
+static TokenType last_consumed = TOKEN_EOF; // Posledny token, ktory parser spracoval
+
 /**
  * @brief Stav parsera predavany kazdej parsovacej funkcii
  */
@@ -170,11 +172,14 @@ static void syntax_error(const Parser *p, const char *what) {
     error_exit(ERR_SYNTAX, message);
 }
 
+
+
 /**
  * @brief Uvolni aktualny token a nacita dalsi zo scannera
  * @param p Stav parsera
  */
 static void advance(Parser *p) {
+    last_consumed = p->current.type; // ulozime token, ktory sme naposledy spotrebovali
     token_free(&p->current);
     int result = scanner_get_next_token(&p->current);
     if (result != ERR_OK) {
@@ -421,6 +426,8 @@ static AstExpr *parse_expr(Parser *p) {
     if (!starts_expression(p->current.type)) {
         syntax_error(p, "expression");
     }
+
+    last_consumed = TOKEN_EOF; // resetujeme posledny token, aby sme vedeli, ze sa zacina novy vyraz
     return parse_expression(&p->current);
 }
 
@@ -540,6 +547,9 @@ static AstStmt *parse_if(Parser *p);
 static AstStmt *parse_line_rest(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
         return NULL; // Pravidlo 29
+    }
+    if (last_consumed == TOKEN_BLOCK_END) {
+        return NULL; // Pravidlo 83: vyraz skoncil blokom if-vyrazu, EOL uz nieje
     }
     if (!accept(p, TOKEN_SEMICOLON)) { // Pravidlo 28
         syntax_error(p, "end of line or ';'");
@@ -790,7 +800,7 @@ static AstExpr *parse_if_value(Parser *p) {
 AstExpr *parse_if_expr(Token *current_token) {
     Parser p;
     p.current = *current_token; // Vytvorenie lokalneho parsera s aktualnym tokenom
-    
+
     AstExpr *if_expr = parse_if_value(&p);
     *current_token = p.current; // terminator, ktory ukoncif if-vyraz, vracia volajucemu
     return if_expr;

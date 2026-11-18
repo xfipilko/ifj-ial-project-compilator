@@ -1,0 +1,4 @@
+import ifj26.*
+
+@main def run(): Unit =
+    print(toStr(-(-3) + 4 * (2 - 1)))

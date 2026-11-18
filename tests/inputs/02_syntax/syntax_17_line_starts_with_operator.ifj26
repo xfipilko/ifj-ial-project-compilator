@@ -1,0 +1,16 @@
+// AI pomoc: Syntakticke chybove testy pre prikazy a bloky.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "Dopln testy na toto:
+// - `;` na zaciatku
+// - 2x ;
+// - riadok zacina +
+// - else bez if
+// - defdef vo vnutri funkcie
+// - return v topliste"
+// Logicky riadok nemoze zacinat operatorom, vyraz nepokracuje na dalsom riadku.
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  + 2
+  print(x)

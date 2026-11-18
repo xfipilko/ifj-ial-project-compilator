@@ -1,4 +1,4 @@
-// In the basic assignment the else branch of if is mandatory.
+// Rozsirenie BOOLTHEN: if bez else je platny program
 import ifj26.*
 
 @main def run(): Unit =

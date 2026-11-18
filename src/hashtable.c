@@ -202,7 +202,6 @@ static void HT_Rehash(Hash_Table *table) {
         new_items[i].state = EMPTY;
     }
 
-    
     for (size_t i = 0; i < old_size; i++) {
         if (old_items[i].state != TAKEN) {
             continue;

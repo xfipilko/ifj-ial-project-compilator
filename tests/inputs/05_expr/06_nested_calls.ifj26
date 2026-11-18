@@ -1,0 +1,6 @@
+import ifj26.*
+
+def sq(x: Int): Int = x * x
+
+@main def run(): Unit =
+    print(toStr(sq(sq(2)) - 1))

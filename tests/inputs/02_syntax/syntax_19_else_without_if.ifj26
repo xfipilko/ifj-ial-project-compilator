@@ -1,0 +1,15 @@
+// AI pomoc: Syntakticke chybove testy pre prikazy a bloky.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "Dopln testy na toto:
+// - `;` na zaciatku
+// - 2x ;
+// - riadok zacina +
+// - else bez if
+// - defdef vo vnutri funkcie
+// - return v topliste"
+// Vetva else bez predchadzajuceho if.
+import ifj26.*
+
+@main def run(): Unit =
+  else
+    print("a")

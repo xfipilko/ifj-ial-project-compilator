@@ -595,7 +595,7 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
 
     stmt->as.for_stmt.var_name = ast_strdup(p->current.value.str_val);
     advance(p);
-    expect(p, TOKEN_KW_IF); // TODO: token prepisat na `TOKEN_KW_LARROW` -> Momentalne neexistuje
+    expect(p, TOKEN_LARROW); // '<-'
     stmt->as.for_stmt.start_expr = parse_expr(p);
 
     // pravidla 70, 71L zahrna hornu hranicu, until nie
@@ -932,7 +932,7 @@ static AstExpr *parse_if_value(Parser *p) {
     return if_expr;
 }
 
-// TODO: Docasna implementacia
+
 AstExpr *parse_if_expr(Token *current_token) {
     Parser p;
     p.current = *current_token; // Vytvorenie lokalneho parsera s aktualnym tokenom

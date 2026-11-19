@@ -226,6 +226,12 @@ static void expect(Parser *p, TokenType type) {
     }
 }
 
+// AI pomoc: Pomocna funkcia na kontrolu identifikatora s danym textom (to, until, by).
+// Nastroj/Model: Claude Code
+// Prompt: "klucove slova to, until a by nie su v scanneri samostatne tokeny, su to obycajne
+// identifikatory. Napis staticku funkciu check_word(p, word), ktora zisti ci je aktualny token
+// identifikator s presne takym textom"
+//
 /**
  * @brief Zisti, ci je aktualny token identifikator s danym textom (to, until, by su obycajne identifikatory)
  * @param p Stav parsera
@@ -540,6 +546,11 @@ static AstStmt *parse_simple_stmt(Parser *p) {
     }
 }
 
+// AI pomoc: Spracovanie jednoriadkovej vetvy a tela (pravidla 62 az 64 LL gramatiky).
+// Nastroj/Model: Claude Code
+// Prompt: "potrebujem parse_inline_stmt pre jednoriadkovu vetvu if a telo for. povolene je return,
+// priradenie alebo vyraz, ale nie val, var ani vnoreny if. napis ho tak, aby vyuzil parse_simple_stmt"
+//
 /**
  * @brief Spracuje jednoriadkovu vetvu alebo telo (pravidla 62 az 64: <inline_stmt> -> return <ret_value> |
  * id = <expr> | <expr>)

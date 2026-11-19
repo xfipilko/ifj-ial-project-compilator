@@ -668,9 +668,6 @@ static AstStmt *parse_stmt_line(Parser *p) {
     if (check(p, TOKEN_KW_FOR)) {
         return parse_for(p);
     }
-    if (check(p, TOKEN_KW_FOR)) {
-        return parse_for(p);
-    }
     if (!starts_simple_stmt(p->current.type)) {
         syntax_error(p, "statement");
     }
@@ -820,11 +817,11 @@ static AstStmt *parse_if(Parser *p) {
 
     // Pravidlo 58: then v jednom riadku
     stmt->as.if_stmt.then_block = parse_val_body(p);
-    if (accpet(TOKEN_KW_ELSE)) {
+    if (accept(p, TOKEN_KW_ELSE)) {
         // Pravidla 59 a 61: else na tom istom riadku
         stmt->as.if_stmt.else_block = parse_inline_stmt(p);
     }
-    
+
     // Pravidlo 60 alebo koniec pravidla 61: EOL alebo bodkociarka ukoncuje cely if
     stmt->next = parse_line_rest(p);
     return stmt;

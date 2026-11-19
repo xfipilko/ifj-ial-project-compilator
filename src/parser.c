@@ -228,6 +228,18 @@ static void expect(Parser *p, TokenType type) {
     }
 }
 
+/**
+ * @brief Zisti, ci je aktualny token identifikator s danym textom (to, until, by su obycajne identifikatory)
+ * @param p Stav parsera
+ * @param word Ocakavany text identifikatora
+ * @return True, ak aktualny token je identifikator s tymto textom
+ */
+static bool check_word(const Parser *p, const char *word) {
+    return  check(p, TOKEN_IDENTIFIER)          && 
+            p->current.value.str_val != NULL    &&
+            strcmp(p->current.value.str_val, word) == 0;
+}
+
 // AI pomoc: Pomocna funkcia na detekciu zaciatku vyrazu podla mnoziny First(expr).
 // Nastroj/Model: Gemini 3.8 Flash - Antigravity
 // Prompt: "Pozri sa do doc/ll_gramatika.md kde je First(expr). Dopln do parser.c funkciu
@@ -575,6 +587,43 @@ static AstExpr *parse_guards(Parser *p, bool own_line) {
         tail = guard;
     }
     return head;
+}
+
+/**
+ * @brief Spracuje generator cyklu for (pravidla 69 az 73: <generator> -> id <- <expr> <range_op> <expr>
+ * <opt_step>)
+ * @param p Stav parsera
+ * @param stmt Uzol AST_STMT_FOR, do ktoreho sa ulozi premenna, rozsah a krok
+ */
+static void parse_generator(Parser *p, AstStmt *stmt) {
+    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
+        syntax_error(p, "loop variable");
+    }
+
+    stmt->as.for_stmt.var_name = ast_strdup(p->current.value.str_val);
+    advance(p);
+    expect(p, TOKEN_KW_IF); // TODO: token prepisat na `TOKEN_KW_LARROW` -> Momentalne neexistuje
+    stmt->as.for_stmt.start_expr = parse_expr(p);
+
+    // pravidla 70, 71L zahrna hornu hranicu, until nie
+    if (check_word(p, "to")) {
+        stmt->as.for_stmt.is_inclusive = true;
+    } else if (check_word(p, "until")) {
+        stmt->as.for_stmt.is_inclusive = false;
+    } else {
+        syntax_error(p, "'to' or 'until'");
+    }
+
+    advance(p);
+    stmt->as.for_stmt.end_expr = parse_expr(p);
+
+    // Pravidla 72, 73: volitelny krok
+    if (check_word(p, "by")) {
+        advance(p);
+        stmt->as.for_stmt.step_expr = parse_expr(p);
+    } else {
+        stmt->as.for_stmt.step_expr = NULL; // implicitny krok 1
+    }
 }
 
 static AstStmt *parse_stmt_line(Parser *p);

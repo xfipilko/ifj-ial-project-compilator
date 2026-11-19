@@ -968,6 +968,10 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_LTE;
                 return ERR_OK;
             }
+            if (lexeme == '-') {
+                token->type = TOKEN_LARROW;
+                return ERR_OK;
+            }
             ungetc(lexeme, source_file);
             token->type = TOKEN_LT;
             return ERR_OK;

@@ -79,7 +79,8 @@ typedef enum {
     TOKEN_KW_FALSE,
     TOKEN_NOT,
     TOKEN_AND,
-    TOKEN_OR
+    TOKEN_OR,
+    TOKEN_LARROW // <-
 } TokenType;
 
 // ====================================================================================================

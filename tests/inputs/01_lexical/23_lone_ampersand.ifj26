@@ -1,4 +1,4 @@
 import ifj26.*
 
 @main def run(): Unit =
-    val x = !y
+    val x = &y

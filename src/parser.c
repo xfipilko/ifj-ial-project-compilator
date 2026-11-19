@@ -812,7 +812,7 @@ static AstStmt *parse_if(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
         // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
         stmt->as.if_stmt.then_block = parse_block(p);
-                stmt->as.if_stmt.else_block = parse_else(p, stmt);
+        stmt->as.if_stmt.else_block = parse_else(p, stmt);
         return stmt;
     }
 

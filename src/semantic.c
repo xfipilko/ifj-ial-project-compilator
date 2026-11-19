@@ -68,30 +68,24 @@ static const AstStmt *sem_last_stmt(const AstStmt *block) {
 }
 
 static AstType sem_builtin_member_type(AstType obj_type, const char *member_name) {
-    if (member_name == NULL) {
+    if (member_name == NULL || obj_type == AST_TYPE_NONE) {
         return AST_TYPE_NONE;
     }
 
     if (strcmp(member_name, "toString") == 0) {
-        if (obj_type == AST_TYPE_INT || obj_type == AST_TYPE_DOUBLE || obj_type == AST_TYPE_BOOL ||
-            obj_type == AST_TYPE_STRING) {
-            return AST_TYPE_STRING;
-        }
-        return AST_TYPE_NONE;
+        return AST_TYPE_STRING;
     }
 
-    if (strcmp(member_name, "toInt") == 0 || strcmp(member_name, "floor") == 0) {
-        if (obj_type == AST_TYPE_DOUBLE || obj_type == AST_TYPE_INT) {
-            return AST_TYPE_DOUBLE;
-        }
-        return AST_TYPE_NONE;
+    if (strcmp(member_name, "floor") == 0) {
+        return (obj_type == AST_TYPE_DOUBLE) ? AST_TYPE_DOUBLE : AST_TYPE_NONE;
+    }
+
+    if (strcmp(member_name, "toInt") == 0) {
+        return (obj_type == AST_TYPE_DOUBLE) ? AST_TYPE_INT : AST_TYPE_NONE;
     }
 
     if (strcmp(member_name, "length") == 0) {
-        if (obj_type == AST_TYPE_STRING) {
-            return AST_TYPE_INT;
-        }
-        return AST_TYPE_NONE;
+        return (obj_type == AST_TYPE_STRING) ? AST_TYPE_INT : AST_TYPE_NONE;
     }
 
     return AST_TYPE_NONE;
@@ -167,6 +161,12 @@ static AstType sem_block_result_type(const AstStmt *block, AstType expected_retu
     }
     if (sem_block_returns(last)) {
         return (expected_return_type != AST_TYPE_NONE) ? expected_return_type : AST_TYPE_UNIT;
+    }
+    if (last->kind == AST_STMT_IF) {
+        AstType nested = AST_TYPE_NONE;
+        if (sem_if_stmt_result_type(last, expected_return_type, &nested)) {
+            return nested;
+        }
     }
     return AST_TYPE_UNIT;
 }

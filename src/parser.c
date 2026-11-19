@@ -629,6 +629,7 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
 static AstStmt *parse_stmt_line(Parser *p);
 static AstStmt *parse_while(Parser *p);
 static AstStmt *parse_if(Parser *p);
+static AstStmt *parse_for(Parser *p);
 
 /**
  * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
@@ -663,6 +664,12 @@ static AstStmt *parse_stmt_line(Parser *p) {
     }
     if (check(p, TOKEN_KW_IF)) {
         return parse_if(p);
+    }
+    if (check(p, TOKEN_KW_FOR)) {
+        return parse_for(p);
+    }
+    if (check(p, TOKEN_KW_FOR)) {
+        return parse_for(p);
     }
     if (!starts_simple_stmt(p->current.type)) {
         syntax_error(p, "statement");
@@ -722,6 +729,43 @@ static AstStmt *parse_while(Parser *p) {
     expect(p, TOKEN_KW_DO);
     expect(p, TOKEN_EOL);
     stmt->as.while_stmt.body = parse_block(p); // prazdny blok da chybu uz v expect(BLOCK_BEG)
+    return stmt;
+}
+
+/**
+ * @brief Spracuje cyklus for (pravidla 65 az 68, 78, 79: <for_stmt> -> for <for_head> do <for_body>)
+ * @param p Stav parsera, aktualny token je for
+ * @return Novo alokovany uzol AST_STMT_FOR, pri jednoriadkovom tele a bodkociarke s nasledujucimi prikazmi
+ */
+static AstStmt *parse_for(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_FOR, p->current.line);
+    advance(p); // for
+
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidla 68L: viacriadkova hlavicka, generator a kazda straz na vlastnom riadku, konci EOL
+        expect(p, TOKEN_BLOCK_BEG);
+        parse_generator(p, stmt);
+        expect(p, TOKEN_EOL);
+        stmt->as.for_stmt.guards = parse_guards(p, true);
+        expect(p, TOKEN_BLOCK_END);
+    } 
+
+    else {
+        // Pravidla 67: jednoriadkova hlavicka
+        parse_generator(p, stmt);
+        stmt->as.for_stmt.guards = parse_guards(p, false);
+    }
+    expect(p, TOKEN_KW_DO);
+
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidla 78: viacriadkove telo cyklu
+        stmt->as.for_stmt.body = parse_block(p);
+    } else {
+        // Pravidla 79: jednoriadkove telo cyklu
+        stmt->as.for_stmt.body = parse_inline_stmt(p);
+        stmt->next = parse_line_rest(p); // dalsie prikazy na tom istom riadku
+    }
+
     return stmt;
 }
 

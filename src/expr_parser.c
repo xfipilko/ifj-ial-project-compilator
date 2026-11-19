@@ -5,10 +5,711 @@
  */
 
 #include "expr_parser.h"
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdlib.h>
 
+// ====================================================================================================
+// Precedencne symboly a tabulka (PSA)
+// ====================================================================================================
+
+// Precedencne symboly
+typedef enum {
+    PSA_UNARY,  /* unarne +, -    priorita 1, prava asociativita */
+    PSA_MUL,    /* *, /           priorita 2, lava asociativita  */
+    PSA_ADD,    /* +, -           priorita 3, lava asoc  */
+    PSA_REL,    /* <, <=, >, >=   priorita 4, bez */
+    PSA_EQ,     /* ==, !=         priorita 5, bez  */
+    PSA_LPAREN, /* (                                            */
+    PSA_RPAREN, /* )                                            */
+    PSA_ID,     /* i: identifikator, literal, volanie f(...)    */
+    PSA_END,    /* $: dno zasobnika*/
+    PSA_COUNT
+} PsaSymbol;
+
+// Precedencne relacie
+typedef enum {
+    PREC_ERR = 0, /* zla kombinacia -> syntakticka chyba 2 */
+    PREC_SHIFT,   /* < : posun vstupneho terminala na zasobnik   */
+    PREC_REDUCE,  /* > : redukcia handle na zasobniku na E        */
+    PREC_EQUAL    /* = : parovanie zatvoriek '(' a ')'            */
+} PrecRelation;
+
+// =====================================================================================================
+// Makra pre tabulku
+#define SH PREC_SHIFT
+#define RD PREC_REDUCE
+#define EQ PREC_EQUAL
+#define __ PREC_ERR
+
+/*
+ * Precedencna tabulka:
+ *                      riadok = najvrchnejsi terminal na zasobniku
+ *                      stlpec = aktualny vstupny terminal
+ */
+static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
+    /*                  u+/-    * /    + -      rel     eq       (       )      i        $  */
+    /* u+/- */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* * /  */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* + -  */ {SH, SH, RD, RD, RD, SH, RD, SH, RD},
+    /* rel  */ {SH, SH, SH, __, RD, SH, RD, SH, RD},
+    /* eq   */ {SH, SH, SH, SH, __, SH, RD, SH, RD},
+    /* (    */ {SH, SH, SH, SH, SH, SH, EQ, SH, __},
+    /* )    */ {__, RD, RD, RD, RD, __, RD, __, RD},
+    /* i    */ {__, RD, RD, RD, RD, __, RD, __, RD},
+    /* $    */ {SH, SH, SH, SH, SH, SH, __, SH, __},
+};
+
+#undef SH
+#undef RD
+#undef EQ
+#undef __
+// ====================================================================================================
+
+// ====================================================================================================
+// Mapovanie tokenov na symboly precedencnej tabulky
+// ====================================================================================================
+
+static bool is_expr_end(TokenType type) {
+    switch (type) {
+    case TOKEN_EOF:
+    case TOKEN_EOL:
+    case TOKEN_BLOCK_END:
+    case TOKEN_SEMICOLON:
+    case TOKEN_COMMA:
+    case TOKEN_ASSIGN:
+    case TOKEN_KW_THEN:
+    case TOKEN_KW_DO:
+    case TOKEN_KW_ELSE:
+    case TOKEN_KW_VAL:
+    case TOKEN_KW_VAR:
+    case TOKEN_KW_RETURN:
+    case TOKEN_KW_WHILE:
+    case TOKEN_KW_DEF:
+    case TOKEN_KW_FOR:
+    case TOKEN_KW_EXTENS:
+    case TOKEN_KW_CLASS:
+    case TOKEN_KW_TYPE:
+    case TOKEN_KW_MATCH:
+    case TOKEN_KW_CASE:
+    case TOKEN_KW_IMPORT:
+    case TOKEN_AT_MAIN:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// ====================================================================================================
+// Implementacia precedencnej syntaktickej analyzy vyrazu
+// ====================================================================================================
+/**
+ * @brief Namapuje aktualny token zo scannera na symbol precedencnej tabulky
+ *
+ * @param token          Aktualny token.
+ * @param expect_operand True, ak je na zaciatku vyrazu, po '(' alebo po operatore
+ *                       (sluzi rozlisuje unarne +/- od binarneho +/-).
+ *
+ * @param paren_depth    Aktualny pocet otvorenych zatvoriek '(' vnutri vyrazu
+ * @param output_symbol        Vystupny PSA symbol.
+ *
+ * @return True pri platnom mapovani (vratane ukoncovacov -> PSA_END)
+ *         False ak token vobec nepatri do vyrazu (syntakticka chyba)
+ */
+static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_depth,
+                             PsaSymbol *output_symbol) {
+    // Prazdny token alebo prazdny ukazovatel vrati false
+    if (token == NULL || output_symbol == NULL) {
+        return false;
+    }
+
+    // Vrati $ ak je token ukoncovac
+    if (is_expr_end(token->type)) {
+        *output_symbol = PSA_END;
+        return true;
+    }
+
+    // Ostatne mapovanie
+    switch (token->type) {
+    case TOKEN_IDENTIFIER:
+    case TOKEN_INT_LIT:
+    case TOKEN_DOUBLE_LIT:
+    case TOKEN_STRING_LIT:
+        *output_symbol = PSA_ID;
+        return true;
+
+    // +/- unarne alebo binarne, zalezi od expect_operand
+    case TOKEN_PLUS:
+    case TOKEN_MINUS:
+        *output_symbol = expect_operand ? PSA_UNARY : PSA_ADD;
+        return true;
+
+    case TOKEN_MUL:
+    case TOKEN_DIV:
+        *output_symbol = PSA_MUL;
+        return true;
+
+    case TOKEN_LT:
+    case TOKEN_LTE:
+    case TOKEN_GT:
+    case TOKEN_GTE:
+        *output_symbol = PSA_REL;
+        return true;
+
+    case TOKEN_EQ:
+    case TOKEN_NEQ:
+        *output_symbol = PSA_EQ;
+        return true;
+
+    case TOKEN_LPAREN:
+        *output_symbol = PSA_LPAREN;
+        return true;
+
+    case TOKEN_RPAREN:
+        /* ')' mimo zatvoriek vyrazu patri parseru. */
+        *output_symbol = (paren_depth > 0) ? PSA_RPAREN : PSA_END;
+        return true;
+
+    default:
+        return false;
+    }
+}
+
+// ====================================================================================================
+// Dvojstopovy zasobnik pre precedencnu analyzu (syntakticka + semanticka stopa AST)
+// ====================================================================================================
+
+#define PSA_STACK_INIT_CAP 64
+
+typedef enum {
+    STACK_TERM,    // terminal zo vstupu (PSA_ID, operator, '(', ')', '$')
+    STACK_NONTERM, // neterminal E s hotovym podstromom AstExpr *
+    STACK_MARK     // znacka zaciatku handle '<'
+} StackKind;
+
+typedef struct {
+    StackKind kind;
+    PsaSymbol symbol; /* platne pre STACK_TERM */
+    AstOp op;         /* platne pre operatory (unarne aj binarne) */
+    int line;         /* cislo riadku tokenu */
+    AstExpr *expr;    /* platne pre STACK_NONTERM (a docasne pre PSA_ID) */
+} PsaItem;
+
+typedef struct {
+    PsaItem *items;
+    size_t size;
+    size_t capacity;
+} PsaStack;
+
+// ====================================================================================================
+// Pomocne funkcie pre zasobnik
+// ====================================================================================================
+
+// Uvolni ciastocne vytvoreny podstrom AST pri syntaktickej alebo lexikalnej chybe
+static void free_expr_partial(AstExpr *expr) {
+
+    // Kontrola vstupneho ukazovatela
+    if (expr == NULL) {
+        return;
+    }
+
+    // Uvolni podstromy a ich polozky rekurzivne podla typu uzla
+    switch (expr->kind) {
+    case AST_EXPR_STRING:
+        free(expr->as.str_val);
+        break;
+    case AST_EXPR_ID:
+        free(expr->as.name);
+        break;
+    case AST_EXPR_UNARY:
+        free_expr_partial(expr->as.unary.operand);
+        break;
+    case AST_EXPR_BINARY:
+        free_expr_partial(expr->as.binary.left);
+        free_expr_partial(expr->as.binary.right);
+        break;
+    case AST_EXPR_CALL:
+        free(expr->as.call.name);
+        for (AstExpr *arg = expr->as.call.args; arg != NULL;) {
+            AstExpr *next = arg->next;
+            free_expr_partial(arg);
+            arg = next;
+        }
+        break;
+    case AST_EXPR_MEMBER:
+        free_expr_partial(expr->as.member.object);
+        free(expr->as.member.member_name);
+        break;
+    default:
+        break;
+    }
+    // Uvolni samotny uzol
+    free(expr);
+}
+
+// Uvolni zasobnik a jeho polia (samotne AST uzly ponecha pre volajuceho)
+static void stack_free(PsaStack *stack) {
+    if (stack == NULL) {
+        return;
+    }
+    free(stack->items);
+    stack->items = NULL;
+    stack->size = 0;
+    stack->capacity = 0;
+}
+
+// Uvolni zasobnik vratane vsetkych rozpracovanych uzlov AST (pri chybe pred error_exit)
+static void stack_free_with_ast(PsaStack *stack) {
+    if (stack == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < stack->size; i++) {
+        free_expr_partial(stack->items[i].expr);
+    }
+    stack_free(stack);
+}
+
+// Inicializuje zasobnik s prazdnou polozkou
+static void stack_init(PsaStack *stack) {
+    stack->items = malloc(PSA_STACK_INIT_CAP * sizeof(PsaItem));
+    if (stack->items == NULL) {
+        error_exit(ERR_INTERNAL, "Memory allocation failed for PSA stack");
+    }
+    stack->size = 0;
+    stack->capacity = PSA_STACK_INIT_CAP;
+}
+
+// Zabezpeci dostatocnu kapacitu zasobnika, pripadne zdvojnasobi
+static void stack_ensure_capacity(PsaStack *stack) {
+    if (stack->size < stack->capacity) {
+        return;
+    }
+    size_t new_cap = stack->capacity * 2;
+    PsaItem *new_items = realloc(stack->items, new_cap * sizeof(PsaItem));
+    if (new_items == NULL) {
+        stack_free_with_ast(stack);
+        error_exit(ERR_INTERNAL, "Memory reallocation failed for PSA stack");
+    }
+    stack->items = new_items;
+    stack->capacity = new_cap;
+}
+
+// Prida polozku na vrchol zasobnika
+static void stack_push(PsaStack *stack, PsaItem item) {
+    stack_ensure_capacity(stack);
+    stack->items[stack->size++] = item;
+}
+
+// Vlozi polozku na zasobnik na index (posunie ostatne doprava)
+static void stack_insert_at(PsaStack *stack, size_t index, PsaItem item) {
+    stack_ensure_capacity(stack);
+    for (size_t i = stack->size; i > index; i--) {
+        stack->items[i] = stack->items[i - 1];
+    }
+    stack->items[index] = item;
+    stack->size++;
+}
+
+// Zisti index najvrchnejsieho terminalu na zasobniku (vracia 0 ak nie je)
+static size_t stack_top_terminal_index(const PsaStack *stack) {
+    for (size_t i = stack->size; i > 0; i--) {
+        if (stack->items[i - 1].kind == STACK_TERM) {
+            return i - 1;
+        }
+    }
+    return 0;
+}
+
+// ====================================================================================================
+// Pomocne funkcie pre posun tokenov, volania funkcii a tvorbu uzlov AST
+// ====================================================================================================
+
+// Posunie sa na dalsi token zo scannera a uvolni predchadzajuci token
+static void advance_token(Token *current_token, PsaStack *stack) {
+    // Uvolni predchadzajuci token
+    token_free(current_token);
+    // Ziska dalsi token zo scannera
+    int result = scanner_get_next_token(current_token);
+    if (result != ERR_OK) {
+        stack_free_with_ast(stack);
+        error_exit(result, "Reading of the next token failed");
+    }
+}
+
+// Skontroluje, ci je dalsi token '(' ale nevezme ho
+static bool next_is_lparen(PsaStack *stack) {
+    Token next;
+    int result = scanner_peek_token(&next);
+    // Kontrola citania
+    if (result != ERR_OK) {
+        stack_free_with_ast(stack);
+        error_exit(result, "Reading of the next token failed");
+    }
+    // Kontrola ci je '('
+    bool is_lparen = (next.type == TOKEN_LPAREN);
+    token_free(&next);
+    return is_lparen;
+}
+
+// Kontrola ci je symbol binarny operator (pre redukciu)
+static bool is_binary_psa(PsaSymbol symbol) {
+    return symbol == PSA_MUL || symbol == PSA_ADD || symbol == PSA_REL || symbol == PSA_EQ;
+}
+
+// =====================================================================================================
+// Prevod tokenu na AST operaciu (unarna alebo binarna)
+// =====================================================================================================
+static AstOp token_to_ast(TokenType type, bool is_unary) {
+    if (is_unary) {
+        return (type == TOKEN_MINUS) ? AST_OP_NEG : AST_OP_POS;
+    }
+
+    // Podla typu tokenu vrati prislusnu binarnu AST operaciu
+    switch (type) {
+    case TOKEN_PLUS:
+        return AST_OP_ADD;
+    case TOKEN_MINUS:
+        return AST_OP_SUB;
+    case TOKEN_MUL:
+        return AST_OP_MUL;
+    case TOKEN_DIV:
+        return AST_OP_DIV;
+    case TOKEN_LT:
+        return AST_OP_LT;
+    case TOKEN_LTE:
+        return AST_OP_LTE;
+    case TOKEN_GT:
+        return AST_OP_GT;
+    case TOKEN_GTE:
+        return AST_OP_GTE;
+    case TOKEN_EQ:
+        return AST_OP_EQ;
+    case TOKEN_NEQ:
+        return AST_OP_NEQ;
+        // Uprava: Poistka pre neocakavany typ tokenu aby sa chyba zachytila
+    default:
+        error_exit(ERR_INTERNAL, "Unexpected operator token in token_to_ast");
+        return AST_OP_ADD;
+    }
+}
+
+// Vytvori uzol AST pre literal alebo identifikator
+static AstExpr *create_ast_node(const Token *token) {
+    AstExpr *expr = NULL;
+
+    switch (token->type) {
+        // int/long
+    case TOKEN_INT_LIT:
+        expr = ast_expr_new(AST_EXPR_INT, token->line);
+        expr->as.int_val = (int)token->value.long_val;
+        return expr;
+        // double
+    case TOKEN_DOUBLE_LIT:
+        expr = ast_expr_new(AST_EXPR_DOUBLE, token->line);
+        expr->as.double_val = token->value.double_val;
+        return expr;
+        // string
+    case TOKEN_STRING_LIT:
+        expr = ast_expr_new(AST_EXPR_STRING, token->line);
+        expr->as.str_val = ast_strdup(token->value.str_val);
+        return expr;
+        // identifier
+    case TOKEN_IDENTIFIER:
+        expr = ast_expr_new(AST_EXPR_ID, token->line);
+        expr->as.name = ast_strdup(token->value.str_val);
+        return expr;
+        // default
+    default:
+        error_exit(ERR_INTERNAL, "Unexpected token type in create_ast_node");
+        return NULL;
+    }
+}
+
+// ====================================================================================================
+// Posun, Literal, Identifikator, Volanie funkcie
+// ====================================================================================================
+
+// Spracuje volanie funkcie id(arg1, arg2, ...) do uzla AST_EXPR_CALL
+// Vstup: v current_token je identifikator, za ktorym nasleduje '('
+// Vystup: v current_token ostane prvy token za uzatvaracou zatvorkou ')'
+
+static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
+
+    // Ulozi riadok a skopiruje nazov volanej funkcie pred posunom tokenu
+    int line = current_token->line;
+    char *func_name = ast_strdup(current_token->value.str_val);
+
+    // Spotrebuje identifikator funkcie a otvaraciu zatvorku '('
+    advance_token(current_token, stack);
+    advance_token(current_token, stack);
+
+    // Zoznam argumentov volania (zretazeny cez arg->next)
+    AstExpr *args_head = NULL;
+    AstExpr *args_tail = NULL;
+
+    // Ak za '(' hned nie je ')', postupne nacita vsetky argumenty
+    if (current_token->type != TOKEN_RPAREN) {
+
+        //==================================================
+        // Nekonecny cyklus cez argumenty, skonci pri ')' alebo chybou
+        while (true) {
+
+            // Rekurzivne sparsuje jeden argument ako samostatny vyraz (zastavi sa na ',' alebo ')')
+            AstExpr *arg = parse_expression(current_token);
+            arg->next = NULL;
+
+            // Pripoji novy argument na koniec zretazeneho zoznamu
+            /* Po oprave kontroluje args_tail miesto args_head len pre cppcheck, pretoze vyhadzoval warning
+            kvoli dereferencii NULL */
+
+            if (args_tail == NULL) {
+                args_head = arg;
+            } else {
+                args_tail->next = arg;
+            }
+            args_tail = arg;
+
+            // Rozhodne podla oddelovaca za argumentom: bud ',' (dalsi arg) alebo ')' (koniec volania)
+            if (current_token->type == TOKEN_COMMA) {
+                // Spotrebuje ',' a overi, ci po nej nenasleduje uzatvaracia ')'
+                advance_token(current_token, stack);
+                if (current_token->type == TOKEN_RPAREN) {
+                    // TODO: po pridani Token.newline_before odmietnut koncovu ciarku bez EOL
+                    break;
+                }
+            } else if (current_token->type == TOKEN_RPAREN) {
+                // Vsetky argumenty su nacitane, vyskoci z cyklu
+                break;
+            } else {
+                // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
+                free(func_name);
+                for (AstExpr *a = args_head; a != NULL;) {
+                    AstExpr *next = a->next;
+                    free_expr_partial(a);
+                    a = next;
+                }
+                stack_free_with_ast(stack);
+                error_exit(ERR_SYNTAX, "Expected ',' or ')' in function call arguments");
+            }
+        }
+        //==================================================
+    }
+
+    // Spotrebuje uzatvaraciu zatvorku ')' volania funkcie
+    advance_token(current_token, stack);
+
+    // Vytvori uzol volania AST_EXPR_CALL s menom funkcie a zoznamom argumentov
+    AstExpr *call = ast_expr_new(AST_EXPR_CALL, line);
+    call->as.call.name = func_name;
+    call->as.call.args = args_head;
+    return call;
+}
+
+// ====================================================================================================
+// Priprava polozky pri posune (shift): vytvori STACK_TERM zo vstupneho tokenu a posunie vstup
+// ====================================================================================================
+// Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5) + ani (
+static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
+
+    // Pripravi cistu polozku typu STACK_TERM pre dany PSA symbol a riadok
+    PsaItem item = {0};
+    item.kind = STACK_TERM;
+    item.symbol = input_sym;
+    item.line = current_token->line;
+
+    //==================================================
+    // Ak ide o operand (i): bud volanie funkcie id(...), alebo jednoduchy literal/identifikator
+    if (input_sym == PSA_ID) {
+
+        // Ak je to identifikator nasledovany '(', spracuje cele volanie a posunie sa za ')'
+        if (current_token->type == TOKEN_IDENTIFIER && next_is_lparen(stack)) {
+            item.expr = parse_function_call(current_token, stack);
+        } else {
+            // Inak vytvori list AST (cislo, retazec, premenna) a spotrebuje dany token
+            item.expr = create_ast_node(current_token);
+            advance_token(current_token, stack);
+        }
+        return item;
+    }
+    //==================================================
+
+    // Pre operatory (vsetko okrem '(') si zapamata presnu operaciu AstOp (napr. + vs -, u+ vs u-)
+    if (input_sym != PSA_LPAREN) {
+        item.op = token_to_ast(current_token->type, input_sym == PSA_UNARY);
+    }
+
+    // Spotrebuje operator alebo '(' a posunie vstup na dalsi token
+    advance_token(current_token, stack);
+    return item;
+}
+
+// ====================================================================================================
+// Redukcia a stavba AST stromu
+// ====================================================================================================
+
+// Najde najvrchnejsiu znacku '<' a zredukuje handle nad nou na neterminal E (s uzlom AST)
+static void reduce_handle(PsaStack *stack) {
+
+    // Hlada zvrchu zasobnika prvu znacku STACK_MARK ('<'), kde zacina aktualny handle
+    size_t mark_idx = 0;
+    bool found_mark = false;
+    for (size_t i = stack->size; i > 0; i--) {
+        if (stack->items[i - 1].kind == STACK_MARK) {
+            mark_idx = i - 1;
+            found_mark = true;
+            break;
+        }
+    }
+
+    // Ak znacka '<' chyba, na zasobniku je neplatna postupnost -> syntakticka chyba 2
+    if (!found_mark) {
+        stack_free_with_ast(stack);
+        error_exit(ERR_SYNTAX, "Syntax error in expression (missing handle marker)");
+    }
+
+    // Urci zaciatok a dlzku handle (casti zasobnika nad znackou '<')
+    size_t handle_start = mark_idx + 1;
+    size_t handle_len = stack->size - handle_start;
+    const PsaItem *h = &stack->items[handle_start];
+    AstExpr *reduced_expr = NULL;
+
+    // GRAMATIKA PRE REDUKCIU (pravidla vyrazu E):
+    //==================================================
+    // Porovna handle s pravidlami gramatiky (dlzka 1, 2 alebo 3) a vytvori prislusny uzol AST
+    if (handle_len == 1 && h[0].kind == STACK_TERM && h[0].symbol == PSA_ID) {
+
+        // Pravidlo E -> i: preberie uz vytvoreny listovy uzol alebo uzol volania funkcie
+        reduced_expr = h[0].expr;
+    } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_UNARY &&
+               h[1].kind == STACK_NONTERM) {
+
+        // Pravidlo E -> u+ E | u- E: obali operand unarnym uzlom AST_EXPR_UNARY
+        reduced_expr = ast_expr_new(AST_EXPR_UNARY, h[0].line);
+        reduced_expr->as.unary.op = h[0].op;
+        reduced_expr->as.unary.operand = h[1].expr;
+    } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
+               h[1].kind == STACK_TERM && h[1].symbol == PSA_RPAREN) {
+
+        // Pravidlo E -> ( ): prazdne zatvorky su v IFJ26 literal typu Unit
+        reduced_expr = ast_expr_new(AST_EXPR_UNIT, h[0].line);
+    } else if (handle_len == 3 && h[0].kind == STACK_TERM && h[0].symbol == PSA_LPAREN &&
+               h[1].kind == STACK_NONTERM && h[2].kind == STACK_TERM && h[2].symbol == PSA_RPAREN) {
+
+        // Pravidlo E -> ( E ): zatvorky iba zrusia obal a zachovaju vnutorny podstrom E
+        reduced_expr = h[1].expr;
+    } else if (handle_len == 3 && h[0].kind == STACK_NONTERM && h[1].kind == STACK_TERM &&
+               is_binary_psa(h[1].symbol) && h[2].kind == STACK_NONTERM) {
+
+        // Pravidlo E -> E op E: spoji lavy a pravy podstrom do uzla AST_EXPR_BINARY
+        reduced_expr = ast_expr_new(AST_EXPR_BINARY, h[1].line);
+        reduced_expr->as.binary.op = h[1].op;
+        reduced_expr->as.binary.left = h[0].expr;
+        reduced_expr->as.binary.right = h[2].expr;
+    } else {
+
+        // Ziadne pravidlo nesedi (napr. chyba pravy operand pri "1 +") -> syntakticka chyba 2
+        stack_free_with_ast(stack);
+        error_exit(ERR_SYNTAX, "Invalid expression syntax during reduction");
+    }
+    //==================================================
+
+    // Odstrani zo zasobnika '<' aj cely spracovany handle a nahradi ich jedinym neterminalom E
+    stack->size = mark_idx;
+    PsaItem nonterm = {0};
+    nonterm.kind = STACK_NONTERM;
+    nonterm.expr = reduced_expr;
+    stack_push(stack, nonterm);
+}
+
+// ====================================================================================================
+// Implementacia precedencnej syntaktickej analyzy vyrazu (Hlavny PSA loop)
+// ====================================================================================================
 AstExpr *parse_expression(Token *current_token) {
-    (void)current_token;
-    error_exit(ERR_INTERNAL, "parse_expression is not implemented yet");
-    return NULL;
+
+    // Bezpecnostna kontrola vstupneho ukazovatela na token
+    if (current_token == NULL) {
+        error_exit(ERR_INTERNAL, "parse_expression called with NULL current_token");
+    }
+
+    // Inicializacia prazdneho dvojstopoveho zasobnika a vlozenie dna '$' (PSA_END)
+    PsaStack stack = {0};
+    stack_init(&stack);
+
+    PsaItem end_marker = {0};
+    end_marker.kind = STACK_TERM;
+    end_marker.symbol = PSA_END;
+    stack_push(&stack, end_marker);
+
+    // expect_operand rozlisuje unarne +/- od binarneho +/-; paren_depth pocita vnutorne zatvorky '('
+    bool expect_operand = true;
+    int paren_depth = 0;
+
+    //==================================================
+    // Hlavny cyklus PSA: opakuje kroky shift/reduce/equal, kym sa cely vyraz nezredukuje na [ '$', E ]
+    //==================================================
+    while (true) {
+
+        // Prevedie aktualny vstupny token na symbol precedencnej tabulky (vratane ukoncovacov -> PSA_END)
+        PsaSymbol input_sym = PSA_END;
+        if (!map_token_to_psa(current_token, expect_operand, paren_depth, &input_sym)) {
+            stack_free_with_ast(&stack);
+            error_exit(ERR_SYNTAX, "Unexpected token in expression");
+        }
+
+        // Najde najvrchnejsi terminal na zasobniku (ignoruje neterminaly E nad nim)
+        size_t top_term_idx = stack_top_terminal_index(&stack);
+        PsaSymbol top_term = stack.items[top_term_idx].symbol;
+
+        // Podmienka uspesneho konca: na zasobniku ostalo len [ '$', E ] a na vstupe je ukoncovac '$'
+        // Ukoncovaci token sa NEPOSUVA, zostava v *current_token pre hlavny parser
+        if (top_term == PSA_END && input_sym == PSA_END && stack.size == 2 &&
+            stack.items[1].kind == STACK_NONTERM) {
+            AstExpr *result = stack.items[1].expr;
+            stack_free(&stack);
+            return result;
+        }
+
+        // Vyhlada v precedencnej tabulke akciu medzi terminalom na zasobniku a aktualnym vstupom
+        PrecRelation rel = prec_table[top_term][input_sym];
+
+        if (rel == PREC_ERR) {
+            // Zakazana kombinacia v tabulke (napr. prazdny vyraz, "a < b < c", "a b") -> chyba 2
+            stack_free_with_ast(&stack);
+            error_exit(ERR_SYNTAX, "Invalid or empty expression");
+
+        } else if (rel == PREC_SHIFT) {
+            // POSUN ('<'): oznacime zaciatok handle '<' priamo za najvrchnejsi terminal na zasobniku
+            PsaItem mark = {0};
+            mark.kind = STACK_MARK;
+            stack_insert_at(&stack, top_term_idx + 1, mark);
+
+            // Vezmeme vstupny token (alebo cele volanie funkcie), dame ho na zasobnik a posunieme vstup
+            PsaItem shifted = read_shift_item(current_token, input_sym, &stack);
+            stack_push(&stack, shifted);
+
+            // Aktualizujeme stav zatvoriek a ocakavania operandu pre dalsi token zo vstupu
+            if (input_sym == PSA_LPAREN) {
+                paren_depth++;
+            }
+            expect_operand = (input_sym != PSA_ID);
+
+        } else if (rel == PREC_EQUAL) {
+            // PAROVANIE ('='): '(' a ')' sa sparuju bez '<' a zatvorka ')' sa prida na zasobnik
+            PsaItem rparen = {0};
+            rparen.kind = STACK_TERM;
+            rparen.symbol = PSA_RPAREN;
+            rparen.line = current_token->line;
+            stack_push(&stack, rparen);
+
+            // Uzavreli sme jednu zatvorku: znizi sa hlbka, po ')' cakame operator a posunieme vstup
+            paren_depth--;
+            expect_operand = false;
+            advance_token(current_token, &stack);
+
+        } else {
+            // REDUKCIA ('>'): zredukuje handle nad poslednym '<' na neterminal E (vstupny token ostava stat)
+            reduce_handle(&stack);
+        }
+    }
+    //==================================================
 }

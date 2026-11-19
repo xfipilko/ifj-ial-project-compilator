@@ -120,7 +120,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 | 18 | `<ret_type> → : <type>` | Funkcia má explicitne uvedený návratový typ. |
 | 19 | `<ret_type> → ε` | Návratový typ nie je uvedený (`AST_TYPE_NONE`). |
 
-*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`.
+*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`. Vnútri zátvoriek však scanner koniec riadku nevydáva (sekcia 2, bod 5), preto súčasná implementácia prijme koncovú čiarku pred `)` vždy. Prísnejšia kontrola vyžaduje, aby scanner pri tokene oznámil, či mu predchádzal koniec riadku.
 
 ### 4.3 Telo funkcie a bloky príkazov
 
@@ -297,14 +297,88 @@ Množiny $\text{Predict}$:
 
 ### 7.3 Rozšírenie `EXTKW`
 
-| Č. | Pravidlo | Význam |
-| :-: | :--- | :--- |
-| 51 | `<top_list> → <extension> <top_list>` | Blok `extension` na najvyššej úrovni programu. |
-| 52 | `<extension> → extension ( <param> ) eol indent <method> <methods> dedent` | Definícia rozširujúcich metód pre daný typ parametra. |
-| 53 | `<methods> → <method> <methods>` | Ďalšia metóda v bloku `extension`. |
-| 54 | `<methods> → ε` | Koniec bloku metód. |
-| 55 | `<method> → def id <param_lists> <ret_type> = <func_body>` | Definícia jednej rozširujúcej metódy. |
+| Č.  | Pravidlo                                                                    | Význam                                                 |
+| :-: | :---                                                                        | :---                                                   |
+| 51  | `<top_list> → <extension> <top_list>`                                       | Blok `extension` na najvyššej úrovni programu.         |
+| 52  | `<extension> → extension ( <param> ) eol indent <method> <methods> dedent`  | Definícia rozširujúcich metód pre daný typ parametra.  |
+| 53  | `<methods> → <method> <methods>`                                            | Ďalšia metóda v bloku `extension`.                     |
+| 54  | `<methods> → ε`                                                             | Koniec bloku metód.                                    |
+| 55  | `<method> → def id <param_lists> <ret_type> = <func_body>`                  | Definícia jednej rozširujúcej metódy. |
 
 Množiny $\text{Predict}$:
 * $\text{Predict}(51) = \{ \text{extension} \}$, $\text{Predict}(52) = \{ \text{extension} \}$
 * $\text{Predict}(53) = \{ \text{def} \}$, $\text{Predict}(54) = \{ \text{dedent} \}$, $\text{Predict}(55) = \{ \text{def} \}$
+
+
+---
+
+# TODO: Naformatovat sekciu
+
+### 7.4 Rozšírenie `CONTROL`
+
+<!-- K74
+Pravidla 60, 61 a 79 pouzivaju <line_rest> (pravidla 28, 29) namiesto holeho eol.
+Dovod: jednoriadkove telo je jediny prikaz a bodkociarka ukoncuje cely if (alebo for).
+Zdroj: forum IFJ, diskusia 8 "Jednorádková těla v rozšíření CONTROL" (discuss.php?d=7956),
+odpoved 4.1, Ondryas Ondrej, 7. 11. 2026, 17.44:
+"Ne, protože středník v tomto případě ukončuje celý blok if. [...] if 2 > 3 then print("a"); print("b")
+vždy vypíše b, protože už to není součástí toho těla příkazu if. Kdybych v takovém případě pokračoval
+klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if už „skončil“."
+-->
+<!-- 60, 61, 62 su podovne 32, 33, 34 -->
+| C   | Pravidlo                                      | Vyznam                                                             |
+| :-: | :---                                          | :---                                                               |
+| 56  | `<if_stmt> -> if <expr> then <then part>`     | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)              |
+| 57  | `<then part> -> eol <block> <else part>`      | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44          |
+| 58  | `<then part> -> <inline_stmt> <then_tail>`    | `then` v jednom riadku                                             |
+| 59  | `<then_tail> -> else <else body>`             | za jednoriadkovym `then` nasleduje `else` na tom istom riadku      | 
+| 60  | `<then_tail> -> <line_rest>`                  | za jednoriadkovym `then` je koniec riadku alebo `;`, `else` nie je |
+| 61  | `<else_body> -> <inline_stmt>` <line_rest>    | jednoriadkovy `else`. tu sa spotrebuje `EOL`                       |
+| 62  | `<inline_stmt> -> return <ret_value>`         | Navrat funkcie v jednoriadkovej vetve                              |
+| 63  | `<inline_stmt> -> id = <expr>`                | Pripradenie v jednoriadkovej vete                                  |
+| 64  | `<inline_stmtm> -> <expr>`                    | Vyraz alebo volanie funcmie v jednoriadkovej vetve                 |
+| 65  | `<stmt_line> -> <for_stmt>`                   | Cyklus `for` ako prikaz (konci telom, `EOL` riesi pravidlo 79)     |
+| 66  | `<for_stmt> -> for <for_head> do <for_body>`  | Uzol `AST_STMT_FOR`                                                |
+| 67  | `<for_head> -> <generator> <guards>`          | Jednoriadkova hlavicke, guards na tom istom riadku                 |
+| 68  | `<for_head> → eol indent <generator> eol <guard_lines> dedent`  | Viacradkova hlavicka, generator a guards kazdy na svojom riadku          |
+| 69  | `<generator> → id <- <expr> <range_op> <expr> <opt_step>`       | Premenna zaciatok rozsahu, typ rozshoah horna hranica a volitelny krok   |
+| 70  | `<range_op> → to`                             | Horna hradnica je zahrnuta (`is_inclusive = true`)                 |
+| 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)                |
+| 72  | `<opt_step> → by <expr>`                      | Krok                                                               |
+| 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                    |
+| 74  | `<guards> -> if <expr> <guards>`              | guards v jednoriadkovej hlacike (moze byt viac)                    |
+| 75  | `<guards> -> ε`                               | koniec gaurds (dalej ide `do`)                                     |
+| 76  | `<guard_lines> -> if <expr> eol <guard_lines` | guards na vlastnom riadku vo viacradkovej hlavbicke                |
+| 77  | `<guard_lines> -> ε`                          | koniec guards (dalej `dedent`)                                     |
+| 78  | `<for_body> -> eol <block>`                   | blokova forma tela                                                 |
+| 79  | `<for_body> -> <inline_stmt> <line_rest>`     | jednoriadkove telo, koniec riadku alebo `;` sa spotrebuje          |
+| 80  | `<if_expr> -> if <expr> then <val_body> else <val_body>`        | `if` ako vyraz, `else` je povinne (`AST_EXPR_IF`)|
+| 81  | `<val_body> -> eol <block>`                   | vetva ako blok.                                                    |
+| 82  | `<val_body> -> <expr>`                        | vetva aji hidbita v jednom riadku. Tym je pokryte aj `else if`, lebo `<expr> moze byt znova `if` |
+| 83  | `<line_rest> -> ε`                            | prikaz s `if` na konci, kory skonci blokom: `eol` uz neni          |
+...
+
+<!-- TODO: sformatovat na ltex-->
+* Predict(56) = {if}
+* Predict(57) = {eol}
+* Predict(58) = First(⟨inline_stmt⟩)={return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
+* Predict(59) = {else}
+* Predict(60) = {;,eol}
+* Predict(61) = First(⟨inline_stmt⟩) (rovnako ako 58)
+* Predict(62) = {return}
+* Predict(63) = {id} ak nasleduje `=`
+* Predict(64) = {id,int_lit,double_lit,str_lit,(,-,+,true,false,!} pri id ak nenasleduje `=`
+* Predict(65) = {for}, Predict(66) = {for}
+* Predict(67) = {id}, Predict(68) = {eol}
+* Predict(69) = {id}
+* Predict(70) = {to}, Predict(71) = {until}, Predict(72) = {by}
+* Predict(73) = Follow(<opt_step>) = {if, do, eol}
+* Predict(74) = {if}, Predict(75) = {do}
+* Predict(76) = {if}, Predict(77) = {dedent}
+* Predict(78) = {eol}, Predict(79) = First(<inline_stmt>)
+* Predict(80) = {if}
+* Predict(81) = {eol}
+* Predict(82) = First(<expr>) = {id, int_lit, doubel_lit, str_lit, (, -, +, true, false, !, if}
+* Predict(83) = Follow(<stmt_line>) (zaciatky prkaz a `dedent`)
+
+Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`

@@ -4,12 +4,12 @@
  * Autor: Dominik Tatarko xtatard00
 */
 
-#ifndef HASHTABLE_H //include guard: zabrání dvojitému vloženiu
+#ifndef HASHTABLE_H // include guard: zabrání dvojitému vloženiu
 #define HASHTABLE_H
 
 /* ----------- Libraries --------------*/
-#include<stddef.h>
-#include<stdbool.h>
+#include <stdbool.h>
+#include <stddef.h>
 
 /* ----------- Data Stractures ---------------*/
 
@@ -32,7 +32,7 @@ Hash_Table *HT_Init(void);
  * @param data Pointer to the data being stored.
  * @return true if successfully inserted, false on failure or duplicate key (depending on policy).
  */
-bool HT_InsertItem(Hash_Table *table,const char *key, void *data);
+bool HT_InsertItem(Hash_Table *table, const char *key, void *data);
 
 /**
  * @brief Searches for a data item by its key in the hash table.
@@ -40,8 +40,7 @@ bool HT_InsertItem(Hash_Table *table,const char *key, void *data);
  * @param key String key to search for.
  * @return void* Pointer to the stored data, or NULL if the key is not found.
  */
-void * HT_FindItem(Hash_Table *table,const char *key);
-
+void *HT_FindItem(Hash_Table *table, const char *key);
 
 /**
  * @brief Removes an item from the hash table by its key.
@@ -49,7 +48,7 @@ void * HT_FindItem(Hash_Table *table,const char *key);
  * @param key String key of the item to remove.
  * @return true if successfully removed, false if the key was not found.
  */
-bool HT_DeleteItem(Hash_Table *table,const char *key);
+bool HT_DeleteItem(Hash_Table *table, const char *key);
 
 /**
  * @brief Frees the hash table; keys are not owned or freed by the table.

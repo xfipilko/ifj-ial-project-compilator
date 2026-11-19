@@ -1,0 +1,7 @@
+// Do volania funkcie sa neda priradit.
+import ifj26.*
+
+def f(x: Int): Int = x
+
+@main def run(): Unit =
+  f(1) = 2

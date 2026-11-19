@@ -171,6 +171,31 @@ static AstType sem_block_result_type(const AstStmt *block, AstType expected_retu
     return AST_TYPE_UNIT;
 }
 
+static bool sem_if_stmt_result_type(const AstStmt *if_stmt, AstType expected_ret, AstType *out_type) {
+    if (if_stmt == NULL || if_stmt->kind != AST_STMT_IF || if_stmt->as.if_stmt.then_block == NULL ||
+        if_stmt->as.if_stmt.else_block == NULL) {
+        return false;
+    }
+
+    AstType then_t = sem_block_result_type(if_stmt->as.if_stmt.then_block, expected_ret);
+    AstType else_t = sem_block_result_type(if_stmt->as.if_stmt.else_block, expected_ret);
+
+    if (then_t == AST_TYPE_NONE || else_t == AST_TYPE_NONE) {
+        return false;
+    }
+
+    if (then_t == else_t || sem_compatible(then_t, else_t)) {
+        *out_type = then_t;
+        return true;
+    }
+    if (sem_compatible(else_t, then_t)) {
+        *out_type = else_t;
+        return true;
+    }
+
+    return false;
+}
+
 static AstType semantic_check_if_expr(AstExpr *expr, SymTable *scope) {
     if (expr == NULL) {
         return AST_TYPE_NONE;
@@ -263,8 +288,12 @@ static int sem_check_body_result(AstType declared, const AstStmt *body, AstType 
         *result = declared;
         return 0;
     } else if (last->kind == AST_STMT_IF) {
-
-        if (declared != AST_TYPE_NONE || !sem_block_is_unit(last)) {
+        AstType if_res = AST_TYPE_NONE;
+        if (sem_if_stmt_result_type(last, declared, &if_res)) {
+            res = if_res;
+        } else if (declared == AST_TYPE_NONE && sem_block_is_unit(last)) {
+            res = AST_TYPE_UNIT;
+        } else {
             return ERR_SEM_TYPE_COMPATIBLE;
         }
     }

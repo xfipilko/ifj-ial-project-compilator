@@ -119,7 +119,9 @@ typedef enum {
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
     STATE_BLOCK_COMMENT_END,
-    STATE_BLOCK_COMMENT_AFTER_NL
+    STATE_BLOCK_COMMENT_AFTER_NL,
+    STATE_AND, // '&' -> '&'
+    STATE_OR   // '|' -> '|'
 } ScannerState;
 
 //==================================================
@@ -236,6 +238,12 @@ static TokenType get_keyword_type(DynamicString *str) {
         return TOKEN_KW_MATCH;
     if (str_cmp_kw(str, "type") == 0)
         return TOKEN_KW_TYPE;
+
+    // BOOLTHEN
+    if (str_cmp_kw(str, "false") == 0)
+        return TOKEN_KW_FALSE;
+    if (str_cmp_kw(str, "true") == 0)
+        return TOKEN_KW_TRUE;
 
     return TOKEN_IDENTIFIER;
 }
@@ -569,6 +577,16 @@ int scanner_get_next_token(Token *token) {
             // 7 Retazce a viacriadkove retazce
             if (lexeme == '"') {
                 state = STATE_STRING_START;
+                break;
+            }
+            //==================================================
+            // 8 BOOLTHEN (AND a OR)
+            if (lexeme == '&') {
+                state = STATE_AND;
+                break;
+            }
+            if (lexeme == '|') {
+                state = STATE_OR;
                 break;
             }
 
@@ -937,7 +955,11 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_NEQ;
                 return ERR_OK;
             }
-            return ERR_LEX; // ! bez = je lex chyba
+            // Aplikacia rozsirenia BOOLTHEN, ! uz nieje error ale NOT
+            ungetc(lexeme, source_file);
+            token->type = TOKEN_NOT;
+            return ERR_OK;
+            // return ERR_LEX; // ! bez = je lex chyba
 
         //==================================================
         case STATE_LESS_THAN:
@@ -1102,12 +1124,29 @@ int scanner_get_next_token(Token *token) {
             // Za blokovym komentarom nesmu byt na tom istom riadku ziadne dalsie tokeny
             return ERR_LEX;
 
+        //==================================================
+        // BOOLTHEN
+        //==================================================
+        // Stav pre operator AND (&&)
+        case STATE_AND:
+            if (lexeme == '&') {
+                token->type = TOKEN_AND; // &&
+                return ERR_OK;
+            }
+            return ERR_LEX;
+        // Stav pre operator OR (||)
+        case STATE_OR:
+            if (lexeme == '|') {
+                token->type = TOKEN_OR; // ||
+                return ERR_OK;
+            }
+            return ERR_LEX;
         default:
             return ERR_LEX; // Neznamy stav
+            //====================================================================================================
         }
     }
 }
-
 //====================================================================================================
 // Funkcia na nahliadnutie do dalsieho tokenu Lookahead, bez jeho odstranenia zo vstupu
 //====================================================================================================

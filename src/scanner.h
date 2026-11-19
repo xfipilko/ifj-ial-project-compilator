@@ -72,7 +72,14 @@ typedef enum {
     TOKEN_COMMA,     // ,
     TOKEN_SEMICOLON, // ;
     TOKEN_DOT,       // .
-    TOKEN_AT_MAIN    // @main
+    TOKEN_AT_MAIN,   // @main
+
+    // 6. BOOLTHEN
+    TOKEN_KW_TRUE,
+    TOKEN_KW_FALSE,
+    TOKEN_NOT,
+    TOKEN_AND,
+    TOKEN_OR
 } TokenType;
 
 // ====================================================================================================

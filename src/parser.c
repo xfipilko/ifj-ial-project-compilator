@@ -172,8 +172,6 @@ static void syntax_error(const Parser *p, const char *what) {
     error_exit(ERR_SYNTAX, message);
 }
 
-
-
 /**
  * @brief Uvolni aktualny token a nacita dalsi zo scannera
  * @param p Stav parsera
@@ -235,9 +233,8 @@ static void expect(Parser *p, TokenType type) {
  * @return True, ak aktualny token je identifikator s tymto textom
  */
 static bool check_word(const Parser *p, const char *word) {
-    return  check(p, TOKEN_IDENTIFIER)          && 
-            p->current.value.str_val != NULL    &&
-            strcmp(p->current.value.str_val, word) == 0;
+    return check(p, TOKEN_IDENTIFIER) && p->current.value.str_val != NULL &&
+           strcmp(p->current.value.str_val, word) == 0;
 }
 
 // AI pomoc: Pomocna funkcia na detekciu zaciatku vyrazu podla mnoziny First(expr).
@@ -412,11 +409,7 @@ static AstType parse_ret_type(Parser *p) {
  */
 static bool starts_line_expression(TokenType type) {
     // if ako vyraz na zaciatku riadku nie je povoleny
-    return  starts_expression(type) && 
-            type != TOKEN_MINUS && 
-            type != TOKEN_PLUS && 
-            type != TOKEN_KW_IF; 
-    
+    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS && type != TOKEN_KW_IF;
 }
 
 /**
@@ -745,7 +738,7 @@ static AstStmt *parse_for(Parser *p) {
         expect(p, TOKEN_EOL);
         stmt->as.for_stmt.guards = parse_guards(p, true);
         expect(p, TOKEN_BLOCK_END);
-    } 
+    }
 
     else {
         // Pravidla 67: jednoriadkova hlavicka
@@ -912,16 +905,6 @@ AstProgram *parser_parse(void) {
     return program;
 }
 
-
-
-
-
-
-
-
-
-
-
 /**
  * @brief Spracuje if ako vyraz (pravidlo 80: <if_expr> -> if <expr> then <val_body> else <val_body>)
  * @param p Stav parsera, aktualny token je if
@@ -935,7 +918,7 @@ static AstExpr *parse_if_value(Parser *p) {
     expect(p, TOKEN_KW_THEN);
 
     if_expr->as.if_expr.then_block = parse_val_body(p);
-    expect(p, TOKEN_KW_ELSE); //else je pri if-vyraze povinne (chyba syntakticka kod2)
+    expect(p, TOKEN_KW_ELSE); // else je pri if-vyraze povinne (chyba syntakticka kod2)
 
     if_expr->as.if_expr.else_block = parse_val_body(p);
     return if_expr;

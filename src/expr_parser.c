@@ -5,9 +5,11 @@
  */
 
 #include "expr_parser.h"
+#include "parser.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 
 // Precedencne symboly a tabulka (PSA)
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
@@ -72,6 +74,16 @@ static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
 
 // Mapovanie tokenov na symboly precedencnej tabulky
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+// CONTROL: Overi, ci je token kontextove klucove slovo cyklu for ('to', 'until', 'by')
+static bool is_for_separator(const Token *token) {
+    if (token == NULL || token->type != TOKEN_IDENTIFIER || token->value.str_val == NULL) {
+        return false;
+    }
+    const char *name = token->value.str_val;
+    return strcmp(name, "to") == 0 || strcmp(name, "until") == 0 || strcmp(name, "by") == 0;
+}
+
 static bool is_expr_end(TokenType type) {
     switch (type) {
     case TOKEN_EOF:
@@ -131,19 +143,31 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         return true;
     }
 
+    // CONTROL: za hotovym operandom ukoncia vyraz aj 'if' alebo 'to'/'until'/'by'
+    if (!expect_operand && (token->type == TOKEN_KW_IF || is_for_separator(token))) {
+        *output_symbol = PSA_END;
+        return true;
+    }
+
     // Ostatne mapovanie (SWITCH CASE)
     switch (token->type) {
     case TOKEN_IDENTIFIER:
     case TOKEN_INT_LIT:
     case TOKEN_DOUBLE_LIT:
     case TOKEN_STRING_LIT:
+
+    // CONTROL: 'if' na mieste operandu (expect_operand == true) je if-vyraz
+    //==================================================
+    case TOKEN_KW_IF:
+    //==================================================
+
     // BOOLTHEN literal true/false
     //==================================================
     case TOKEN_KW_TRUE:
     case TOKEN_KW_FALSE:
-        //==================================================
         *output_symbol = PSA_ID;
         return true;
+    //==================================================
 
     // +/- unarne alebo binarne, zalezi od expect_operand
     case TOKEN_PLUS:
@@ -266,6 +290,10 @@ static void free_expr_partial(AstExpr *expr) {
     case AST_EXPR_MEMBER:
         free_expr_partial(expr->as.member.object);
         free(expr->as.member.member_name);
+        break;
+    case AST_EXPR_IF:
+        // TODO: po pridani verejnej ast_expr_free v ast.h uvolnit cez nu aj then_block a else_block
+        free_expr_partial(expr->as.if_expr.cond);
         break;
     default:
         break;
@@ -476,6 +504,18 @@ static AstExpr *create_ast_node(const Token *token) {
 
 // Posun, Literal, Identifikator, Volanie funkcie
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+// Uvolni rozpracovane data volania funkcie a ukonci preklad syntaktickou chybou 2
+static void call_syntax_error(char *func_name, AstExpr *args_head, PsaStack *stack, const char *msg) {
+    free(func_name);
+    for (AstExpr *a = args_head; a != NULL;) {
+        AstExpr *next = a->next;
+        free_expr_partial(a);
+        a = next;
+    }
+    stack_free_with_ast(stack);
+    error_exit(ERR_SYNTAX, msg);
+}
+
 // Spracuje volanie funkcie id(arg1, arg2, ...) do uzla AST_EXPR_CALL
 // Vstup: v current_token je identifikator, za ktorym nasleduje '('
 // Vystup: v current_token ostane prvy token za uzatvaracou zatvorkou ')'
@@ -517,25 +557,22 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
 
             // Rozhodne podla oddelovaca za argumentom: bud ',' (dalsi arg) alebo ')' (koniec volania)
             if (current_token->type == TOKEN_COMMA) {
-                // Spotrebuje ',' a overi, ci po nej nenasleduje uzatvaracia ')'
+                // Spotrebuje ',' a pri koncovej ciarke pred ')' ju povoli iba po novom riadku
                 advance_token(current_token, stack);
                 if (current_token->type == TOKEN_RPAREN) {
-                    // TODO: po pridani Token.newline_before odmietnut koncovu ciarku bez EOL
-                    break;
+                    if (current_token->newline_before) {
+                        break;
+                    }
+                    call_syntax_error(func_name, args_head, stack,
+                                      "Trailing comma without newline before ')'");
                 }
             } else if (current_token->type == TOKEN_RPAREN) {
                 // Vsetky argumenty su nacitane, vyskoci z cyklu
                 break;
             } else {
                 // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
-                free(func_name);
-                for (AstExpr *a = args_head; a != NULL;) {
-                    AstExpr *next = a->next;
-                    free_expr_partial(a);
-                    a = next;
-                }
-                stack_free_with_ast(stack);
-                error_exit(ERR_SYNTAX, "Expected ',' or ')' in function call arguments");
+                call_syntax_error(func_name, args_head, stack,
+                                  "Expected ',' or ')' in function call arguments");
             }
         }
         //==================================================
@@ -564,11 +601,14 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
     item.line = current_token->line;
 
     //==================================================
-    // Ak ide o operand (i): bud volanie funkcie id(...), alebo jednoduchy literal/identifikator
+    // Ak ide o operand (i): if-vyraz, volanie funkcie id(...), alebo jednoduchy literal/identifikator
     if (input_sym == PSA_ID) {
 
-        // Ak je to identifikator nasledovany '(', spracuje cele volanie a posunie sa za ')'
-        if (current_token->type == TOKEN_IDENTIFIER && next_is_lparen(stack)) {
+        if (current_token->type == TOKEN_KW_IF) {
+            // CONTROL: spracuje if ... then ... else ako vyraz cez spatne volanie parsera
+            item.expr = parse_if_expr(current_token); // Parser funkcia
+        } else if (current_token->type == TOKEN_IDENTIFIER && next_is_lparen(stack)) {
+            // Ak je to identifikator nasledovany '(', spracuje cele volanie a posunie sa za ')'
             item.expr = parse_function_call(current_token, stack);
         } else {
             // Inak vytvori list AST (cislo, retazec, premenna) a spotrebuje dany token
@@ -752,7 +792,8 @@ AstExpr *parse_expression(Token *current_token) {
             advance_token(current_token, &stack);
 
         } else {
-            // REDUKCIA ('>'): zredukuje handle nad poslednym '<' na neterminal E (vstupny token ostava stat)
+            // REDUKCIA ('>'): zredukuje handle nad poslednym '<' na neterminal E (vstupny token ostava
+            // stat)
             reduce_handle(&stack);
         }
     }

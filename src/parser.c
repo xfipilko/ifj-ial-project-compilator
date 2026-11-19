@@ -156,6 +156,18 @@ static const char *token_name(TokenType type) {
         return "'.'";
     case TOKEN_AT_MAIN:
         return "'@main'";
+    case TOKEN_KW_TRUE:
+        return "'true'";
+    case TOKEN_KW_FALSE:
+        return "'false'";
+    case TOKEN_NOT:
+        return "'!'";
+    case TOKEN_AND:
+        return "'&&'";
+    case TOKEN_OR:
+        return "'||'";
+    case TOKEN_LARROW:
+        return "'<-'";
     }
     return "unknown token";
 }
@@ -257,6 +269,9 @@ static bool starts_expression(TokenType type) {
     case TOKEN_LPAREN:
     case TOKEN_MINUS:
     case TOKEN_PLUS:
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+    case TOKEN_NOT:
     case TOKEN_KW_IF: // if ako vyraz (if <expr> then <expr> else <expr>), vyraz moze zacit s if
         return true;
     default:
@@ -595,7 +610,7 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
 
     stmt->as.for_stmt.var_name = ast_strdup(p->current.value.str_val);
     advance(p);
-    expect(p, TOKEN_KW_IF); // TODO: token prepisat na `TOKEN_KW_LARROW` -> Momentalne neexistuje
+    expect(p, TOKEN_LARROW); // '<-'
     stmt->as.for_stmt.start_expr = parse_expr(p);
 
     // pravidla 70, 71L zahrna hornu hranicu, until nie
@@ -762,17 +777,23 @@ static AstStmt *parse_for(Parser *p) {
 /**
  * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
  * @param p Stav parsera, aktualny token je prvy token za blokom then
+ * @param if_stmt Prikaz if, ktoremu vetva patri (pri jednoriadkovom else sa nan zretazi zvysok riadku)
  * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
  */
-static AstStmt *parse_else(Parser *p) {
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt) {
     if (!accept(p, TOKEN_KW_ELSE)) {
         return NULL; // else je volitelne
     }
     if (check(p, TOKEN_KW_IF)) {
         return parse_if(p); // else if - vnoreny
     }
-    expect(p, TOKEN_EOL);
-    return parse_block(p);
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 45: else ako blok
+    }
+    // Pravidlo 61: jednoriadkovy else, koniec riadku alebo ; ukoncuje cely if
+    AstStmt *body = parse_inline_stmt(p);
+    if_stmt->next = parse_line_rest(p);
+    return body;
 }
 
 /**
@@ -806,7 +827,7 @@ static AstStmt *parse_if(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
         // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
         stmt->as.if_stmt.then_block = parse_block(p);
-        stmt->as.if_stmt.else_block = parse_else(p);
+        stmt->as.if_stmt.else_block = parse_else(p, stmt);
         return stmt;
     }
 
@@ -926,7 +947,6 @@ static AstExpr *parse_if_value(Parser *p) {
     return if_expr;
 }
 
-// TODO: Docasna implementacia
 AstExpr *parse_if_expr(Token *current_token) {
     Parser p;
     p.current = *current_token; // Vytvorenie lokalneho parsera s aktualnym tokenom

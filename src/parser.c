@@ -762,17 +762,23 @@ static AstStmt *parse_for(Parser *p) {
 /**
  * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
  * @param p Stav parsera, aktualny token je prvy token za blokom then
+ * @param if_stmt Prikaz if, ktoremu vetva patri (pri jednoriadkovom else sa nan zretazi zvysok riadku)
  * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
  */
-static AstStmt *parse_else(Parser *p) {
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt) {
     if (!accept(p, TOKEN_KW_ELSE)) {
         return NULL; // else je volitelne
     }
     if (check(p, TOKEN_KW_IF)) {
         return parse_if(p); // else if - vnoreny
     }
-    expect(p, TOKEN_EOL);
-    return parse_block(p);
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 45: else ako blok
+    }
+    // Pravidlo 61: jednoriadkovy else, koniec riadku alebo ; ukoncuje cely if
+    AstStmt *body = parse_inline_stmt(p);
+    if_stmt->next = parse_line_rest(p);
+    return body;
 }
 
 /**
@@ -806,7 +812,7 @@ static AstStmt *parse_if(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
         // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
         stmt->as.if_stmt.then_block = parse_block(p);
-        stmt->as.if_stmt.else_block = parse_else(p);
+                stmt->as.if_stmt.else_block = parse_else(p, stmt);
         return stmt;
     }
 

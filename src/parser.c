@@ -156,6 +156,18 @@ static const char *token_name(TokenType type) {
         return "'.'";
     case TOKEN_AT_MAIN:
         return "'@main'";
+    case TOKEN_KW_TRUE:
+        return "'true'";
+    case TOKEN_KW_FALSE:
+        return "'false'";
+    case TOKEN_NOT:
+        return "'!'";
+    case TOKEN_AND:
+        return "'&&'";
+    case TOKEN_OR:
+        return "'||'";
+    case TOKEN_LARROW:
+        return "'<-'";
     }
     return "unknown token";
 }
@@ -257,6 +269,9 @@ static bool starts_expression(TokenType type) {
     case TOKEN_LPAREN:
     case TOKEN_MINUS:
     case TOKEN_PLUS:
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+    case TOKEN_NOT:
     case TOKEN_KW_IF: // if ako vyraz (if <expr> then <expr> else <expr>), vyraz moze zacit s if
         return true;
     default:
@@ -931,7 +946,6 @@ static AstExpr *parse_if_value(Parser *p) {
     if_expr->as.if_expr.else_block = parse_val_body(p);
     return if_expr;
 }
-
 
 AstExpr *parse_if_expr(Token *current_token) {
     Parser p;

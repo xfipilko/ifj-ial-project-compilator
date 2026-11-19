@@ -535,6 +535,48 @@ static AstStmt *parse_simple_stmt(Parser *p) {
     }
 }
 
+/**
+ * @brief Spracuje jednoriadkovu vetvu alebo telo (pravidla 62 az 64: <inline_stmt> -> return <ret_value> |
+ * id = <expr> | <expr>)
+ * @param p Stav parsera
+ * @return Novo alokovany prikaz, val, var a if sa tu nepovoluju
+ */
+static AstStmt *parse_inline_stmt(Parser *p) {
+    bool is_return = check(p, TOKEN_KW_RETURN); // if starts_with_return
+
+    if (!is_return && !starts_line_expression(p->current.type)) {
+        syntax_error(p, "single-line statement");
+    }
+
+    return parse_simple_stmt(p);
+}
+
+/**
+ * @brief Spracuje straze cyklu for (pravidla 74 az 77: <guards> -> if <expr> <guards> | eps, rovnako
+ * <guard_lines> s koncom riadku za kazdou strazou)
+ * @param p Stav parsera
+ * @param own_line True pri viacriadkovej hlavicke, kazda straz je na vlastnom riadku a konci EOL
+ * @return Prva straz, dalsie cez next, NULL ak ziadna straz nie je
+ */
+static AstExpr *parse_guards(Parser *p, bool own_line) {
+    AstExpr *head = NULL;
+    AstExpr *tail = NULL;
+
+    while (accept(p, TOKEN_KW_IF)) {
+        AstExpr *guard = parse_expr(p);
+        if (own_line) {
+            expect(p, TOKEN_EOL); // Pravidlo 76: kazda staz konci koncom riadku
+        }
+        if (tail == NULL) {
+            head = guard;
+        } else {
+            tail->next = guard;
+        }
+        tail = guard;
+    }
+    return head;
+}
+
 static AstStmt *parse_stmt_line(Parser *p);
 static AstStmt *parse_while(Parser *p);
 static AstStmt *parse_if(Parser *p);

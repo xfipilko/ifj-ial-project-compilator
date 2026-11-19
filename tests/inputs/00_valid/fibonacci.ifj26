@@ -2,16 +2,16 @@ import ifj26.*
 
 def fibonacci(n: Int): Int =
   if n <= 0 then
-    0
+    return 0
   else
     if n == 1 then
-      1
+      return 1
     else
       val arg1 = n - 1
       val arg2 = n-2
       val fb1 = fibonacci(arg1)
       val fb2 = fibonacci(arg2)
-      fb1 + fb2
+      return fb1 + fb2
 
 @main def run(): Unit = 
   val lim = 10

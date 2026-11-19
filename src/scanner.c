@@ -263,6 +263,8 @@ int scanner_get_next_token(Token *token) {
         token->type = TOKEN_BLOCK_END;
         token->line = current_line;
         token->value.str_val = NULL;
+        // Prida priznak newline_before pre EOL tokeny, aby parser vedel, ze pred nim bol EOL
+        token->newline_before = false;
         dedent_count--;
         return ERR_OK;
     }
@@ -278,6 +280,8 @@ int scanner_get_next_token(Token *token) {
     // Vycisti buffer a inicializuje token na prvy riadok
     str_clear(&token_buffer);
     token->value.str_val = NULL;
+    // Prida priznak pre /n
+    token->newline_before = false;
 
     //====================================================================================================
     // Skenerovy stavovy automat
@@ -421,6 +425,8 @@ int scanner_get_next_token(Token *token) {
                 spaces_locked = false;
                 // Ak je v zatvorkach, skontroluje odsadenie dalsieho riadku; inak riesi bloky a EOL
                 if (paren_level > 0) {
+                    // Prida priznak pre /n
+                    token->newline_before = true;
                     in_indent = true;
                     state = STATE_INDENT;
                     break;

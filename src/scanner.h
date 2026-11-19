@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdio.h>
 
 // ====================================================================================================
@@ -88,12 +89,13 @@ typedef union {
 } TokenValue;
 
 /**
- * Struktura tokenu obsahujuca typ, hodnotu a riadok na ktorom je token (int).
+ * Struktura tokenu obsahujuca typ, hodnotu, riadok a informaciu o tom, ci pred nim bol EOL.
  */
 typedef struct {
     TokenType type;
     TokenValue value;
     int line;
+    bool newline_before;
 } Token;
 
 // ====================================================================================================

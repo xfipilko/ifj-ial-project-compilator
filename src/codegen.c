@@ -195,6 +195,8 @@ static bool codegen_emit_expression(const AstExpr *expr)
         return printf("\n") >= 0;
     case AST_EXPR_UNIT: // literal ()
         return printf("PUSHS nil@nil\n") >= 0;
+    case AST_EXPR_BOOL: // literal true alebo false
+        return printf("PUSHS bool@%s\n", expr->as.bool_val ? "true" : "false") >= 0;
     case AST_EXPR_ID: // identifikator premennej
         if (printf("PUSHS ") < 0) {
             return false;
@@ -205,6 +207,9 @@ static bool codegen_emit_expression(const AstExpr *expr)
         if (!codegen_emit_expression(expr->as.unary.operand))
         {
             return false;
+        }
+        if (expr->as.unary.op == AST_OP_NOT) { // vyhodnoti boll operand na vrchu zasobinka a zneguje ho
+            return printf("NOTS\n") >= 0;
         }
         if (expr->as.unary.op == AST_OP_POS)
         {
@@ -219,6 +224,37 @@ static bool codegen_emit_expression(const AstExpr *expr)
     {
         const AstExpr *left = expr->as.binary.left;
         const AstExpr *right = expr->as.binary.right;
+
+        if (expr->as.binary.op == AST_OP_AND) { // skratove vyhodnotenie && (BOOLTHEN)
+            unsigned long id = label_counter++;
+            if (!codegen_emit_expression(left)) {
+                return false;
+            }
+            if (printf("PUSHS bool@false\nJUMPIFEQS $$and_false_%lu\n", id) < 0) {
+                return false;
+            }
+            if (!codegen_emit_expression(right)) {
+                return false;
+            }
+            return printf(
+                       "JUMP $$and_end_%lu\nLABEL $$and_false_%lu\nPUSHS bool@false\nLABEL $$and_end_%lu\n",
+                       id, id, id) >= 0;
+        }
+
+        if (expr->as.binary.op == AST_OP_OR) { // skratove vyhodnotenie ||
+            unsigned long id = label_counter++;
+            if (!codegen_emit_expression(left)) {
+                return false;
+            }
+            if (printf("PUSHS bool@true\nJUMPIFEQS $$or_true_%lu\n", id) < 0) {
+                return false;
+            }
+            if (!codegen_emit_expression(right)) {
+                return false;
+            }
+            return (printf("JUMP $$or_end_%lu\nLABEL $$or_true_%lu\nPUSHS bool@true\nLABEL $$or_end_%lu\n",
+                           id, id, id) >= 0);
+        }
 
         bool is_comparison = expr->as.binary.op >= AST_OP_LT &&
                              expr->as.binary.op <= AST_OP_NEQ; // true ak ide o porovnanie, false inak
@@ -796,6 +832,35 @@ static bool codegen_emit_builtin_chr(void)
 }
 
 /**
+ * @brief Vygeneruje IFJcode26 pre vstavanu funkciu readBoolean.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
+static bool codegen_emit_bultin_readBoolean(void) {
+    if (printf("LABEL $readBoolean\nCREATEFRAME\nPUSHFRAME\n") < 0) {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\n\nDEFVAR LF@type\n") < 0) {
+        return false;
+    }
+    if (printf("READ LF@val bool\n") < 0) {
+        return false;
+    }
+    if (printf("TYPE LF@type LF@val\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $$readBoolean_ok LF@type string@nil\n") < 0) {
+        return false;
+    }
+    if (printf("MOVE LF@val bool@false\n") < 0) {
+        return false;
+    }
+    if (printf("LABEL $$readBoolean_ok\n PUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
+        return false;
+    }
+    return true;
+}
+
+/**
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
@@ -839,6 +904,9 @@ static bool codegen_emit_builtins(void)
     }
     if (!codegen_emit_builtin_toStr())
     {
+        return false;
+    }
+    if (!codegen_emit_bultin_readBoolean()) {
         return false;
     }
     return true;

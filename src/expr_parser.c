@@ -15,6 +15,7 @@
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Precedencne symboly
 typedef enum {
+    PSA_MEMBER, /* .id (VALMEM)   priorita 0, lava */
     PSA_UNARY,  /* unarne +, -, !(BOOLTHEN) priorita 1, prava asociativita */
     PSA_MUL,    /* *, /           priorita 2, lava asociativita  */
     PSA_ADD,    /* +, -           priorita 3, lava asoc  */
@@ -48,22 +49,25 @@ typedef enum {
  * Precedencna tabulka:
  *                      riadok = najvrchnejsi terminal na zasobniku
  *                      stlpec = aktualny vstupny terminal
+ * VALMEM:
+ *                      postfixovy pristup k clenu '.id' s najvyssou prioritou a lavou asociativitou
  * BOOLTHEN:
  *                      navyse: ! ako unarny operator, && a || ako logicke binarne operatory
  */
 static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
-    /*                  u+/-!   * /    + -      rel     eq      &&      ||       (       )      i        $  */
-    /* u+/-! */ {SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
-    /* * /   */ {SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
-    /* + -   */ {SH, SH, RD, RD, RD, RD, RD, SH, RD, SH, RD},
-    /* rel   */ {SH, SH, SH, __, RD, RD, RD, SH, RD, SH, RD},
-    /* eq    */ {SH, SH, SH, SH, __, RD, RD, SH, RD, SH, RD},
-    /* &&    */ {SH, SH, SH, SH, SH, RD, RD, SH, RD, SH, RD},
-    /* ||    */ {SH, SH, SH, SH, SH, SH, RD, SH, RD, SH, RD},
-    /* (     */ {SH, SH, SH, SH, SH, SH, SH, SH, EQ, SH, __},
-    /* )     */ {__, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
-    /* i     */ {__, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
-    /* $     */ {SH, SH, SH, SH, SH, SH, SH, SH, __, SH, __},
+    /*                  .id   u+/-!   * /    + -     rel     eq      &&      ||       (       )      i $  */
+    /* .id   */ {RD, __, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
+    /* u+/-! */ {SH, SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* * /   */ {SH, SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* + -   */ {SH, SH, SH, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* rel   */ {SH, SH, SH, SH, __, RD, RD, RD, SH, RD, SH, RD},
+    /* eq    */ {SH, SH, SH, SH, SH, __, RD, RD, SH, RD, SH, RD},
+    /* &&    */ {SH, SH, SH, SH, SH, SH, RD, RD, SH, RD, SH, RD},
+    /* ||    */ {SH, SH, SH, SH, SH, SH, SH, RD, SH, RD, SH, RD},
+    /* (     */ {SH, SH, SH, SH, SH, SH, SH, SH, SH, EQ, SH, __},
+    /* )     */ {RD, __, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
+    /* i     */ {RD, __, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
+    /* $     */ {SH, SH, SH, SH, SH, SH, SH, SH, SH, __, SH, __},
 };
 
 #undef SH
@@ -75,13 +79,20 @@ static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
 // Mapovanie tokenov na symboly precedencnej tabulky
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
-// CONTROL: Overi, ci je token kontextove klucove slovo cyklu for ('to', 'until', 'by')
-static bool is_for_separator(const Token *token) {
-    if (token == NULL || token->type != TOKEN_IDENTIFIER || token->value.str_val == NULL) {
+// Overi, ci token zacina operand alebo podvyraz (za hotovym operandom ukoncuje vyraz pre parser)
+static bool is_operand_token(TokenType type) {
+    switch (type) {
+    case TOKEN_IDENTIFIER:
+    case TOKEN_INT_LIT:
+    case TOKEN_DOUBLE_LIT:
+    case TOKEN_STRING_LIT:
+    case TOKEN_KW_IF:
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+        return true;
+    default:
         return false;
     }
-    const char *name = token->value.str_val;
-    return strcmp(name, "to") == 0 || strcmp(name, "until") == 0 || strcmp(name, "by") == 0;
 }
 
 static bool is_expr_end(TokenType type) {
@@ -137,14 +148,9 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         return false;
     }
 
-    // Vrati $ ak je token ukoncovac
-    if (is_expr_end(token->type)) {
-        *output_symbol = PSA_END;
-        return true;
-    }
-
-    // CONTROL: za hotovym operandom ukoncia vyraz aj 'if' alebo 'to'/'until'/'by'
-    if (!expect_operand && (token->type == TOKEN_KW_IF || is_for_separator(token))) {
+    // Vrati $ ak je token ukoncovac; po hotovom operande ukoncia vyraz aj straze 'if',
+    // oddelovace cyklu for a dalsi prikaz zacinajuci operandom (napr. za BLOCK_END bez EOL)
+    if (is_expr_end(token->type) || (!expect_operand && is_operand_token(token->type))) {
         *output_symbol = PSA_END;
         return true;
     }
@@ -168,6 +174,14 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         *output_symbol = PSA_ID;
         return true;
     //==================================================
+
+    // VALMEM: pristup k clenu '.id' je platny len za hotovym operandom
+    case TOKEN_DOT:
+        if (expect_operand) {
+            return false;
+        }
+        *output_symbol = PSA_MEMBER;
+        return true;
 
     // +/- unarne alebo binarne, zalezi od expect_operand
     case TOKEN_PLUS:
@@ -255,54 +269,6 @@ typedef struct {
 
 // Pomocne funkcie pre zasobnik
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-// Uvolni ciastocne vytvoreny podstrom AST pri syntaktickej alebo lexikalnej chybe
-static void free_expr_partial(AstExpr *expr) {
-
-    // Kontrola vstupneho ukazovatela
-    if (expr == NULL) {
-        return;
-    }
-
-    //=================================================
-    // Uvolni podstromy a ich polozky rekurzivne podla typu uzla
-    switch (expr->kind) {
-    case AST_EXPR_STRING:
-        free(expr->as.str_val);
-        break;
-    case AST_EXPR_ID:
-        free(expr->as.name);
-        break;
-    case AST_EXPR_UNARY:
-        free_expr_partial(expr->as.unary.operand);
-        break;
-    case AST_EXPR_BINARY:
-        free_expr_partial(expr->as.binary.left);
-        free_expr_partial(expr->as.binary.right);
-        break;
-    case AST_EXPR_CALL:
-        free(expr->as.call.name);
-        for (AstExpr *arg = expr->as.call.args; arg != NULL;) {
-            AstExpr *next = arg->next;
-            free_expr_partial(arg);
-            arg = next;
-        }
-        break;
-    case AST_EXPR_MEMBER:
-        free_expr_partial(expr->as.member.object);
-        free(expr->as.member.member_name);
-        break;
-    case AST_EXPR_IF:
-        // TODO: po pridani verejnej ast_expr_free v ast.h uvolnit cez nu aj then_block a else_block
-        free_expr_partial(expr->as.if_expr.cond);
-        break;
-    default:
-        break;
-    }
-    // Uvolni samotny uzol
-    free(expr);
-    //=================================================
-}
-
 // Uvolni zasobnik a jeho polia (samotne AST uzly ponecha pre volajuceho)
 static void stack_free(PsaStack *stack) {
     if (stack == NULL) {
@@ -320,7 +286,7 @@ static void stack_free_with_ast(PsaStack *stack) {
         return;
     }
     for (size_t i = 0; i < stack->size; i++) {
-        free_expr_partial(stack->items[i].expr);
+        ast_expr_free(stack->items[i].expr);
     }
     stack_free(stack);
 }
@@ -509,7 +475,7 @@ static void call_syntax_error(char *func_name, AstExpr *args_head, PsaStack *sta
     free(func_name);
     for (AstExpr *a = args_head; a != NULL;) {
         AstExpr *next = a->next;
-        free_expr_partial(a);
+        ast_expr_free(a);
         a = next;
     }
     stack_free_with_ast(stack);
@@ -617,6 +583,22 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
         }
         return item;
     }
+
+    // VALMEM: spotrebuje '.' a nasledujuci nazov clena do docasneho uzla AST_EXPR_MEMBER
+    if (input_sym == PSA_MEMBER) {
+        advance_token(current_token, stack);
+        if (current_token->type != TOKEN_IDENTIFIER || current_token->value.str_val == NULL) {
+            token_free(current_token);
+            stack_free_with_ast(stack);
+            error_exit(ERR_SYNTAX, "Expected member identifier after '.'");
+        }
+        AstExpr *member = ast_expr_new(AST_EXPR_MEMBER, item.line);
+        member->as.member.object = NULL;
+        member->as.member.member_name = ast_strdup(current_token->value.str_val);
+        item.expr = member;
+        advance_token(current_token, stack);
+        return item;
+    }
     //==================================================
 
     // Pre operatory (vsetko okrem '(') si zapamata presnu operaciu AstOp (napr. + vs -, u+ vs u-)
@@ -665,6 +647,12 @@ static void reduce_handle(PsaStack *stack) {
 
         // Pravidlo E -> i: preberie uz vytvoreny listovy uzol alebo uzol volania funkcie
         reduced_expr = h[0].expr;
+    } else if (handle_len == 2 && h[0].kind == STACK_NONTERM && h[1].kind == STACK_TERM &&
+               h[1].symbol == PSA_MEMBER) {
+
+        // Pravidlo E -> E .id: pripoji lavy podstrom ako objekt k uzlu AST_EXPR_MEMBER
+        reduced_expr = h[1].expr;
+        reduced_expr->as.member.object = h[0].expr;
     } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_UNARY &&
                h[1].kind == STACK_NONTERM) {
 
@@ -776,7 +764,7 @@ AstExpr *parse_expression(Token *current_token) {
             if (input_sym == PSA_LPAREN) {
                 paren_depth++;
             }
-            expect_operand = (input_sym != PSA_ID);
+            expect_operand = (input_sym != PSA_ID && input_sym != PSA_MEMBER);
 
         } else if (rel == PREC_EQUAL) {
             // PAROVANIE ('='): '(' a ')' sa sparuju bez '<' a zatvorka ')' sa prida na zasobnik

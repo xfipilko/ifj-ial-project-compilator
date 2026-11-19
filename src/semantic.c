@@ -39,6 +39,7 @@ static const Builtin builtins[] = {
     {"readInt", AST_TYPE_INT, NULL, false},
     {"readDouble", AST_TYPE_DOUBLE, NULL, false},
     {"toStr", AST_TYPE_STRING, NULL, true},
+    {"readBoolean", AST_TYPE_BOOL, NULL, false},
     {"toInt", AST_TYPE_INT, &prm_double, false},
     {"strLength", AST_TYPE_INT, &prm_string, false},
     {"subStr", AST_TYPE_STRING, &prm_substr[0], false},
@@ -620,6 +621,13 @@ AstType semantic_check_binary(AstExpr *expr, SymTable *scope) {
         }
         return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
 
+    case AST_OP_AND:
+    case AST_OP_OR:
+        if (left_type == AST_TYPE_BOOL) {
+            return expr->type = AST_TYPE_BOOL;
+        }
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+
     case AST_OP_LT:
     case AST_OP_LTE:
     case AST_OP_GT:
@@ -651,6 +659,8 @@ AstType semantic_check_expr(AstExpr *expr, SymTable *scope) {
         return expr->type = AST_TYPE_STRING;
     case AST_EXPR_UNIT:
         return expr->type = AST_TYPE_UNIT;
+    case AST_EXPR_BOOL:
+        return expr->type = AST_TYPE_BOOL;
     case AST_EXPR_ID: {
         SymbolData *var = symtable_search(scope, expr->as.name);
         if (var == NULL) {
@@ -734,6 +744,14 @@ AstType semantic_check_unary(AstExpr *expr, SymTable *scope) {
     AstType operand_type = semantic_check_expr(expr->as.unary.operand, scope);
     if (g_sem_err != 0) {
         return AST_TYPE_NONE;
+    }
+
+    //kontrola typu operandu pre unarny operator NOT
+    if (expr->as.unary.op == AST_OP_NOT) {
+        if (operand_type != AST_TYPE_BOOL) {
+            return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+        }
+        return expr->type = AST_TYPE_BOOL;
     }
 
     if (!sem_is_numeric(operand_type)) {

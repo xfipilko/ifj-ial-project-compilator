@@ -17,6 +17,12 @@
  * Prompt: *bez promptu
  */
 
+/**
+ * AI pomoc: Doplnanie kodu v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
+ */
+
 #include "ast.h"
 #include "error.h"
 
@@ -195,6 +201,14 @@ static void free_expr_list(AstExpr *expr) {
         free_expr(expr);
         expr = next;
     }
+}
+
+/**
+ * @brief Uvolni jeden vyraz vratane celeho podstromu, volaju ho aj ine moduly (napr. expr_parser pri chybe)
+ * @param expr Koren vyrazu na uvolnenie, NULL sa ignoruje
+ */
+void ast_expr_free(AstExpr *expr) {
+    free_expr(expr);
 }
 
 /**

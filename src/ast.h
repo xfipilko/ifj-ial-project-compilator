@@ -193,6 +193,9 @@ AstStmt *ast_stmt_new(AstStmtKind kind, int line);
 /// Uvolni cely strom vratane vsetkych retazcov
 void ast_program_free(AstProgram *program);
 
+/// Uvolni jeden vyraz vratane celeho podstromu (nasledujuci uzol v zozname cez next sa neuvolni)
+void ast_expr_free(AstExpr *expr);
+
 /// Vypise strom na stderr v citatelnej podobe (na ladenie)
 void ast_print(const AstProgram *program);
 

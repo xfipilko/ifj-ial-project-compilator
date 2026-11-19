@@ -7,8 +7,10 @@
 
 #include "semantic.h"
 #include "error.h"
+#include <string.h>
 
 static int g_sem_err = 0;
+static AstType g_fn_ret = AST_TYPE_NONE;
 
 static AstType sem_fail(ErrorCode code) {
     if (g_sem_err == 0) {
@@ -63,6 +65,44 @@ static const AstStmt *sem_last_stmt(const AstStmt *block) {
         block = block->next;
     }
     return block;
+}
+
+static AstType sem_builtin_member_type(AstType obj_type, const char *member_name) {
+    if (member_name == NULL) {
+        return AST_TYPE_NONE;
+    }
+
+    if (strcmp(member_name, "toString") == 0) {
+        if (obj_type == AST_TYPE_INT || obj_type == AST_TYPE_DOUBLE || obj_type == AST_TYPE_BOOL ||
+            obj_type == AST_TYPE_STRING) {
+            return AST_TYPE_STRING;
+        }
+        return AST_TYPE_NONE;
+    }
+
+    if (strcmp(member_name, "toInt") == 0 || strcmp(member_name, "floor") == 0) {
+        if (obj_type == AST_TYPE_DOUBLE || obj_type == AST_TYPE_INT) {
+            return AST_TYPE_DOUBLE;
+        }
+        return AST_TYPE_NONE;
+    }
+
+    if (strcmp(member_name, "length") == 0) {
+        if (obj_type == AST_TYPE_STRING) {
+            return AST_TYPE_INT;
+        }
+        return AST_TYPE_NONE;
+    }
+
+    return AST_TYPE_NONE;
+}
+
+static AstType sem_ext_member_type(AstType obj_type, const char *member_name, SymTable *scope) {
+    (void)obj_type;
+    (void)member_name;
+    (void)scope;
+
+    return AST_TYPE_NONE;
 }
 
 /**
@@ -151,18 +191,18 @@ static AstType semantic_check_if_expr(AstExpr *expr, SymTable *scope) {
         return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
     }
 
-    int then_err = sem_check_block(expr->as.if_expr.then_block, scope, AST_TYPE_NONE);
+    int then_err = sem_check_block(expr->as.if_expr.then_block, scope, g_fn_ret);
     if (then_err != 0) {
         return sem_fail((ErrorCode)then_err);
     }
 
-    int else_err = sem_check_block(expr->as.if_expr.else_block, scope, AST_TYPE_NONE);
+    int else_err = sem_check_block(expr->as.if_expr.else_block, scope, g_fn_ret);
     if (else_err != 0) {
         return sem_fail((ErrorCode)else_err);
     }
 
-    AstType then_type = sem_block_result_type(expr->as.if_expr.then_block, AST_TYPE_NONE);
-    AstType else_type = sem_block_result_type(expr->as.if_expr.else_block, AST_TYPE_NONE);
+    AstType then_type = sem_block_result_type(expr->as.if_expr.then_block, g_fn_ret);
+    AstType else_type = sem_block_result_type(expr->as.if_expr.else_block, g_fn_ret);
 
     if (then_type == else_type) {
         return expr->type = then_type;
@@ -317,6 +357,7 @@ static int semantic_register_functions(AstProgram *program, SymTable *global_tab
 
 int semantic_analyze(AstProgram *program, SymTable *global_table) {
     g_sem_err = 0;
+    g_fn_ret = AST_TYPE_NONE;
 
     if (program == NULL) {
         return 0;
@@ -359,6 +400,9 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
 
     SymTable *local_scope = symtable_enter_scope(scope);
     if (local_scope == NULL) {
+        if (sym != NULL) {
+            sym->body_in_progress = false;
+        }
         return ERR_INTERNAL;
     }
 
@@ -371,6 +415,9 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
         pdata.is_initialized = true;
 
         if (!symtable_insert(local_scope, param->name, pdata)) {
+            if (sym != NULL) {
+                sym->body_in_progress = false;
+            }
             symtable_exit_scope(local_scope);
             return ERR_SEM_REDEFINED;
         }
@@ -380,23 +427,37 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
     AstStmt *currentStmt = function->body;
     AstType expected_return_type = function->ret_type;
 
+    AstType saved_ret = g_fn_ret;
+    g_fn_ret = expected_return_type;
+
     while (currentStmt != NULL) {
         int nodeCheck = semantic_check_node(currentStmt, local_scope, expected_return_type);
         if (nodeCheck != 0) {
+            g_fn_ret = saved_ret;
+            if (sym != NULL) {
+                sym->body_in_progress = false;
+            }
             symtable_exit_scope(local_scope);
             return nodeCheck;
         }
         currentStmt = currentStmt->next;
     }
+    g_fn_ret = saved_ret;
 
     AstType result = AST_TYPE_NONE;
     int body_check = sem_check_body_result(expected_return_type, function->body, &result);
     if (body_check != 0) {
+        if (sym != NULL) {
+            sym->body_in_progress = false;
+        }
         symtable_exit_scope(local_scope);
         return body_check;
     }
 
     if (function->is_main && result != AST_TYPE_UNIT) {
+        if (sym != NULL) {
+            sym->body_in_progress = false;
+        }
         symtable_exit_scope(local_scope);
         return ERR_SEM_TYPE_COMPATIBLE;
     }
@@ -608,7 +669,7 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
     if (stmt->as.for_stmt.step_expr != NULL) {
         AstExpr *step = stmt->as.for_stmt.step_expr;
         if (sem_is_zero_literal(step)) {
-            return 10; // chyba 10: nulovy krok zadany literalom (over nazov makra v error.h)
+            return ERR_SEM_ELSE;
         }
         AstType step_type = semantic_check_expr(step, scope);
         if (g_sem_err != 0) {
@@ -632,7 +693,7 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
 
     if (!symtable_insert(for_scope, stmt->as.for_stmt.var_name, var_data)) {
         symtable_exit_scope(for_scope);
-        return ERR_SEM_REDEFINED;
+        return ERR_INTERNAL;
     }
 
     for (AstExpr *guard = stmt->as.for_stmt.guards; guard != NULL; guard = guard->next) {
@@ -841,11 +902,29 @@ AstType semantic_check_member(AstExpr *expr, SymTable *scope) {
     }
 
     AstType obj_type = semantic_check_expr(expr->as.member.object, scope);
+    if (g_sem_err != 0) {
+        return AST_TYPE_NONE;
+    }
     if (obj_type == AST_TYPE_NONE) {
         return AST_TYPE_NONE;
     }
 
-    return expr->type = AST_TYPE_NONE;
+    const char *member_name = expr->as.member.member_name;
+    if (member_name == NULL) {
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+    }
+
+    AstType builtin_type = sem_builtin_member_type(obj_type, member_name);
+    if (builtin_type != AST_TYPE_NONE) {
+        return expr->type = builtin_type;
+    }
+
+    AstType ext_type = sem_ext_member_type(obj_type, member_name, scope);
+    if (ext_type != AST_TYPE_NONE) {
+        return expr->type = ext_type;
+    }
+
+    return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
 }
 
 AstType semantic_check_unary(AstExpr *expr, SymTable *scope) {
@@ -858,7 +937,7 @@ AstType semantic_check_unary(AstExpr *expr, SymTable *scope) {
         return AST_TYPE_NONE;
     }
 
-    //kontrola typu operandu pre unarny operator NOT
+    // kontrola typu operandu pre unarny operator NOT
     if (expr->as.unary.op == AST_OP_NOT) {
         if (operand_type != AST_TYPE_BOOL) {
             return sem_fail(ERR_SEM_TYPE_COMPATIBLE);

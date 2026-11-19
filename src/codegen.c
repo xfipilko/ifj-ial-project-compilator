@@ -1246,8 +1246,18 @@ static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
         return true;
     case AST_EXPR_IF:
         return codegen_emit_locals_in_expr(expr->as.if_expr.cond) &&
-               codegen_emit_locals(expr->as.if_expr.else_block) &&
-               codegen_emit_locals(expr->as.if_expr.then_block);
+               codegen_emit_locals(expr->as.if_expr.then_block) &&
+               codegen_emit_locals(expr->as.if_expr.else_block);
+    case AST_EXPR_MEMBER:
+        if (!codegen_emit_locals_in_expr(expr->as.member.object)) {
+            return false;
+        }
+        for (const AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
+            if (!codegen_emit_locals_in_expr(arg)) {
+                return false;
+            }
+        }
+        return true;
     default:
         return true;
     }

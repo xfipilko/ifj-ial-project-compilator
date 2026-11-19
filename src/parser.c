@@ -810,10 +810,23 @@ static AstStmt *parse_if(Parser *p) {
     AstStmt *stmt = ast_stmt_new(AST_STMT_IF, p->current.line);
     advance(p); // if
     stmt->as.if_stmt.cond = parse_expr(p);
-    expect(p, TOKEN_KW_THEN);
-    expect(p, TOKEN_EOL);
-    stmt->as.if_stmt.then_block = parse_block(p); // then
-    stmt->as.if_stmt.else_block = parse_else(p);  // else, moze byt NULL
+
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
+        stmt->as.if_stmt.then_block = parse_block(p);
+        stmt->as.if_stmt.else_block = parse_else(p);
+        return stmt;
+    }
+
+    // Pravidlo 58: then v jednom riadku
+    stmt->as.if_stmt.then_block = parse_val_body(p);
+    if (accpet(TOKEN_KW_ELSE)) {
+        // Pravidla 59 a 61: else na tom istom riadku
+        stmt->as.if_stmt.else_block = parse_inline_stmt(p);
+    }
+    
+    // Pravidlo 60 alebo koniec pravidla 61: EOL alebo bodkociarka ukoncuje cely if
+    stmt->next = parse_line_rest(p);
     return stmt;
 }
 

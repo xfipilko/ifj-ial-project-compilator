@@ -145,10 +145,10 @@ static AstType semantic_check_if_expr(AstExpr *expr, SymTable *scope) {
     }
 
     if (expr->as.if_expr.else_block == NULL) {
-        return sem_fail(ERR_SEM_IF_EXPR_NO_ELSE);
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
     }
     if (expr->as.if_expr.then_block == NULL) {
-        return sem_fail(ERR_SEM_ELSE);
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
     }
 
     int then_err = sem_check_block(expr->as.if_expr.then_block, scope, AST_TYPE_NONE);

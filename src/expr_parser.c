@@ -9,17 +9,17 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-// ====================================================================================================
 // Precedencne symboly a tabulka (PSA)
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Precedencne symboly
 typedef enum {
-    PSA_UNARY,  /* unarne +, -    priorita 1, prava asociativita */
+    PSA_UNARY,  /* unarne +, -, !(BOOLTHEN) priorita 1, prava asociativita */
     PSA_MUL,    /* *, /           priorita 2, lava asociativita  */
     PSA_ADD,    /* +, -           priorita 3, lava asoc  */
     PSA_REL,    /* <, <=, >, >=   priorita 4, bez */
     PSA_EQ,     /* ==, !=         priorita 5, bez  */
+    PSA_AND,    /* &&             priorita 6, lava (BOOLTHEN) */
+    PSA_OR,     /* ||             priorita 7, lava (BOOLTHEN) */
     PSA_LPAREN, /* (                                            */
     PSA_RPAREN, /* )                                            */
     PSA_ID,     /* i: identifikator, literal, volanie f(...)    */
@@ -35,7 +35,7 @@ typedef enum {
     PREC_EQUAL    /* = : parovanie zatvoriek '(' a ')'            */
 } PrecRelation;
 
-// =====================================================================================================
+//==================================================
 // Makra pre tabulku
 #define SH PREC_SHIFT
 #define RD PREC_REDUCE
@@ -46,30 +46,32 @@ typedef enum {
  * Precedencna tabulka:
  *                      riadok = najvrchnejsi terminal na zasobniku
  *                      stlpec = aktualny vstupny terminal
+ * BOOLTHEN:
+ *                      navyse: ! ako unarny operator, && a || ako logicke binarne operatory
  */
 static const PrecRelation prec_table[PSA_COUNT][PSA_COUNT] = {
-    /*                  u+/-    * /    + -      rel     eq       (       )      i        $  */
-    /* u+/- */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
-    /* * /  */ {SH, RD, RD, RD, RD, SH, RD, SH, RD},
-    /* + -  */ {SH, SH, RD, RD, RD, SH, RD, SH, RD},
-    /* rel  */ {SH, SH, SH, __, RD, SH, RD, SH, RD},
-    /* eq   */ {SH, SH, SH, SH, __, SH, RD, SH, RD},
-    /* (    */ {SH, SH, SH, SH, SH, SH, EQ, SH, __},
-    /* )    */ {__, RD, RD, RD, RD, __, RD, __, RD},
-    /* i    */ {__, RD, RD, RD, RD, __, RD, __, RD},
-    /* $    */ {SH, SH, SH, SH, SH, SH, __, SH, __},
+    /*                  u+/-!   * /    + -      rel     eq      &&      ||       (       )      i        $  */
+    /* u+/-! */ {SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* * /   */ {SH, RD, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* + -   */ {SH, SH, RD, RD, RD, RD, RD, SH, RD, SH, RD},
+    /* rel   */ {SH, SH, SH, __, RD, RD, RD, SH, RD, SH, RD},
+    /* eq    */ {SH, SH, SH, SH, __, RD, RD, SH, RD, SH, RD},
+    /* &&    */ {SH, SH, SH, SH, SH, RD, RD, SH, RD, SH, RD},
+    /* ||    */ {SH, SH, SH, SH, SH, SH, RD, SH, RD, SH, RD},
+    /* (     */ {SH, SH, SH, SH, SH, SH, SH, SH, EQ, SH, __},
+    /* )     */ {__, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
+    /* i     */ {__, RD, RD, RD, RD, RD, RD, __, RD, __, RD},
+    /* $     */ {SH, SH, SH, SH, SH, SH, SH, SH, __, SH, __},
 };
 
 #undef SH
 #undef RD
 #undef EQ
 #undef __
-// ====================================================================================================
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Mapovanie tokenov na symboly precedencnej tabulky
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 static bool is_expr_end(TokenType type) {
     switch (type) {
     case TOKEN_EOF:
@@ -99,10 +101,10 @@ static bool is_expr_end(TokenType type) {
         return false;
     }
 }
-
-// ====================================================================================================
+//==================================================
 // Implementacia precedencnej syntaktickej analyzy vyrazu
-// ====================================================================================================
+//==================================================
+
 /**
  * @brief Namapuje aktualny token zo scannera na symbol precedencnej tabulky
  *
@@ -129,12 +131,17 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         return true;
     }
 
-    // Ostatne mapovanie
+    // Ostatne mapovanie (SWITCH CASE)
     switch (token->type) {
     case TOKEN_IDENTIFIER:
     case TOKEN_INT_LIT:
     case TOKEN_DOUBLE_LIT:
     case TOKEN_STRING_LIT:
+    // BOOLTHEN literal true/false
+    //==================================================
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+        //==================================================
         *output_symbol = PSA_ID;
         return true;
 
@@ -144,6 +151,16 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         *output_symbol = expect_operand ? PSA_UNARY : PSA_ADD;
         return true;
 
+    // BOOLTHEN Logicka negacia '!' je platna len ako unarny operator pred operandom
+    //==================================================
+    case TOKEN_NOT:
+        if (!expect_operand) {
+            return false;
+        }
+        *output_symbol = PSA_UNARY;
+        return true;
+
+    //==================================================
     case TOKEN_MUL:
     case TOKEN_DIV:
         *output_symbol = PSA_MUL;
@@ -161,6 +178,17 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         *output_symbol = PSA_EQ;
         return true;
 
+    // BOOLTHEN Logicke binarne operatory && a ||
+    //=================================================
+    case TOKEN_AND:
+        *output_symbol = PSA_AND;
+        return true;
+
+    case TOKEN_OR:
+        *output_symbol = PSA_OR;
+        return true;
+        //=================================================
+
     case TOKEN_LPAREN:
         *output_symbol = PSA_LPAREN;
         return true;
@@ -174,11 +202,10 @@ static bool map_token_to_psa(const Token *token, bool expect_operand, int paren_
         return false;
     }
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Dvojstopovy zasobnik pre precedencnu analyzu (syntakticka + semanticka stopa AST)
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #define PSA_STACK_INIT_CAP 64
 
 typedef enum {
@@ -200,11 +227,10 @@ typedef struct {
     size_t size;
     size_t capacity;
 } PsaStack;
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Pomocne funkcie pre zasobnik
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Uvolni ciastocne vytvoreny podstrom AST pri syntaktickej alebo lexikalnej chybe
 static void free_expr_partial(AstExpr *expr) {
 
@@ -213,6 +239,7 @@ static void free_expr_partial(AstExpr *expr) {
         return;
     }
 
+    //=================================================
     // Uvolni podstromy a ich polozky rekurzivne podla typu uzla
     switch (expr->kind) {
     case AST_EXPR_STRING:
@@ -245,6 +272,7 @@ static void free_expr_partial(AstExpr *expr) {
     }
     // Uvolni samotny uzol
     free(expr);
+    //=================================================
 }
 
 // Uvolni zasobnik a jeho polia (samotne AST uzly ponecha pre volajuceho)
@@ -319,11 +347,10 @@ static size_t stack_top_terminal_index(const PsaStack *stack) {
     }
     return 0;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Pomocne funkcie pre posun tokenov, volania funkcii a tvorbu uzlov AST
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Posunie sa na dalsi token zo scannera a uvolni predchadzajuci token
 static void advance_token(Token *current_token, PsaStack *stack) {
     // Uvolni predchadzajuci token
@@ -353,18 +380,24 @@ static bool next_is_lparen(PsaStack *stack) {
 
 // Kontrola ci je symbol binarny operator (pre redukciu)
 static bool is_binary_psa(PsaSymbol symbol) {
-    return symbol == PSA_MUL || symbol == PSA_ADD || symbol == PSA_REL || symbol == PSA_EQ;
+    return symbol == PSA_MUL || symbol == PSA_ADD || symbol == PSA_REL || symbol == PSA_EQ ||
+           symbol == PSA_AND || symbol == PSA_OR; // BOOLTHEN
 }
 
-// =====================================================================================================
 // Prevod tokenu na AST operaciu (unarna alebo binarna)
-// =====================================================================================================
 static AstOp token_to_ast(TokenType type, bool is_unary) {
+    // Unarne operatory: !, -, +
     if (is_unary) {
+        // BOOLTHEN Logicka negacia '!' je platna len ako unarny operator pred operandom
+        //=================================================
+        if (type == TOKEN_NOT) {
+            return AST_OP_NOT;
+        }
         return (type == TOKEN_MINUS) ? AST_OP_NEG : AST_OP_POS;
     }
 
     // Podla typu tokenu vrati prislusnu binarnu AST operaciu
+    //=================================================
     switch (type) {
     case TOKEN_PLUS:
         return AST_OP_ADD;
@@ -386,7 +419,14 @@ static AstOp token_to_ast(TokenType type, bool is_unary) {
         return AST_OP_EQ;
     case TOKEN_NEQ:
         return AST_OP_NEQ;
-        // Uprava: Poistka pre neocakavany typ tokenu aby sa chyba zachytila
+    // BOOLTHEN
+    //=================================================
+    case TOKEN_AND:
+        return AST_OP_AND;
+    case TOKEN_OR:
+        return AST_OP_OR;
+    //=================================================
+    // Uprava: Poistka pre neocakavany typ tokenu aby sa chyba zachytila
     default:
         error_exit(ERR_INTERNAL, "Unexpected operator token in token_to_ast");
         return AST_OP_ADD;
@@ -413,7 +453,15 @@ static AstExpr *create_ast_node(const Token *token) {
         expr = ast_expr_new(AST_EXPR_STRING, token->line);
         expr->as.str_val = ast_strdup(token->value.str_val);
         return expr;
-        // identifier
+        // BOOLTHEN bool
+    //=================================================
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+        expr = ast_expr_new(AST_EXPR_BOOL, token->line);
+        expr->as.bool_val = (token->type == TOKEN_KW_TRUE);
+        return expr;
+    //=================================================
+    // identifier
     case TOKEN_IDENTIFIER:
         expr = ast_expr_new(AST_EXPR_ID, token->line);
         expr->as.name = ast_strdup(token->value.str_val);
@@ -424,15 +472,13 @@ static AstExpr *create_ast_node(const Token *token) {
         return NULL;
     }
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Posun, Literal, Identifikator, Volanie funkcie
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Spracuje volanie funkcie id(arg1, arg2, ...) do uzla AST_EXPR_CALL
 // Vstup: v current_token je identifikator, za ktorym nasleduje '('
 // Vystup: v current_token ostane prvy token za uzatvaracou zatvorkou ')'
-
 static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
 
     // Ulozi riadok a skopiruje nazov volanej funkcie pred posunom tokenu
@@ -504,10 +550,10 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
     call->as.call.args = args_head;
     return call;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Priprava polozky pri posune (shift): vytvori STACK_TERM zo vstupneho tokenu a posunie vstup
-// ====================================================================================================
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5) + ani (
 static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
 
@@ -542,11 +588,10 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
     advance_token(current_token, stack);
     return item;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Redukcia a stavba AST stromu
-// ====================================================================================================
-
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 // Najde najvrchnejsiu znacku '<' a zredukuje handle nad nou na neterminal E (s uzlom AST)
 static void reduce_handle(PsaStack *stack) {
 
@@ -620,10 +665,10 @@ static void reduce_handle(PsaStack *stack) {
     nonterm.expr = reduced_expr;
     stack_push(stack, nonterm);
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// ====================================================================================================
 // Implementacia precedencnej syntaktickej analyzy vyrazu (Hlavny PSA loop)
-// ====================================================================================================
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 AstExpr *parse_expression(Token *current_token) {
 
     // Bezpecnostna kontrola vstupneho ukazovatela na token
@@ -713,3 +758,4 @@ AstExpr *parse_expression(Token *current_token) {
     }
     //==================================================
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

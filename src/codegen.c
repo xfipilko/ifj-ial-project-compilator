@@ -13,12 +13,15 @@
 
 static unsigned long label_counter = 0; // pocita pocet if/while v celom programe
 static bool current_function_is_unit = false; // true ak je aktualna funkcia typu unit, false inak
+static unsigned long for_id_counter = 0;      // unikatne ID pre kazdy for cyklus v ramci funkcie
 static const AstProgram *current_program =
     NULL; // ukazovatel na aktualny program, aby sa dalo hladat parametre funkcii
 static AstType current_function_ret_type = AST_TYPE_NONE; // typ navratovej hodnoty aktualnej funkcie
 static const AstParam *current_function_params = NULL;    // ukazovatel na parametre aktualnej funkcie
 static bool codegen_emit_builtins(void);
-static bool codegen_generate_statement(const AstStmt *stmt, bool isTail);
+static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type);
+static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type);
+static bool codegen_emit_locals(const AstStmt *stmt);
 
 typedef struct {
     const char *name;
@@ -340,6 +343,32 @@ static bool codegen_emit_expression(const AstExpr *expr)
             }
         }
         return printf("CALL $%s\n", expr->as.call.name) >= 0;
+    }
+
+    case AST_EXPR_IF: {
+        unsigned long id = label_counter++;
+        if (!codegen_emit_expression(expr->as.if_expr.cond)) {
+            return false;
+        }
+        if (printf("PUSHS bool@false\nJUMPIFEQS $$expr_else_%lu\n", id) < 0) {
+            return false;
+        }
+        int saved_then = var_stack_top;
+        bool ok_then = codegen_generate_statement_list(expr->as.if_expr.then_block, true, expr->type);
+        var_stack_top = saved_then;
+        if (!ok_then) {
+            return false;
+        }
+        if (printf("JUMP $$expr_if_end_%lu\nLABEL $$expr_else_%lu\n", id, id) < 0) {
+            return false;
+        }
+        int saved_else = var_stack_top;
+        bool ok_else = codegen_generate_statement_list(expr->as.if_expr.else_block, true, expr->type);
+        var_stack_top = saved_else;
+        if (!ok_else) {
+            return false;
+        }
+        return printf("LABEL $$expr_if_end_%lu\n", id) >= 0;
     }
     default:
         return false;
@@ -916,12 +945,12 @@ static bool codegen_emit_builtins(void)
  * @brief Vygeneruje IFJcode26 pre zoznam prikazov.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail) {
+static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type) {
     for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) {
         bool stmt_is_tail =
             isTail && (curr->next == NULL); // hovori ze prikaz je na konci lebo v IFJ26 netreba return
         if (!codegen_generate_statement(
-                curr, stmt_is_tail)) { // ak sa nepodari vygenerovat prikaz tak sa vrati false
+                curr, stmt_is_tail, expected_type)) { // ak sa nepodari vygenerovat prikaz tak sa vrati false
             return false;
         }
     }
@@ -932,7 +961,7 @@ static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail) {
  * @brief Vygeneruje IFJcode26 pre jeden prikaz.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
+static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type) {
     if (stmt == NULL) {
         return true;
     }
@@ -1005,7 +1034,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
         if (!isTail) {
             return printf("POPS GF@$-tmp1\n") >= 0;
         }
-        return codegen_emit_conversion(stmt->as.expr->type, current_function_ret_type);
+        return codegen_emit_conversion(stmt->as.expr->type, expected_type);
 
         /*
          * Generovanie navesti pre vetvenie a cykly bolo implementovane samostatne;
@@ -1028,7 +1057,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
         }
         if (stmt->as.if_stmt.then_block != NULL) {
             int saved = var_stack_top;
-            bool ok = codegen_generate_statement_list(stmt->as.if_stmt.then_block, isTail);
+            bool ok = codegen_generate_statement_list(stmt->as.if_stmt.then_block, isTail, expected_type);
             var_stack_top = saved;
             if (!ok) {
                 return false;
@@ -1043,7 +1072,8 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
         }
         if (stmt->as.if_stmt.else_block != NULL) { // ak else neni NULL vygeneruje sa
             int saved_else = var_stack_top;
-            bool ok_else = codegen_generate_statement_list(stmt->as.if_stmt.else_block, isTail);
+            bool ok_else =
+                codegen_generate_statement_list(stmt->as.if_stmt.else_block, isTail, expected_type);
             var_stack_top = saved_else;
             if (!ok_else) {
                 return false;
@@ -1080,7 +1110,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
             return false;
         }
         int saved = var_stack_top;
-        bool ok = codegen_generate_statement_list(stmt->as.while_stmt.body, false);
+        bool ok = codegen_generate_statement_list(stmt->as.while_stmt.body, false, AST_TYPE_NONE);
         var_stack_top = saved;
         if (!ok) {
             return false;
@@ -1093,8 +1123,133 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
         }
         return !isTail || printf("PUSHS nil@nil\n") >= 0;
     }
+
+    case AST_STMT_FOR: {
+        unsigned long fid = for_id_counter++;
+        if (!codegen_emit_expression(stmt->as.for_stmt.start_expr)) {
+            return false;
+        }
+        if (!codegen_emit_expression(stmt->as.for_stmt.end_expr)) {
+            return false;
+        }
+        if (printf("POPS LF@$$for_end_%lu\n", fid) < 0) {
+            return false;
+        }
+        if (stmt->as.for_stmt.step_expr != NULL) {
+            if (!codegen_emit_expression(stmt->as.for_stmt.step_expr)) {
+                return false;
+            }
+            if (printf("POPS LF@$$for_step_%lu\n", fid) < 0) {
+                return false;
+            }
+            if (printf("JUMPIFNEQ $$for_step_ok_%lu LF@$$for_step_%lu int@0\nEXIT int@40\nLABEL "
+                       "$$for_step_ok_%lu\n ",
+                       fid, fid, fid) < 0) {
+                return false;
+            }
+        } else {
+            if (printf("MOVE LF@$$for_step_%lu int@1\n", fid) < 0) {
+                return false;
+            }
+        }
+        int saved = var_stack_top;
+        int var_id = register_local_var(stmt->as.for_stmt.var_name, AST_TYPE_INT);
+        if (var_id < 0) {
+            return false;
+        }
+        if (printf("POPS LF@%s$%d\n", stmt->as.for_stmt.var_name, var_id) < 0) {
+            return false;
+        }
+
+        if (printf("LABEL $$for_start_%lu\n", fid) < 0) {
+            return false;
+        }
+        if (printf(
+                "PUSHS LF@$$for_step_%lu\nPUSHS int@0\nLTS\nPUSHS bool@true\nJUMPIFEQS $$for_neg_cond_%lu\n",
+                fid, fid) < 0) {
+            return false;
+        }
+        if (printf("PUSHS LF@%s$%d\nPUSHS LF@$$for_end_%lu\n", stmt->as.for_stmt.var_name, var_id, fid) < 0) {
+            return false;
+        }
+        if (stmt->as.for_stmt.is_inclusive) {
+            if (printf("GTS\nPUSHS bool@true\nJUMPIFEQS $$for_end_lbl_%lu\n", fid) < 0) {
+                return false;
+            }
+        } else {
+            if (printf("LTS\nPUSHS bool@false\nJUMPIFEQS $$for_end_lbl_%lu\n", fid) < 0) {
+                return false;
+            }
+        }
+        if (printf("JUMP $$for_guards_%lu\n", fid) < 0) {
+            return false;
+        }
+        if (printf("LABEL $$for_neg_cond_%lu\nPUSHS LF@%s$%d\nPUSHS LF@$$for_end_%lu\n", fid,
+                   stmt->as.for_stmt.var_name, var_id, fid) < 0) {
+            return false;
+        }
+        if (stmt->as.for_stmt.is_inclusive) {
+            if (printf("LTS\nPUSHS bool@true\nJUMPIFEQS $$for_end_lbl_%lu\n", fid) < 0) {
+                return false;
+            }
+        } else {
+            if (printf("GTS\nPUSHS bool@false\nJUMPIFEQS $$for_end_lbl_%lu\n", fid) < 0) {
+                return false;
+            }
+        }
+        if (printf("LABEL $$for_guards_%lu\n", fid) < 0) {
+            return false;
+        }
+        for (const AstExpr *g = stmt->as.for_stmt.guards; g != NULL; g = g->next) {
+            if (!codegen_emit_expression(g)) {
+                return false;
+            }
+            if (printf("PUSHS bool@false\nJUMPIFEQS $$for_next_%lu\n", fid) < 0) {
+                return false;
+            }
+        }
+
+        bool ok = codegen_generate_statement_list(stmt->as.for_stmt.body, false, AST_TYPE_NONE);
+        var_stack_top = saved;
+        if (!ok) {
+            return false;
+        }
+        if (printf("LABEL $$for_next_%lu\nADD LF@%s$%d LF@%s$%d LF@$$for_step_%lu\nJUMP "
+                   "$$for_start_%lu\nLABEL $$for_end_lbl_%lu\n",
+                   fid, stmt->as.for_stmt.var_name, var_id, stmt->as.for_stmt.var_name, var_id, fid, fid,
+                   fid) < 0) {
+            return false;
+        }
+        return !isTail || printf("PUSHS nil@nil\n") >= 0;
+    }
     default:
         return false;
+    }
+}
+
+static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
+    if (expr == NULL) {
+        return true;
+    }
+    switch (expr->kind) {
+    case AST_EXPR_UNARY:
+        return codegen_emit_locals_in_expr(expr->as.unary.operand);
+    case AST_EXPR_BINARY:
+        return codegen_emit_locals_in_expr(expr->as.binary.left) &&
+               codegen_emit_locals_in_expr(expr->as.binary.right);
+    case AST_EXPR_CALL:
+        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next) {
+            if (!codegen_emit_locals_in_expr(arg)) {
+                return false;
+            }
+        }
+        return true;
+    case AST_EXPR_IF:
+        return codegen_emit_locals_in_expr(expr->as.if_expr.cond) &&
+               codegen_emit_locals(expr->as.if_expr.else_block) &&
+               codegen_emit_locals(expr->as.if_expr.then_block);
+    default:
+        return true;
     }
 }
 
@@ -1105,6 +1260,9 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail) {
 static bool codegen_emit_locals(const AstStmt *stmt) {
     for (const AstStmt *curr = stmt; curr != NULL; curr = curr->next) { // prejde cely list
         if (curr->kind == AST_STMT_VARDEF) { // ak je to definicia tak sa iba definuje
+            if (!codegen_emit_locals_in_expr(curr->as.var_def.init)) {
+                return false;
+            }
             int id = register_local_var(curr->as.var_def.name, AST_TYPE_NONE);
             if (id < 0) {
                 return false;
@@ -1112,8 +1270,22 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
             if (printf("DEFVAR LF@%s$%d\n", curr->as.var_def.name, id) < 0) {
                 return false;
             }
-        }
-        if (curr->kind == AST_STMT_IF) {                             // ci ej to if
+        } else if (curr->kind == AST_STMT_ASSIGN) {
+            if (!codegen_emit_locals_in_expr(curr->as.assign.value)) {
+                return false;
+            }
+        } else if (curr->kind == AST_STMT_RETURN) {
+            if (!codegen_emit_locals_in_expr(curr->as.ret.value)) {
+                return false;
+            }
+        } else if (curr->kind == AST_STMT_EXPR) {
+            if (!codegen_emit_locals_in_expr(curr->as.expr)) {
+                return false;
+            }
+        } else if (curr->kind == AST_STMT_IF) { // ci ej to if
+            if (!codegen_emit_locals_in_expr(curr->as.if_stmt.cond)) {
+                return false;
+            }
             if (!codegen_emit_locals(curr->as.if_stmt.then_block)) { // rekurzivne sa spravi co ma
                 return false;
             }
@@ -1122,9 +1294,36 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
                     return false;
                 }
             }
-        }
-        if (curr->kind == AST_STMT_WHILE) {
+        } else if (curr->kind == AST_STMT_WHILE) {
+            if (!codegen_emit_locals_in_expr(curr->as.while_stmt.cond)) {
+                return false;
+            }
             if (!codegen_emit_locals(curr->as.while_stmt.body)) { // rekurzivne volania tela while
+                return false;
+            }
+        } else if (curr->kind == AST_STMT_FOR) {
+            unsigned long fid = for_id_counter++;
+            if (printf("DEFVAR LF@$$for_end_%lu\nDEFVAR LF@$$for_step_%lu\n", fid, fid) < 0) {
+                return false;
+            }
+            if (!codegen_emit_locals_in_expr(curr->as.for_stmt.start_expr) ||
+                !codegen_emit_locals_in_expr(curr->as.for_stmt.end_expr) ||
+                !codegen_emit_locals_in_expr(curr->as.for_stmt.step_expr)) {
+                return false;
+            }
+            int id = register_local_var(curr->as.for_stmt.var_name, AST_TYPE_INT);
+            if (id < 0) {
+                return false;
+            }
+            if (printf("DEFVAR LF@%s$%d\n", curr->as.for_stmt.var_name, id) < 0) {
+                return false;
+            }
+            for (const AstExpr *g = curr->as.for_stmt.guards; g != NULL; g = g->next) {
+                if (!codegen_emit_locals_in_expr(g)) {
+                    return false;
+                }
+            }
+            if (!codegen_emit_locals(curr->as.for_stmt.body)) {
                 return false;
             }
         }
@@ -1162,6 +1361,7 @@ static bool codegen_generate_function(const AstFunc *func) {
     }
     var_stack_top = 0;
     var_next_id = 0;
+    for_id_counter = 0;
     if (!codegen_emit_locals(func->body)) {
         return false;
     }
@@ -1170,8 +1370,10 @@ static bool codegen_generate_function(const AstFunc *func) {
     current_function_ret_type = func->ret_type;
     var_stack_top = 0;
     var_next_id = 0;
+    for_id_counter = 0;
     if (func->body != NULL) {
-        if (!codegen_generate_statement_list(func->body, !current_function_is_unit)) {
+        if (!codegen_generate_statement_list(func->body, !current_function_is_unit,
+                                             current_function_ret_type)) {
             return false;
         }
         if (current_function_is_unit) {

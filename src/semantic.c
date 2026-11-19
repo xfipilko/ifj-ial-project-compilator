@@ -528,7 +528,7 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
     SymbolData var_data = {0};
     var_data.name = stmt->as.for_stmt.var_name;
     var_data.type = AST_TYPE_INT;
-    var_data.is_const = true; 
+    var_data.is_const = true;
     var_data.is_initialized = true;
 
     if (!symtable_insert(for_scope, stmt->as.for_stmt.var_name, var_data)) {

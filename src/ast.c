@@ -207,9 +207,7 @@ static void free_expr_list(AstExpr *expr) {
  * @brief Uvolni jeden vyraz vratane celeho podstromu, volaju ho aj ine moduly (napr. expr_parser pri chybe)
  * @param expr Koren vyrazu na uvolnenie, NULL sa ignoruje
  */
-void ast_expr_free(AstExpr *expr) {
-    free_expr(expr);
-}
+void ast_expr_free(AstExpr *expr) { free_expr(expr); }
 
 /**
  * @brief Uvolni jeden uzol prikazu a jeho vnorene casti

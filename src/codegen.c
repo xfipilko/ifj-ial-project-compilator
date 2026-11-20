@@ -22,6 +22,7 @@ static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type);
 static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type);
 static bool codegen_emit_locals(const AstStmt *stmt);
+static bool codegen_emit_builtin_floor(void);
 
 typedef struct {
     const char *name;
@@ -369,6 +370,46 @@ static bool codegen_emit_expression(const AstExpr *expr)
             return false;
         }
         return printf("LABEL $$expr_if_end_%lu\n", id) >= 0;
+    }
+
+    case AST_EXPR_MEMBER: {
+        const AstExpr *obj = expr->as.member.object;
+        const char *member = expr->as.member.member_name;
+        const AstExpr *args = expr->as.member.args;
+        int arg_lists = expr->as.member.arg_list_count;
+
+        if (!codegen_emit_expression(obj)) {
+            return false;
+        }
+
+        if (arg_lists == 0) {
+            if (strcmp(member, "toString") == 0) {
+                return printf("CALL $toStr\n") >= 0;
+            }
+            if (obj->type == AST_TYPE_DOUBLE && strcmp(member, "toInt") == 0) {
+                return printf("CALL $toInt\n") >= 0;
+            }
+            if (obj->type == AST_TYPE_DOUBLE && strcmp(member, "floor") == 0) {
+                return printf("CALL $floor\n") >= 0;
+            }
+            if (obj->type == AST_TYPE_STRING && strcmp(member, "length") == 0) {
+                return printf("CALL $strLength\n") >= 0;
+            }
+            return false;
+        }
+
+        for (const AstExpr *arg = args; arg != NULL; arg = arg->next) {
+            if (!codegen_emit_expression(arg)) {
+                return false;
+            }
+        }
+        if (obj->type == AST_TYPE_STRING && strcmp(member, "subStr") == 0) {
+            return printf("CALL $subStr\n") >= 0;
+        }
+        if (obj->type == AST_TYPE_STRING && strcmp(member, "ord") == 0) {
+            return printf("CALL $ord\n") >= 0;
+        }
+        return false;
     }
     default:
         return false;
@@ -889,6 +930,34 @@ static bool codegen_emit_bultin_readBoolean(void) {
     return true;
 }
 
+static bool codegen_emit_builtin_floor(void) {
+    if (printf("LABEL $floor\nCREATEFRAME\nPUSHFRAME\n") < 0) {
+        return false;
+    }
+    if (printf("DEFVAR LF@val\nDEFVAR LF@tmpInt\nDEFVAR LF@res\nDEFVAR LF@isGt\n") < 0) {
+        return false;
+    }
+    if (printf("POPS LF@val\n") < 0) {
+        return false;
+    }
+    if (printf("FLOAT2INT LF@tmpInt LF@val\nINT2FLOAT LF@res LF@tmpInt\n") < 0) {
+        return false;
+    }
+    if (printf("GT LF@isGt LF@res LF@val\n") < 0) {
+        return false;
+    }
+    if (printf("JUMPIFNEQ $$floor_ok LF@isGt bool@true\n") < 0) {
+        return false;
+    }
+    if (printf("SUB LF@res LF@res float@0x1p+0\n") < 0) {
+        return false;
+    }
+    if (printf("LABEL $$floor_ok\nPUSHS LF@res\nPOPFRAME\nRETURN\n") < 0) {
+        return false;
+    }
+    return true;
+}
+
 /**
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
@@ -936,6 +1005,9 @@ static bool codegen_emit_builtins(void)
         return false;
     }
     if (!codegen_emit_bultin_readBoolean()) {
+        return false;
+    }
+    if (!codegen_emit_builtin_floor()) {
         return false;
     }
     return true;
@@ -1244,7 +1316,7 @@ static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
             }
         }
         return true;
-    case AST_EXPR_IF:
+    case AST_EXPR_IF: // ak je to if tak sa rekurzivne zavola na podmienku, then a else
         return codegen_emit_locals_in_expr(expr->as.if_expr.cond) &&
                codegen_emit_locals(expr->as.if_expr.then_block) &&
                codegen_emit_locals(expr->as.if_expr.else_block);

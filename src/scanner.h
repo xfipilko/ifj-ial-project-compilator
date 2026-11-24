@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdio.h>
 
 // ====================================================================================================
@@ -71,7 +72,15 @@ typedef enum {
     TOKEN_COMMA,     // ,
     TOKEN_SEMICOLON, // ;
     TOKEN_DOT,       // .
-    TOKEN_AT_MAIN    // @main
+    TOKEN_AT_MAIN,   // @main
+
+    // 6. BOOLTHEN
+    TOKEN_KW_TRUE,
+    TOKEN_KW_FALSE,
+    TOKEN_NOT,
+    TOKEN_AND,
+    TOKEN_OR,
+    TOKEN_LARROW // <-
 } TokenType;
 
 // ====================================================================================================
@@ -88,12 +97,13 @@ typedef union {
 } TokenValue;
 
 /**
- * Struktura tokenu obsahujuca typ, hodnotu a riadok na ktorom je token (int).
+ * Struktura tokenu obsahujuca typ, hodnotu, riadok a informaciu o tom, ci pred nim bol EOL.
  */
 typedef struct {
     TokenType type;
     TokenValue value;
     int line;
+    bool newline_before;
 } Token;
 
 // ====================================================================================================

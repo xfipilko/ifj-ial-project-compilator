@@ -184,8 +184,16 @@ typedef struct AstFunc {
     struct AstFunc *next;
 } AstFunc;
 
+typedef struct AstExtension {
+    AstParam *receiver; // prijemca metod, napr. (value: Int), presne jeden typovany parameter
+    AstFunc *methods;   // prva metoda bloku extension, ostatne cez next
+    int line;
+    struct AstExtension *next;
+} AstExtension; // jeden blok extension (EXTKW)
+
 typedef struct {
-    AstFunc *functions; // prva funkcia, ostatne cez next
+    AstFunc *functions;       // prva funkcia, ostatne cez next
+    AstExtension *extensions; // prvy blok extension, ostatne cez next, NULL ak ziadny nie je (EXTKW)
 } AstProgram;
 
 // ---------- Funkcie ----------
@@ -225,6 +233,13 @@ AstProgram *ast_program_new(void);
  * @return Ukazovatel na alokovany uzol AstFunc
  */
 AstFunc *ast_func_new(const char *name, int line);
+
+/**
+ * @brief Alokuje a inicializuje novy blok extension
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExtension
+ */
+AstExtension *ast_extension_new(int line);
 
 /**
  * @brief Alokuje a inicializuje novy uzol parametra

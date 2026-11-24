@@ -11,18 +11,37 @@
 #include <stdio.h>
 #include <string.h>
 
-static unsigned long label_counter = 0; // pocita pocet if/while v celom programe
+static unsigned long label_counter = 0;       // pocita pocet if/while v celom programe
 static bool current_function_is_unit = false; // true ak je aktualna funkcia typu unit, false inak
 static unsigned long for_id_counter = 0;      // unikatne ID pre kazdy for cyklus v ramci funkcie
 static const AstProgram *current_program =
     NULL; // ukazovatel na aktualny program, aby sa dalo hladat parametre funkcii
 static AstType current_function_ret_type = AST_TYPE_NONE; // typ navratovej hodnoty aktualnej funkcie
 static const AstParam *current_function_params = NULL;    // ukazovatel na parametre aktualnej funkcie
+static const AstParam *current_extension_receiver = NULL;
 static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type);
 static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type);
 static bool codegen_emit_locals(const AstStmt *stmt);
 static bool codegen_emit_builtin_floor(void);
+static bool codegen_emit_expression(const AstExpr *expr);
+
+static const char *codegen_type_name(AstType type) {
+    switch (type) {
+    case AST_TYPE_INT:
+        return "Int";
+    case AST_TYPE_DOUBLE:
+        return "Double";
+    case AST_TYPE_STRING:
+        return "String";
+    case AST_TYPE_BOOL:
+        return "Bool";
+    case AST_TYPE_UNIT:
+        return "Unit";
+    default:
+        return "Unknown";
+    }
+}
 
 typedef struct {
     const char *name;
@@ -77,6 +96,9 @@ static AstType lookup_var_type(const char *name) {
             return p->type;
         }
     }
+    if (current_extension_receiver != NULL && strcmp(current_extension_receiver->name, name) == 0) {
+        return current_extension_receiver->type;
+    }
     return AST_TYPE_NONE;
 }
 
@@ -124,14 +146,47 @@ static const AstParam *codegen_find_params(const char *name) {
     return NULL;
 }
 
+static bool codegen_emit_call_args(const AstExpr *args, int arg_list_count, const AstParam *params,
+                                   bool is_builtin_to_int) {
+    if (args == NULL) {
+        return true;
+    }
+    int lists = (arg_list_count > 0) ? arg_list_count : 1;
+    const AstParam *param = params;
+
+    for (int list_idx = 0; list_idx < lists; list_idx++) {
+        while (param != NULL && arg_list_count > 0 && param->list_index < list_idx) {
+            param = param->next;
+        }
+        for (const AstExpr *arg = args; arg != NULL; arg = arg->next) {
+            if (arg_list_count > 0 && arg->list_index != list_idx) {
+                continue;
+            }
+            if (!codegen_emit_expression(arg)) {
+                return false;
+            }
+            if (param != NULL && (arg_list_count == 0 || param->list_index == list_idx)) {
+                if (!codegen_emit_conversion(arg->type, param->type)) {
+                    return false;
+                }
+                param = param->next;
+            } else if (is_builtin_to_int) {
+                if (!codegen_emit_conversion(arg->type, AST_TYPE_DOUBLE)) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
 /**
  * @brief Inicializuje generovanie kodu.
  * @param main_function_name Meno hlavnej funkcie.
  * @return true pri uspechu, false pri chybe.
  */
 static bool codegen_init(const char *main_function_name) {
-    if (main_function_name == NULL)
-    {
+    if (main_function_name == NULL) {
         return false;
     }
     if (printf(".IFJcode26\nDEFVAR GF@$-tmp1\nDEFVAR GF@$-tmp2\nCALL $%s\nJUMP $$end_of_program\n",
@@ -179,15 +234,12 @@ static bool codegen_emit_string_literal(const char *str) {
  * @param expr Ukazovatel na vyraz.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_expression(const AstExpr *expr)
-{
-    if (expr == NULL)
-    {
+static bool codegen_emit_expression(const AstExpr *expr) {
+    if (expr == NULL) {
         return false;
     }
 
-    switch (expr->kind)
-    {
+    switch (expr->kind) {
     case AST_EXPR_INT:
         return printf("PUSHS int@%d\n", expr->as.int_val) >= 0;
     case AST_EXPR_DOUBLE:
@@ -208,19 +260,16 @@ static bool codegen_emit_expression(const AstExpr *expr)
         print_var_name(expr->as.name);
         return printf("\n") >= 0;
     case AST_EXPR_UNARY: // unarne plus a minus
-        if (!codegen_emit_expression(expr->as.unary.operand))
-        {
+        if (!codegen_emit_expression(expr->as.unary.operand)) {
             return false;
         }
         if (expr->as.unary.op == AST_OP_NOT) { // vyhodnoti boll operand na vrchu zasobinka a zneguje ho
             return printf("NOTS\n") >= 0;
         }
-        if (expr->as.unary.op == AST_OP_POS)
-        {
+        if (expr->as.unary.op == AST_OP_POS) {
             return true;
         }
-        if (expr->type == AST_TYPE_DOUBLE)
-        {
+        if (expr->type == AST_TYPE_DOUBLE) {
             return printf("PUSHS float@-0x1p+0\nMULS\n") >= 0;
         }
         return printf("PUSHS int@-1\nMULS\n") >= 0;
@@ -267,25 +316,20 @@ static bool codegen_emit_expression(const AstExpr *expr)
                 ? left->type != right->type
                 : expr->type == AST_TYPE_DOUBLE; // true ak je potrebne konvertovat int na double, false inak
 
-        if (!codegen_emit_expression(left))
-        {
+        if (!codegen_emit_expression(left)) {
             return false;
         }
-        if (promote_operands && left->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
-        {
+        if (promote_operands && left->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0) {
             return false;
         }
-        if (!codegen_emit_expression(right))
-        {
+        if (!codegen_emit_expression(right)) {
             return false;
         }
-        if (promote_operands && right->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0)
-        {
+        if (promote_operands && right->type == AST_TYPE_INT && printf("INT2FLOATS\n") < 0) {
             return false;
         }
 
-        switch (expr->as.binary.op)
-        {
+        switch (expr->as.binary.op) {
         case AST_OP_ADD:
             if (expr->type ==
                 AST_TYPE_STRING) { // ak je typ string, tak sa pouzije CONCAT -spoji ich to ako v pythone
@@ -322,26 +366,9 @@ static bool codegen_emit_expression(const AstExpr *expr)
         bool is_builtin_to_int =
             (param == NULL && strcmp(expr->as.call.name, "toInt") ==
                                   0); // true ak ide o volanie vstavanej funkcie toInt, false inak
-        for (const AstExpr *arg = expr->as.call.args; arg != NULL; arg = arg->next)
-        {
-            if (!codegen_emit_expression(arg))
-            {
-                return false;
-            }
-            if (param != NULL) {
-                if (!codegen_emit_conversion(
-                        arg->type,
-                        param->type)) { // ak je typ argumentu iny ako typ parametra, tak sa zavola konverzia
-                    return false;
-                }
-                param = param->next;
-            } else if (is_builtin_to_int) {
-                if (!codegen_emit_conversion(arg->type,
-                                             AST_TYPE_DOUBLE)) { // ak ide o volanie vstavanej funkcie toInt,
-                                                                 // tak sa konvertuje argument na double
-                    return false;
-                }
-            }
+        if (!codegen_emit_call_args(expr->as.call.args, expr->as.call.arg_list_count, param,
+                                    is_builtin_to_int)) {
+            return false;
         }
         return printf("CALL $%s\n", expr->as.call.name) >= 0;
     }
@@ -354,19 +381,28 @@ static bool codegen_emit_expression(const AstExpr *expr)
         if (printf("PUSHS bool@false\nJUMPIFEQS $$expr_else_%lu\n", id) < 0) {
             return false;
         }
-        int saved_then = var_stack_top;
-        bool ok_then = codegen_generate_statement_list(expr->as.if_expr.then_block, true, expr->type);
-        var_stack_top = saved_then;
-        if (!ok_then) {
+        if (expr->as.if_expr.then_block != NULL) {
+            int saved_then = var_stack_top;
+            bool ok_then = codegen_generate_statement_list(expr->as.if_expr.then_block, true, expr->type);
+            var_stack_top = saved_then;
+            if (!ok_then) {
+                return false;
+            }
+        } else if (printf("PUSHS nil@nil\n") < 0) {
             return false;
         }
+
         if (printf("JUMP $$expr_if_end_%lu\nLABEL $$expr_else_%lu\n", id, id) < 0) {
             return false;
         }
-        int saved_else = var_stack_top;
-        bool ok_else = codegen_generate_statement_list(expr->as.if_expr.else_block, true, expr->type);
-        var_stack_top = saved_else;
-        if (!ok_else) {
+        if (expr->as.if_expr.else_block != NULL) {
+            int saved_else = var_stack_top;
+            bool ok_else = codegen_generate_statement_list(expr->as.if_expr.else_block, true, expr->type);
+            var_stack_top = saved_else;
+            if (!ok_else) {
+                return false;
+            }
+        } else if (printf("PUSHS nil@nil\n") < 0) {
             return false;
         }
         return printf("LABEL $$expr_if_end_%lu\n", id) >= 0;
@@ -380,6 +416,21 @@ static bool codegen_emit_expression(const AstExpr *expr)
 
         if (!codegen_emit_expression(obj)) {
             return false;
+        }
+        if (current_program != NULL) {
+            for (const AstExtension *ext = current_program->extensions; ext != NULL; ext = ext->next) {
+                if (ext->receiver != NULL && ext->receiver->type == obj->type) {
+                    for (const AstFunc *method = ext->methods; method != NULL; method = method->next) {
+                        if (strcmp(method->name, member) == 0) {
+                            if (!codegen_emit_call_args(args, arg_lists, method->params, false)) {
+                                return false;
+                            }
+                            return printf("CALL $%s$%s\n", codegen_type_name(ext->receiver->type),
+                                          method->name) >= 0;
+                        }
+                    }
+                }
+            }
         }
 
         if (arg_lists == 0) {
@@ -397,17 +448,18 @@ static bool codegen_emit_expression(const AstExpr *expr)
             }
             return false;
         }
-
-        for (const AstExpr *arg = args; arg != NULL; arg = arg->next) {
-            if (!codegen_emit_expression(arg)) {
-                return false;
+        if (arg_lists == 1) {
+            for (const AstExpr *arg = args; arg != NULL; arg = arg->next) {
+                if (!codegen_emit_expression(arg)) {
+                    return false;
+                }
             }
-        }
-        if (obj->type == AST_TYPE_STRING && strcmp(member, "subStr") == 0) {
-            return printf("CALL $subStr\n") >= 0;
-        }
-        if (obj->type == AST_TYPE_STRING && strcmp(member, "ord") == 0) {
-            return printf("CALL $ord\n") >= 0;
+            if (obj->type == AST_TYPE_STRING && strcmp(member, "subStr") == 0) {
+                return printf("CALL $subStr\n") >= 0;
+            }
+            if (obj->type == AST_TYPE_STRING && strcmp(member, "ord") == 0) {
+                return printf("CALL $ord\n") >= 0;
+            }
         }
         return false;
     }
@@ -420,21 +472,17 @@ static bool codegen_emit_expression(const AstExpr *expr)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_print(void)
-{
-    if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_print(void) {
+    if (printf("LABEL $print\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
     if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@val\n") < 0)
-    {
+    if (printf("POPS LF@val\n") < 0) {
         return false;
     }
-    if (printf("TYPE LF@type LF@val\n") < 0)
-    {
+    if (printf("TYPE LF@type LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMPIFEQ $$print_nil LF@type string@nil\n") < 0) {
@@ -456,29 +504,23 @@ static bool codegen_emit_builtin_print(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie readInt.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_readInt(void)
-{
-    if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_readInt(void) {
+    if (printf("LABEL $readInt\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0) {
         return false;
     }
-    if (printf("READ LF@val int\n") < 0)
-    {
+    if (printf("READ LF@val int\n") < 0) {
         return false;
     }
-    if (printf("TYPE LF@type LF@val\n") < 0)
-    {
+    if (printf("TYPE LF@type LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMPIFNEQ $$readInt_ok LF@type string@nil\n") < 0) {
         return false;
     }
-    if (printf("MOVE LF@val int@0\n") < 0)
-    {
+    if (printf("MOVE LF@val int@0\n") < 0) {
         return false;
     }
     if (printf("LABEL $$readInt_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
@@ -491,30 +533,23 @@ static bool codegen_emit_builtin_readInt(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie strLength.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_strLength(void)
-{
-    if (printf("LABEL $strLength\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_strLength(void) {
+    if (printf("LABEL $strLength\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@str\nDEFVAR LF@len\n") < 0)
-    {
+    if (printf("DEFVAR LF@str\nDEFVAR LF@len\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@str\n") < 0)
-    {
+    if (printf("POPS LF@str\n") < 0) {
         return false;
     }
-    if (printf("STRLEN LF@len LF@str\n") < 0)
-    {
+    if (printf("STRLEN LF@len LF@str\n") < 0) {
         return false;
     }
-    if (printf("PUSHS LF@len\n") < 0)
-    {
+    if (printf("PUSHS LF@len\n") < 0) {
         return false;
     }
-    if (printf("POPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("POPFRAME\nRETURN\n") < 0) {
         return false;
     }
 
@@ -525,29 +560,23 @@ static bool codegen_emit_builtin_strLength(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie readDouble.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_readDouble(void)
-{
-    if (printf("LABEL $readDouble\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_readDouble(void) {
+    if (printf("LABEL $readDouble\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0) {
         return false;
     }
-    if (printf("READ LF@val float\n") < 0)
-    {
+    if (printf("READ LF@val float\n") < 0) {
         return false;
     }
-    if (printf("TYPE LF@type LF@val\n") < 0)
-    {
+    if (printf("TYPE LF@type LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMPIFNEQ $$readDouble_ok LF@type string@nil\n") < 0) {
         return false;
     }
-    if (printf("MOVE LF@val float@0x0p+0\n") < 0)
-    {
+    if (printf("MOVE LF@val float@0x0p+0\n") < 0) {
         return false;
     }
     if (printf("LABEL $$readDouble_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
@@ -560,29 +589,23 @@ static bool codegen_emit_builtin_readDouble(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie readLine.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_readLine(void)
-{
-    if (printf("LABEL $readLine\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_readLine(void) {
+    if (printf("LABEL $readLine\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\n") < 0) {
         return false;
     }
-    if (printf("READ LF@val string\n") < 0)
-    {
+    if (printf("READ LF@val string\n") < 0) {
         return false;
     }
-    if (printf("TYPE LF@type LF@val\n") < 0)
-    {
+    if (printf("TYPE LF@type LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMPIFNEQ $$readLine_ok LF@type string@nil\n") < 0) {
         return false;
     }
-    if (printf("MOVE LF@val string@\n") < 0)
-    {
+    if (printf("MOVE LF@val string@\n") < 0) {
         return false;
     }
     if (printf("LABEL $$readLine_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
@@ -595,30 +618,23 @@ static bool codegen_emit_builtin_readLine(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie toInt.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_toInt(void)
-{
-    if (printf("LABEL $toInt\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_toInt(void) {
+    if (printf("LABEL $toInt\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@res\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@res\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@val\n") < 0)
-    {
+    if (printf("POPS LF@val\n") < 0) {
         return false;
     }
-    if (printf("FLOAT2INT LF@res LF@val\n") < 0)
-    {
+    if (printf("FLOAT2INT LF@res LF@val\n") < 0) {
         return false;
     }
-    if (printf("PUSHS LF@res\n") < 0)
-    {
+    if (printf("PUSHS LF@res\n") < 0) {
         return false;
     }
-    if (printf("POPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("POPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -628,18 +644,14 @@ static bool codegen_emit_builtin_toInt(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie toStr.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_toStr(void)
-{
-    if (printf("LABEL $toStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_toStr(void) {
+    if (printf("LABEL $toStr\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@val\nDEFVAR LF@type\nDEFVAR LF@str\n") < 0)
-    {
+    if (printf("DEFVAR LF@val\nDEFVAR LF@type\nDEFVAR LF@str\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@val\n") < 0)
-    {
+    if (printf("POPS LF@val\n") < 0) {
         return false;
     }
     if (printf("TYPE LF@type LF@val\n") < 0) // do type sa ulozi typ premennej(int/float/str/nil)
@@ -658,8 +670,7 @@ static bool codegen_emit_builtin_toStr(void)
     if (printf("JUMPIFEQ $$boolToStr LF@type string@bool\n") < 0) {
         return false;
     }
-    if (printf("FLOAT2STR LF@str LF@val\n") < 0)
-    {
+    if (printf("FLOAT2STR LF@str LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMP $$toStr_end\n") < 0) {
@@ -668,8 +679,7 @@ static bool codegen_emit_builtin_toStr(void)
     if (printf("LABEL $$intToStr\n") < 0) {
         return false;
     }
-    if (printf("INT2STR LF@str LF@val\n") < 0)
-    {
+    if (printf("INT2STR LF@str LF@val\n") < 0) {
         return false;
     }
     if (printf("JUMP $$toStr_end\n") < 0) {
@@ -708,8 +718,7 @@ static bool codegen_emit_builtin_toStr(void)
     if (printf("LABEL $$toStr_end\n") < 0) {
         return false;
     }
-    if (printf("PUSHS LF@str\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("PUSHS LF@str\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -719,29 +728,23 @@ static bool codegen_emit_builtin_toStr(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie subStr.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_subStr(void)
-{
-    if (printf("LABEL $subStr\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_subStr(void) {
+    if (printf("LABEL $subStr\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@end\nDEFVAR LF@start\nDEFVAR LF@val\n") < 0)
-    {
+    if (printf("DEFVAR LF@end\nDEFVAR LF@start\nDEFVAR LF@val\n") < 0) {
         return false;
     }
     if (printf("POPS LF@end\nPOPS LF@start\nPOPS LF@val\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@len\n") < 0)
-    {
+    if (printf("DEFVAR LF@len\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@res\nMOVE LF@res string@\n") < 0)
-    {
+    if (printf("DEFVAR LF@res\nMOVE LF@res string@\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@cnt\nMOVE LF@cnt LF@start\n") < 0)
-    {
+    if (printf("DEFVAR LF@cnt\nMOVE LF@cnt LF@start\n") < 0) {
         return false;
     }
     if (printf("DEFVAR LF@char\nDEFVAR LF@tmpBool\n") < 0) {
@@ -765,8 +768,7 @@ static bool codegen_emit_builtin_subStr(void)
     if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("STRLEN LF@len LF@val\n") < 0)
-    {
+    if (printf("STRLEN LF@len LF@val\n") < 0) {
         return false;
     }
     if (printf("GT LF@tmpBool LF@start LF@len\n") < 0) {
@@ -775,9 +777,7 @@ static bool codegen_emit_builtin_subStr(void)
     if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("JUMPIFEQ $$subStr_end LF@start LF@len\n") < 0) {
-        return false;
-    }
+
     if (printf("GT LF@tmpBool LF@end LF@len\n") < 0) {
         return false;
     }
@@ -790,16 +790,13 @@ static bool codegen_emit_builtin_subStr(void)
     if (printf("JUMPIFEQ $$subStr_endOK LF@cnt LF@end\n") < 0) {
         return false;
     }
-    if (printf("GETCHAR LF@char LF@val LF@cnt\n") < 0)
-    {
+    if (printf("GETCHAR LF@char LF@val LF@cnt\n") < 0) {
         return false;
     }
-    if (printf("CONCAT LF@res LF@res LF@char\n") < 0)
-    {
+    if (printf("CONCAT LF@res LF@res LF@char\n") < 0) {
         return false;
     }
-    if (printf("ADD LF@cnt LF@cnt int@1\n") < 0)
-    {
+    if (printf("ADD LF@cnt LF@cnt int@1\n") < 0) {
         return false;
     }
     if (printf("JUMP $$subStr_loop\n") < 0) {
@@ -818,10 +815,8 @@ static bool codegen_emit_builtin_subStr(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie ord.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_ord(void)
-{
-    if (printf("LABEL $ord\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_ord(void) {
+    if (printf("LABEL $ord\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
     if (printf("DEFVAR LF@val\nDEFVAR LF@idx\nDEFVAR LF@res\nDEFVAR LF@len\nDEFVAR LF@tmpBool\n") < 0) {
@@ -833,8 +828,7 @@ static bool codegen_emit_builtin_ord(void)
     if (printf("JUMPIFEQ $$ord_error LF@val string@\n") < 0) {
         return false;
     }
-    if (printf("STRLEN LF@len LF@val\n") < 0)
-    {
+    if (printf("STRLEN LF@len LF@val\n") < 0) {
         return false;
     }
     if (printf("GT LF@tmpBool LF@idx LF@len\n") < 0) {
@@ -852,8 +846,7 @@ static bool codegen_emit_builtin_ord(void)
     if (printf("JUMPIFEQ $$ord_error LF@tmpBool bool@true\n") < 0) {
         return false;
     }
-    if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0)
-    {
+    if (printf("STRI2INT LF@res LF@val LF@idx\n") < 0) {
         return false;
     }
     if (printf("JUMP $$ord_end\n") < 0) {
@@ -865,8 +858,7 @@ static bool codegen_emit_builtin_ord(void)
     if (printf("LABEL $$ord_end\n") < 0) {
         return false;
     }
-    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -876,26 +868,20 @@ static bool codegen_emit_builtin_ord(void)
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie chr.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtin_chr(void)
-{
-    if (printf("LABEL $chr\nCREATEFRAME\nPUSHFRAME\n") < 0)
-    {
+static bool codegen_emit_builtin_chr(void) {
+    if (printf("LABEL $chr\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
-    if (printf("DEFVAR LF@idx\nDEFVAR LF@res\n") < 0)
-    {
+    if (printf("DEFVAR LF@idx\nDEFVAR LF@res\n") < 0) {
         return false;
     }
-    if (printf("POPS LF@idx\n") < 0)
-    {
+    if (printf("POPS LF@idx\n") < 0) {
         return false;
     }
-    if (printf("INT2CHAR LF@res LF@idx\n") < 0)
-    {
+    if (printf("INT2CHAR LF@res LF@idx\n") < 0) {
         return false;
     }
-    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0)
-    {
+    if (printf("PUSHS LF@res\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -962,46 +948,35 @@ static bool codegen_emit_builtin_floor(void) {
  * @brief Vygeneruje IFJcode26 pre vstavane funkcie.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_builtins(void)
-{
-    if (!codegen_emit_builtin_print())
-    {
+static bool codegen_emit_builtins(void) {
+    if (!codegen_emit_builtin_print()) {
         return false;
     }
-    if (!codegen_emit_builtin_readInt())
-    {
+    if (!codegen_emit_builtin_readInt()) {
         return false;
     }
-    if (!codegen_emit_builtin_strLength())
-    {
+    if (!codegen_emit_builtin_strLength()) {
         return false;
     }
-    if (!codegen_emit_builtin_chr())
-    {
+    if (!codegen_emit_builtin_chr()) {
         return false;
     }
-    if (!codegen_emit_builtin_ord())
-    {
+    if (!codegen_emit_builtin_ord()) {
         return false;
     }
-    if (!codegen_emit_builtin_readDouble())
-    {
+    if (!codegen_emit_builtin_readDouble()) {
         return false;
     }
-    if (!codegen_emit_builtin_readLine())
-    {
+    if (!codegen_emit_builtin_readLine()) {
         return false;
     }
-    if (!codegen_emit_builtin_subStr())
-    {
+    if (!codegen_emit_builtin_subStr()) {
         return false;
     }
-    if (!codegen_emit_builtin_toInt())
-    {
+    if (!codegen_emit_builtin_toInt()) {
         return false;
     }
-    if (!codegen_emit_builtin_toStr())
-    {
+    if (!codegen_emit_builtin_toStr()) {
         return false;
     }
     if (!codegen_emit_bultin_readBoolean()) {
@@ -1413,16 +1388,93 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
     return true;
 }
 
-/**
- * @brief Vygeneruje IFJcode26 pre parametre funkcie, v obratenom poradi lebo na stack sa davaju od konca.
- * @return true pri uspechu, false pri chybe zapisu na stdout.
- */
-static bool codegen_emit_params(const AstParam *param) {
-    if (param != NULL) {
-        if (!codegen_emit_params(param->next)) {
+static bool codegen_emit_params_in_list(const AstParam *param, int target_list_idx, bool filter_by_list) {
+    if (param == NULL) {
+        return true;
+    }
+    if (!codegen_emit_params_in_list(param->next, target_list_idx, filter_by_list)) {
+        return false;
+    }
+    if (!filter_by_list || param->list_index == target_list_idx) {
+        return printf("DEFVAR LF@%s\nPOPS LF@%s\n", param->name, param->name) >= 0;
+    }
+    return true;
+}
+
+static bool codegen_emit_params(const AstParam *param, int param_list_count) {
+    if (param == NULL) {
+        return true;
+    }
+    if (param_list_count <= 0) {
+        return codegen_emit_params_in_list(param, 0, false);
+    }
+    for (int list_idx = param_list_count - 1; list_idx >= 0; list_idx--) {
+        if (!codegen_emit_params_in_list(param, list_idx, true)) {
             return false;
         }
-        return printf("DEFVAR LF@%s\nPOPS LF@%s\n", param->name, param->name) >= 0;
+    }
+    return true;
+}
+
+static bool codegen_generate_extension_method(const AstParam *reciever, const AstFunc *method) {
+    if (reciever == NULL || method == NULL) {
+        return false;
+    }
+    const char *type_str = codegen_type_name(reciever->type);
+    if (printf("LABEL $%s$%s\nCREATEFRAME\nPUSHFRAME\n", type_str, method->name) < 0) {
+        return false;
+    }
+    if (!codegen_emit_params(method->params, method->param_list_count)) {
+        return false;
+    }
+    if (printf("DEFVAR LF@%s\nPOPS LF@%s\n", reciever->name, reciever->name) < 0) {
+        return false;
+    }
+    var_next_id = 0;
+    var_stack_top = 0;
+    for_id_counter = 0;
+    if (!codegen_emit_locals(method->body)) {
+        return false;
+    }
+    current_function_params = method->params;
+    current_extension_receiver = reciever;
+    current_function_is_unit = (method->ret_type == AST_TYPE_UNIT);
+    current_function_ret_type = method->ret_type;
+    var_stack_top = 0;
+    var_next_id = 0;
+    for_id_counter = 0;
+
+    bool ok = true;
+
+    if (method->body != NULL) {
+        ok = codegen_generate_statement_list(method->body, !current_function_is_unit,
+                                             current_function_ret_type);
+        if (ok) {
+            if (current_function_is_unit) {
+                ok = printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
+            } else {
+                ok = printf("POPFRAME\nRETURN\n") >= 0;
+            }
+        }
+
+    } else {
+        ok = printf("PUSHS nil@nil\nPOPFRAME\nRETURN\n") >= 0;
+    }
+    current_extension_receiver = NULL;
+    return ok;
+}
+
+static bool codegen_generate_extension(const AstExtension *ext) {
+    if (ext == NULL) {
+        return false;
+    }
+    if (ext->methods == NULL) {
+        return true;
+    }
+    for (const AstFunc *method = ext->methods; method != NULL; method = method->next) {
+        if (!codegen_generate_extension_method(ext->receiver, method)) {
+            return false;
+        }
     }
     return true;
 }
@@ -1438,7 +1490,7 @@ static bool codegen_generate_function(const AstFunc *func) {
     if (printf("LABEL $%s\nCREATEFRAME\nPUSHFRAME\n", func->name) < 0) {
         return false;
     }
-    if (!codegen_emit_params(func->params)) {
+    if (!codegen_emit_params(func->params, func->param_list_count)) {
         return false;
     }
     var_stack_top = 0;
@@ -1492,6 +1544,12 @@ bool codegen_generate(const AstProgram *program) {
     for (const AstFunc *curr = program->functions; curr != NULL;
          curr = curr->next) { // prejde cely list funkcii a vygeneruje ich
         if (!codegen_generate_function(curr)) {
+            return false;
+        }
+    }
+
+    for (const AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        if (!codegen_generate_extension(ext)) {
             return false;
         }
     }

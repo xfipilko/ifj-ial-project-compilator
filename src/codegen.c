@@ -18,7 +18,8 @@ static const AstProgram *current_program =
     NULL; // ukazovatel na aktualny program, aby sa dalo hladat parametre funkcii
 static AstType current_function_ret_type = AST_TYPE_NONE; // typ navratovej hodnoty aktualnej funkcie
 static const AstParam *current_function_params = NULL;    // ukazovatel na parametre aktualnej funkcie
-static const AstParam *current_extension_receiver = NULL;
+static const AstParam *current_extension_receiver =
+    NULL; // ukazovatel na receiver aktualnej extension, NULL ak nie je v extension
 static bool codegen_emit_builtins(void);
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type);
 static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type);
@@ -43,7 +44,7 @@ static const char *codegen_type_name(AstType type) {
     }
 }
 
-typedef struct {
+typedef struct { // uchovava informacie o lokalnej premennej v ramci jednej funkcie
     const char *name;
     int id;
     AstType type;
@@ -146,6 +147,14 @@ static const AstParam *codegen_find_params(const char *name) {
     return NULL;
 }
 
+/**
+ * @brief Vygeneruje volanie funkcie s danymi argumentami.
+ * @param args Zoznam argumentov.
+ * @param arg_list_count Pocet zoznamov argumentov.
+ * @param params Zoznam parametrov funkcie.
+ * @param is_builtin_to_int Priznak, ci sa jedna o builtin funkciu na konverziu na integer.
+ * @return true pri uspechu, false pri chybe.
+ */
 static bool codegen_emit_call_args(const AstExpr *args, int arg_list_count, const AstParam *params,
                                    bool is_builtin_to_int) {
     if (args == NULL) {
@@ -373,7 +382,7 @@ static bool codegen_emit_expression(const AstExpr *expr) {
         return printf("CALL $%s\n", expr->as.call.name) >= 0;
     }
 
-    case AST_EXPR_IF: {
+    case AST_EXPR_IF: { // vyhodnoti podmienku, ak je true, tak sa vykona then_block, inak else_block
         unsigned long id = label_counter++;
         if (!codegen_emit_expression(expr->as.if_expr.cond)) {
             return false;
@@ -408,7 +417,7 @@ static bool codegen_emit_expression(const AstExpr *expr) {
         return printf("LABEL $$expr_if_end_%lu\n", id) >= 0;
     }
 
-    case AST_EXPR_MEMBER: {
+    case AST_EXPR_MEMBER: { // volanie metody na objekte, napr. obj.method(args)
         const AstExpr *obj = expr->as.member.object;
         const char *member = expr->as.member.member_name;
         const AstExpr *args = expr->as.member.args;
@@ -463,6 +472,28 @@ static bool codegen_emit_expression(const AstExpr *expr) {
         }
         return false;
     }
+    case AST_EXPR_INTERP: { // vyhodnoti interpolacny retazec, napr. "Hello {name}, you have {count} new
+                            // messages."
+        if (printf("PUSHS string@\n") < 0) {
+            return false;
+        }
+        for (const AstExpr *part = expr->as.interp_parts; part != NULL; part = part->next) {
+            if (!codegen_emit_expression(part)) {
+                return false;
+            }
+            if (part->type != AST_TYPE_STRING) {
+                if (printf("CALL $toStr\n") < 0) {
+                    return false;
+                }
+            }
+            if (printf("POPS GF@$-tmp1\nPOPS GF@$-tmp2\nCONCAT GF@$-tmp1 GF@$-tmp2 GF@$-tmp1\nPUSHS "
+                       "GF@$-tmp1\n") < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     default:
         return false;
     }
@@ -916,6 +947,11 @@ static bool codegen_emit_bultin_readBoolean(void) {
     return true;
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre vstavanu funkciu floor, ktora zaokruhli double cislo nadol na najblizsi
+ * int.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_builtin_floor(void) {
     if (printf("LABEL $floor\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
@@ -989,7 +1025,8 @@ static bool codegen_emit_builtins(void) {
 }
 
 /**
- * @brief Vygeneruje IFJcode26 pre zoznam prikazov.
+ * @brief Vygeneruje IFJcode26 pre zoznam prikazov, ktore sa maju vykonat v poradi, a to aj rekurzivne pre
+ * vnoreny blok prikazov.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type) {
@@ -1274,6 +1311,11 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType
     }
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre lokalne premenne v vyrazoch.
+ * @param expr Vyraz, v ktorom sa vyhodnotuju lokalne premenne.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
     if (expr == NULL) {
         return true;
@@ -1301,6 +1343,13 @@ static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
         }
         for (const AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
             if (!codegen_emit_locals_in_expr(arg)) {
+                return false;
+            }
+        }
+        return true;
+    case AST_EXPR_INTERP:
+        for (const AstExpr *part = expr->as.interp_parts; part != NULL; part = part->next) {
+            if (!codegen_emit_locals_in_expr(part)) {
                 return false;
             }
         }
@@ -1388,6 +1437,13 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
     return true;
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre parametre v zozname.
+ * @param param Zoznam parametrov.
+ * @param target_list_idx Index cieloveho zoznamu parametrov.
+ * @param filter_by_list Priznak, ci sa ma filtrovat podla zoznamu.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_params_in_list(const AstParam *param, int target_list_idx, bool filter_by_list) {
     if (param == NULL) {
         return true;
@@ -1401,6 +1457,12 @@ static bool codegen_emit_params_in_list(const AstParam *param, int target_list_i
     return true;
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre parametre, ci uz vsetky alebo len z konkretnych zoznamov.
+ * @param param Zoznam parametrov.
+ * @param param_list_count pocet zoznamov parametrov.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_emit_params(const AstParam *param, int param_list_count) {
     if (param == NULL) {
         return true;
@@ -1416,6 +1478,12 @@ static bool codegen_emit_params(const AstParam *param, int param_list_count) {
     return true;
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre metodu rozsirenia.
+ * @param reciever Prijimac metody.
+ * @param method Metoda, ktorá sa má vygenerovať.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_generate_extension_method(const AstParam *reciever, const AstFunc *method) {
     if (reciever == NULL || method == NULL) {
         return false;
@@ -1464,6 +1532,11 @@ static bool codegen_generate_extension_method(const AstParam *reciever, const As
     return ok;
 }
 
+/**
+ * @brief Vygeneruje IFJcode26 pre rozsirenie.
+ * @param ext Rozsirenie, ktoré sa má vygenerovať.
+ * @return true pri uspechu, false pri chybe zapisu na stdout.
+ */
 static bool codegen_generate_extension(const AstExtension *ext) {
     if (ext == NULL) {
         return false;

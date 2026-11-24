@@ -64,7 +64,8 @@ typedef enum {
     AST_EXPR_CALL,   // f(arg1, arg2)
     AST_EXPR_MEMBER, // pristup cez bodku, objekt.clen (rozsirenie)
     AST_EXPR_BOOL,   // literal true alebo false (BOOLTHEN)
-    AST_EXPR_IF      // if ako vyraz (CONTROL)
+    AST_EXPR_IF,     // if ako vyraz (CONTROL)
+    AST_EXPR_INTERP  // interpolovany retazec s"..." (INTERPOLATEDS)
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;

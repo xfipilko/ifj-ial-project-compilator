@@ -151,25 +151,8 @@ static int sem_check_block(AstStmt *block, SymTable *scope, AstType expected_ret
     return 0;
 }
 
-static AstType sem_block_result_type(const AstStmt *block, AstType expected_return_type) {
-    if (block == NULL) {
-        return AST_TYPE_UNIT;
-    }
-    const AstStmt *last = sem_last_stmt(block);
-    if (last->kind == AST_STMT_EXPR) {
-        return (last->as.expr != NULL) ? last->as.expr->type : AST_TYPE_UNIT;
-    }
-    if (sem_block_returns(last)) {
-        return (expected_return_type != AST_TYPE_NONE) ? expected_return_type : AST_TYPE_UNIT;
-    }
-    if (last->kind == AST_STMT_IF) {
-        AstType nested = AST_TYPE_NONE;
-        if (sem_if_stmt_result_type(last, expected_return_type, &nested)) {
-            return nested;
-        }
-    }
-    return AST_TYPE_UNIT;
-}
+static AstType sem_block_result_type(const AstStmt *block, AstType expected_return_type);
+static bool sem_if_stmt_result_type(const AstStmt *if_stmt, AstType expected_ret, AstType *out_type);
 
 static bool sem_if_stmt_result_type(const AstStmt *if_stmt, AstType expected_ret, AstType *out_type) {
     if (if_stmt == NULL || if_stmt->kind != AST_STMT_IF || if_stmt->as.if_stmt.then_block == NULL ||
@@ -194,6 +177,26 @@ static bool sem_if_stmt_result_type(const AstStmt *if_stmt, AstType expected_ret
     }
 
     return false;
+}
+
+static AstType sem_block_result_type(const AstStmt *block, AstType expected_return_type) {
+    if (block == NULL) {
+        return AST_TYPE_UNIT;
+    }
+    const AstStmt *last = sem_last_stmt(block);
+    if (last->kind == AST_STMT_EXPR) {
+        return (last->as.expr != NULL) ? last->as.expr->type : AST_TYPE_UNIT;
+    }
+    if (sem_block_returns(last)) {
+        return (expected_return_type != AST_TYPE_NONE) ? expected_return_type : AST_TYPE_UNIT;
+    }
+    if (last->kind == AST_STMT_IF) {
+        AstType nested = AST_TYPE_NONE;
+        if (sem_if_stmt_result_type(last, expected_return_type, &nested)) {
+            return nested;
+        }
+    }
+    return AST_TYPE_UNIT;
 }
 
 static AstType semantic_check_if_expr(AstExpr *expr, SymTable *scope) {
@@ -327,6 +330,7 @@ static int semantic_register_functions(AstProgram *program, SymTable *global_tab
         data.params = builtins[i].params;
         data.any_param = builtins[i].any_param;
         data.param_count = count;
+        data.param_list_count = 1;
 
         if (!symtable_insert(global_table, builtins[i].name, data)) {
             return ERR_SEM_REDEFINED;
@@ -347,6 +351,7 @@ static int semantic_register_functions(AstProgram *program, SymTable *global_tab
         data.decl = f;
         data.param_count = count;
         AstParam *param = f->params;
+        data.param_list_count = f->param_list_count;
 
         while (param != NULL) {
             count++;
@@ -737,16 +742,9 @@ int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_t
         }
     }
 
-    for (AstStmt *current = stmt->as.for_stmt.body; current != NULL; current = current->next) {
-        int check_res = semantic_check_node(current, for_scope, expected_return_type);
-        if (check_res != 0) {
-            symtable_exit_scope(for_scope);
-            return check_res;
-        }
-    }
-
+    int body_res = sem_check_block(stmt->as.for_stmt.body, for_scope, expected_return_type);
     symtable_exit_scope(for_scope);
-    return 0;
+    return body_res;
 }
 
 int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_return_type) {
@@ -866,8 +864,18 @@ AstType semantic_check_expr(AstExpr *expr, SymTable *scope) {
         if (var == NULL) {
             return sem_fail(ERR_SEM_UNDEFINED);
         }
+        if (var->is_function) {
+            if (var->param_list_count != 0) {
+                return sem_fail(ERR_SEM_PRM_COUNT);
+            }
+            char *name = expr->as.name;
+            expr->kind = AST_EXPR_CALL;
+            expr->as.call.name = name;
+            expr->as.call.args = NULL;
+            expr->as.call.arg_list_count = 0;
+            return semantic_check_call(expr, scope);
+        }
         return expr->type = var->type;
-        break;
     }
     case AST_EXPR_UNARY:
         return semantic_check_unary(expr, scope);
@@ -894,6 +902,10 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope) {
         return sem_fail(ERR_SEM_UNDEFINED);
     }
 
+    if (call->as.call.arg_list_count != callee->param_list_count) {
+        return sem_fail(ERR_SEM_PRM_COUNT);
+    }
+
     int count = 0;
     const AstParam *param = callee->params;
     for (AstExpr *arg = call->as.call.args; arg != NULL; arg = arg->next) {
@@ -901,8 +913,12 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope) {
         if (g_sem_err != 0) {
             return AST_TYPE_NONE;
         }
+
         count++;
         if (!callee->any_param && param != NULL) {
+            if (arg->list_index != param->list_index) {
+                return sem_fail(ERR_SEM_PRM_COUNT);
+            }
             if (!sem_compatible(param->type, arg_type)) {
                 return sem_fail(ERR_SEM_PRM_COUNT);
             }

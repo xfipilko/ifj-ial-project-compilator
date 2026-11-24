@@ -75,6 +75,7 @@ struct AstExpr {
     AstExprKind kind;
     int line;     // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
     AstType type; // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
+    int list_index; // pri argumente volania: poradie zoznamu argumentov, v ktorom je (od 0), PARAMLISTS
     union {
         int int_val;
         double double_val;
@@ -91,13 +92,17 @@ struct AstExpr {
         } binary;
         struct {
             char *name;
-            AstExpr *args;
-        } call; // args: prvy argument, ostatne cez next
+            AstExpr *args;      // prvy argument, ostatne cez next (vsetky zoznamy za sebou)
+            int arg_list_count; // pocet zoznamov argumentov: 1 bezne volanie f(a), viac PARAMLISTS f(a)(b)
+        } call;
         struct {
             AstExpr *object;
             char *member_name;
-        } member;      // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
-        bool bool_val; // AST_EXPR_BOOLm true alebo false
+            AstExpr *args;      // argumenty volania metody x.plus(1), NULL ak nie su (EXTKW)
+            int arg_list_count; // pocet zoznamov argumentov: 0 bez zatvoriek (x.length), 1 x.plus(1)
+        } member;               // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
+        bool bool_val;          // AST_EXPR_BOOLm true alebo false
+        AstExpr *interp_parts;  // AST_EXPR_INTERP: casti retazca za sebou cez next (literaly aj vyrazy)
         struct {
             AstExpr *cond; // podmienka
             AstStmt *then_block;

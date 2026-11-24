@@ -156,7 +156,10 @@ static const char *token_name(TokenType type) {
         return "'.'";
     case TOKEN_AT_MAIN:
         return "'@main'";
+    case TOKEN_UNDERSCORE:
+        return "'_'";
     }
+    
     return "unknown token";
 }
 

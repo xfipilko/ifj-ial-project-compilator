@@ -369,11 +369,12 @@ static AstParam *parse_params(Parser *p) {
     // Pravidla 11, 12: <params_next> -> , <param> <params_next> | eps
     while (accept(p, TOKEN_COMMA)) {
         if (check(p, TOKEN_RPAREN)) {
+            // koncova ciarka je povolena len vtedy, ked je medzi ',' a ')' koniec riadku (sekcia 1.2)
+            if (!p->current.newline_before) {
+                syntax_error(p, "parameter after ','");
+            }
             break;
         }
-        tail->next = parse_param(p);
-        tail = tail->next;
-    }
     return head;
 }
 

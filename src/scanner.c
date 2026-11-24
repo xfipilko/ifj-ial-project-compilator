@@ -136,6 +136,12 @@ typedef enum {
         }                                                                                                    \
     } while (0)
 
+// Pomocna funkcia na vypis diagnostiky chyby skenera na stderr a vratenie chyboveho kodu
+static int scanner_fail(int err_code, const char *reason) {
+    fprintf(stderr, "[scan L%d] %s\n", current_line, reason);
+    return err_code;
+}
+
 // Pomocna funkcia na priradenie retazca z token_buffer do tokenu a nastavenie typu
 static int assign_str_token(Token *token, TokenType type) {
     token->type = type;
@@ -153,7 +159,7 @@ static int assign_double_token(Token *token) {
     double value = strtod(token_buffer.data, NULL);
     // Vyuziva kniznice math.h a errno.h na kontrolu preteceni a podteceni pri prevode stringu na double
     if (errno == ERANGE && (value == HUGE_VAL || value == -HUGE_VAL)) {
-        return ERR_LEX;
+        return scanner_fail(ERR_LEX, "double_overflow");
     }
     token->type = TOKEN_DOUBLE_LIT;
     token->value.double_val = value;
@@ -182,7 +188,7 @@ static int emit_eof_or_dedent(Token *token) {
 static int finish_double_with_suffix(Token *token) {
     int next = fgetc(source_file);
     if (isalnum(next) || next == '_') {
-        return ERR_LEX;
+        return scanner_fail(ERR_LEX, "double_bad_suffix");
     }
     ungetc(next, source_file);
     return assign_double_token(token);
@@ -364,7 +370,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Prisiel prvy realny znak na riadku: TAB + neprazdny riadok je chyba
             if (has_tab) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "indent_tab");
             }
 
             ungetc(lexeme, source_file);
@@ -376,7 +382,9 @@ int scanner_get_next_token(Token *token) {
             if (paren_level > 0) {
                 if (spaces < indent_stack[indent_top] ||
                     (spaces == indent_stack[indent_top] && lexeme != ')')) {
-                    return ERR_LEX;
+                    char msg[32];
+                    snprintf(msg, sizeof(msg), "paren_indent %d<=%d", spaces, indent_stack[indent_top]);
+                    return scanner_fail(ERR_SYNTAX, msg);
                 }
                 state = STATE_START;
                 break;
@@ -401,7 +409,9 @@ int scanner_get_next_token(Token *token) {
                 }
                 // Zachyti chybu neplatneho odsadenia
                 if (indent_stack[indent_top] != spaces) {
-                    return ERR_LEX;
+                    char msg[32];
+                    snprintf(msg, sizeof(msg), "bad_dedent %d!=%d", spaces, indent_stack[indent_top]);
+                    return scanner_fail(ERR_LEX, msg);
                 }
                 // Ukonci uroven odsadenia a nastavi dedent_count pre ukoncenie dalsich moznych odsadeni
                 dedent_count = closed - 1;
@@ -591,7 +601,15 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            return ERR_LEX; // Neocakavany znak, vrati chybu lex
+            {
+                char msg[32];
+                if (isprint(lexeme)) {
+                    snprintf(msg, sizeof(msg), "bad_char '%c'(0x%02X)", lexeme, (unsigned char)lexeme);
+                } else {
+                    snprintf(msg, sizeof(msg), "bad_char 0x%02X", (unsigned char)lexeme);
+                }
+                return scanner_fail(ERR_LEX, msg); // Neocakavany znak, vrati chybu lex
+            }
 
             //====================================================================================================
             // Stavy pre identifikatory a klucove slova
@@ -606,9 +624,11 @@ int scanner_get_next_token(Token *token) {
                 APPEND_CHAR(lexeme);
                 break;
             }
-            // Ak je iba samotne "_"
+            // Ak je iba samotne "_" -> samostatny token (nie identifikator)
             if (token_buffer.length == 1 && token_buffer.data[0] == '_') {
-                return ERR_LEX;
+                ungetc(lexeme, source_file);
+                token->type = TOKEN_UNDERSCORE;
+                return ERR_OK;
             }
             // Keywords podla funkcie get_keyword_type
             ungetc(lexeme, source_file);
@@ -628,13 +648,13 @@ int scanner_get_next_token(Token *token) {
             char expected_str[] = "main";
             for (int lex = 0; lex < 4; lex++) {
                 if (lexeme != expected_str[lex]) {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "at_not_main");
                 }
                 lexeme = fgetc(source_file);
             }
             // Kontrola 5teho znaku po "@main" (musí byť EOF, whitespace alebo interpunkcia)
             if (isalnum(lexeme) || lexeme == '_') {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "at_main_suffix");
             }
             token->type = TOKEN_AT_MAIN;
             ungetc(lexeme, source_file);
@@ -649,7 +669,7 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             // Cele cislo nesmie zacinat nulou (01)
             if (token_buffer.length == 1 && token_buffer.data[0] == '0' && isdigit(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "int_leading_zero");
             }
             // Cele cislo (12)
             if (isdigit(lexeme)) {
@@ -659,7 +679,7 @@ int scanner_get_next_token(Token *token) {
             // Underscore (nemoze nasledovat po nule 0_)
             if (lexeme == '_') {
                 if (token_buffer.length == 1 && token_buffer.data[0] == '0') {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "int_zero_underscore");
                 }
                 state = STATE_INT_UNDERSCORE;
                 break;
@@ -689,7 +709,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "int_alpha_suffix");
             }
 
             // Cokolvek ine znamena koniec
@@ -707,7 +727,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_INT;
                 break;
             }
-            return ERR_LEX; // Underscore musi nasledovat cislica
+            return scanner_fail(ERR_LEX, "int_underscore"); // Underscore musi nasledovat cislica
 
         //==================================================
         case STATE_DOUBLE_FRAC:
@@ -735,7 +755,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Akekolvek ine alpha je neplatne (12.34a)
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "double_frac_alpha");
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34)
             ungetc(lexeme, source_file);
@@ -750,7 +770,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_FRAC;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_frac_uscore");
 
         //==================================================
         case STATE_DOUBLE_EXP:
@@ -767,7 +787,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_empty");
 
         //==================================================
         case STATE_DOUBLE_EXP_SIGN:
@@ -778,7 +798,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_sign");
 
         //==================================================
         case STATE_DOUBLE_EXP_DIGITS:
@@ -799,7 +819,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Akekolvek ine alpha je neplatne (12.34e5a)
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "double_exp_alpha");
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34e5)
             ungetc(lexeme, source_file);
@@ -814,7 +834,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_uscore");
 
         //====================================================================================================
         // Stringy a viacriadkove retazce
@@ -833,7 +853,7 @@ int scanner_get_next_token(Token *token) {
             }
             // /\n alebo /EOF lex chyba
             if (lexeme == '\n' || lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "str_unclosed_start");
             }
             // "string
             APPEND_CHAR(lexeme);
@@ -863,7 +883,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             if (lexeme == '\n' || lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "str_unclosed_body");
             }
             APPEND_CHAR(lexeme);
             break;
@@ -883,7 +903,13 @@ int scanner_get_next_token(Token *token) {
             } else if (lexeme == 't') {
                 APPEND_CHAR('\t');
             } else {
-                return ERR_LEX;
+                char msg[32];
+                if (isprint(lexeme)) {
+                    snprintf(msg, sizeof(msg), "str_bad_esc '\\%c'", lexeme);
+                } else {
+                    snprintf(msg, sizeof(msg), "str_bad_esc 0x%02X", (unsigned char)lexeme);
+                }
+                return scanner_fail(ERR_LEX, msg);
             }
             state = STATE_STRING_BODY;
             break;
@@ -892,7 +918,7 @@ int scanner_get_next_token(Token *token) {
         case STATE_MULTILINE_STRING:
             //==================================================
             if (lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "mlstr_unclosed");
             }
 
             if (lexeme == '\n') {
@@ -1031,7 +1057,7 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             // Ukoncenie bez vynorenia alebo dlasi riadok
             if (lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "blk_comment_eof");
             }
             if (lexeme == '\n') {
                 current_line++;
@@ -1077,7 +1103,7 @@ int scanner_get_next_token(Token *token) {
             // Iny znak
             else {
                 if (lexeme == EOF) {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "blk_comment_end_eof");
                 }
                 if (lexeme == '\n') {
                     current_line++;
@@ -1126,7 +1152,7 @@ int scanner_get_next_token(Token *token) {
                 ungetc(next_lexeme, source_file);
             }
             // Za blokovym komentarom nesmu byt na tom istom riadku ziadne dalsie tokeny
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "token_after_blk_cmt");
 
         //==================================================
         // BOOLTHEN
@@ -1137,16 +1163,16 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_AND; // &&
                 return ERR_OK;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "lone_ampersand");
         // Stav pre operator OR (||)
         case STATE_OR:
             if (lexeme == '|') {
                 token->type = TOKEN_OR; // ||
                 return ERR_OK;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "lone_pipe");
         default:
-            return ERR_LEX; // Neznamy stav
+            return scanner_fail(ERR_LEX, "invalid_state"); // Neznamy stav
             //====================================================================================================
         }
     }

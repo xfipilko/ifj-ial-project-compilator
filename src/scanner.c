@@ -358,14 +358,14 @@ static int scan_interp_segment(void) {
 
         // Neocekavany koniec suboru vnutri neukonceneho retazca je lexikalna chyba
         if (ch == EOF) {
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "interp_unclosed_eof");
         }
 
         // Spracovanie noveho riadku podla typu retazca
         if (ch == '\n') {
             // V jednoriadkovom s"..." je skutocny koniec riadku zakazany
             if (!is_multi) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "interp_unclosed_nl");
             }
             // Vo viacriadkovom s"""...""" sa novy riadok zapise do textu
             current_line++;
@@ -389,7 +389,13 @@ static int scan_interp_segment(void) {
                 APPEND_CHAR('\t');
             } else {
                 // Nepovolena escape sekvencia
-                return ERR_LEX;
+                char msg[32];
+                if (isprint(esc)) {
+                    snprintf(msg, sizeof(msg), "interp_esc '\\%c'", esc);
+                } else {
+                    snprintf(msg, sizeof(msg), "interp_esc 0x%02X", (unsigned char)esc);
+                }
+                return scanner_fail(ERR_LEX, msg);
             }
             continue;
         }
@@ -486,9 +492,11 @@ static int scan_interp_segment(void) {
                 ungetc(id_ch, source_file);
 
                 // Samotne "$_" alebo rezervovane klucove slovo za '$' je lexikalna chyba
-                if ((token_buffer.length == 1 && token_buffer.data[0] == '_') ||
-                    get_keyword_type(&token_buffer) != TOKEN_IDENTIFIER) {
-                    return ERR_LEX;
+                if (token_buffer.length == 1 && token_buffer.data[0] == '_') {
+                    return scanner_fail(ERR_LEX, "interp_dollar_uscore");
+                }
+                if (get_keyword_type(&token_buffer) != TOKEN_IDENTIFIER) {
+                    return scanner_fail(ERR_LEX, "interp_dollar_kw");
                 }
 
                 // Prida "id ) +" do frontu a pri dalsom vyprazdneni frontu pokracuje v retazci
@@ -502,7 +510,13 @@ static int scan_interp_segment(void) {
             }
             // 3. Iny znak za '$' (napr. cislo, medzera, uvodzovka) je lexikalna chyba
             else {
-                return ERR_LEX;
+                char msg[32];
+                if (isprint(next)) {
+                    snprintf(msg, sizeof(msg), "interp_bad_$ '%c'", next);
+                } else {
+                    snprintf(msg, sizeof(msg), "interp_bad_$ 0x%02X", (unsigned char)next);
+                }
+                return scanner_fail(ERR_LEX, msg);
             }
         }
 
@@ -715,7 +729,7 @@ int scanner_get_next_token(Token *token) {
                 // Vnutri ${...} pri interpolovanom retazci: v s"..." je LF chyba, v s"""...""" je biely znak
                 if (interp_top >= 0) {
                     if (!interp_stack[interp_top].is_multiline) {
-                        return ERR_LEX;
+                        return scanner_fail(ERR_LEX, "interp_expr_nl");
                     }
                     continue;
                 }
@@ -746,7 +760,7 @@ int scanner_get_next_token(Token *token) {
             if (lexeme == EOF) {
                 // Neukonceny vyraz ${...} v interpolovanom retazci pri EOF je lexikalna chyba
                 if (interp_top >= 0) {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "interp_expr_eof");
                 }
                 return emit_eof_or_dedent(token);
             }

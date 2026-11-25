@@ -4,56 +4,54 @@
  * Autor: Dominik Tatarko xtatard00
 */
 
-#ifndef HASHTABLE_H // include guard: zabrání dvojitému vloženiu
+#ifndef HASHTABLE_H 
 #define HASHTABLE_H
 
-/* ----------- Libraries --------------*/
+/* ----------- Kniznice --------------*/
 #include <stdbool.h>
 #include <stddef.h>
 
-/* ----------- Data Stractures ---------------*/
+/* ----------- Datove Struktury ---------------*/
 
-// Forward declaration of the hash table structure
+// predcasna deklaracia struktury Hash_Table
 typedef struct Hash_Table Hash_Table;
 
 /* ----------- Functions --------------*/
 
 /**
- * @brief Initializes a new hash table with a given capacity/size.
- * @param size Initial number of buckets/places in the table.
- * @return Hash_Table* Pointer to the newly created hash table, or NULL on failure.
+ * @brief inicializuje novy hash table
+ * @return vrati pointer na novy hash table, alebo NULL pri chybe
  */
 Hash_Table *HT_Init(void);
 
 /**
- * @brief Inserts a key-data pair into the hash table.
- * @param table Pointer to the hash table.
- * @param key String key of the item which is inserted.
- * @param data Pointer to the data being stored.
- * @return true if successfully inserted, false on failure or duplicate key (depending on policy).
+ * @brief vlozi novy item do hash table
+ * @param table pointer to the hash table.
+ * @param key stringovy kluc itemu, ktory sa ma vlozit
+ * @param data pointer na data, ktore sa ukladaju do tabulky
+ * @return true ak sa podarilo vlozit, false ak uz item s danym klucom existuje
  */
 bool HT_InsertItem(Hash_Table *table, const char *key, void *data);
 
 /**
- * @brief Searches for a data item by its key in the hash table.
- * @param table Pointer to the hash table.
- * @param key String key to search for.
- * @return void* Pointer to the stored data, or NULL if the key is not found.
+ * @brief vyhlada item v hash tabulke podla kluca
+ * @param table pointer na hash tabulku.
+ * @param key stringovy kluc itemu, ktory sa ma vyhladat
+ * @return void* pointer na data, alebo NULL ak kluc nebol najdeny
  */
 void *HT_FindItem(Hash_Table *table, const char *key);
 
 /**
- * @brief Removes an item from the hash table by its key.
- * @param table Pointer to the hash table.
- * @param key String key of the item to remove.
- * @return true if successfully removed, false if the key was not found.
+ * @brief odstrani item z hash tabulky podla kluca
+ * @param table pointer na hash tabulku.
+ * @param key stringovy kluc itemu, ktory sa ma odstranit
+ * @return true ak sa podarilo odstranit, false ak kluc nebol najdeny
  */
 bool HT_DeleteItem(Hash_Table *table, const char *key);
 
 /**
- * @brief Frees the hash table; keys are not owned or freed by the table.
- * @param table Pointer to the hash table to be freed. Key strings must remain
- *              valid for as long as they are stored in the table.
+ * @brief uvolni celu hash tabulku a vsetku jej alokovanu pamat
+ * @param table pointer na hash tabulku
  */
 void HT_Dispose(Hash_Table *table);
 

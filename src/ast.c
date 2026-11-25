@@ -335,12 +335,21 @@ void ast_program_free(AstProgram *program) {
     if (program == NULL) {
         return;
     }
-    AstFunc *func = program->functions;
-    while (func != NULL) {
-        AstFunc *next = func->next;
-        free_func(func);
-        func = next;
+
+    AstExtension *ext = program->extensions;
+    while (ext != NULL) {
+        AstExtension *next_ext = ext->next;
+        free_params(ext->receiver); // prijemca je jeden AstParam
+        AstFunc *method = ext->methods;
+        while (method != NULL) {
+            AstFunc *next_method = method->next;
+            free_func(method);
+            method = next_method;
+        }
+        free(ext);
+        ext = next_ext;
     }
+
     free(program);
 }
 
@@ -474,6 +483,15 @@ static void print_expr(const AstExpr *expr, int depth) {
         fprintf(stderr, "Member %s (line %d)\n",
                 expr->as.member.member_name ? expr->as.member.member_name : "", expr->line);
         print_expr(expr->as.member.object, depth + 1);
+        for (const AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
+            print_expr(arg, depth + 1);
+        }
+        break;
+    case AST_EXPR_INTERP:
+        fprintf(stderr, "Interp (line %d)\n", expr->line);
+        for (const AstExpr *part = expr->as.interp_parts; part != NULL; part = part->next) {
+            print_expr(part, depth + 1);
+        }
         break;
     case AST_EXPR_BOOL:
         fprintf(stderr, "Bool %s (line %d)\n", expr->as.bool_val ? "true" : "false", expr->line);

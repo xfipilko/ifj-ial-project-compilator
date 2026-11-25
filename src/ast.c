@@ -44,6 +44,11 @@ AstExpr *ast_expr_new(AstExprKind kind, int line) {
     expr->kind = kind;
     expr->line = line;
     expr->type = AST_TYPE_NONE;
+
+    if (kind == AST_EXPR_CALL) {
+        expr->as.call.arg_list_count = 1; // bezne volanie f(a) ma jeden zoznam argumentov
+    }
+
     return expr;
 }
 
@@ -112,6 +117,20 @@ AstFunc *ast_func_new(const char *name, int line) {
 }
 
 /**
+ * @brief Alokuje a inicializuje novy blok extension
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExtension
+ */
+AstExtension *ast_extension_new(int line) {
+    AstExtension *ext = calloc(1, sizeof(AstExtension));
+    if (ext == NULL) {
+        error_exit(ERR_INTERNAL, "Memory allocation failed");
+    }
+    ext->line = line;
+    return ext;
+}
+
+/**
  * @brief Alokuje a inicializuje novy uzol parametra
  * @param name Nazov parametra
  * @param type Datovy typ parametra
@@ -173,6 +192,11 @@ static void free_expr(AstExpr *expr) {
         // pristup k clenu (object.member): objekt + nazov clena
         free_expr(expr->as.member.object);
         free(expr->as.member.member_name);
+        free_expr_list(expr->as.member.args); // argumenty metody (EXTKW)
+        break;
+    case AST_EXPR_INTERP:
+        // interpolovany retazec: zoznam casti (literaly aj vyrazy)
+        free_expr_list(expr->as.interp_parts);
         break;
     case AST_EXPR_IF:
         // if ako vyraz: podmienka + obe vetvy (kazda je zoznam prikazov)

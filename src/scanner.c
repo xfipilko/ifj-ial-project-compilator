@@ -37,6 +37,36 @@ static bool indent_await = true;
 static bool need_eol = false;
 static DynamicString token_buffer;
 static bool buffer_initialized = false;
+
+//====================================================================================================
+// Premenne pre interpolovane retazce (INTERPOLATEDS)
+//====================================================================================================
+#define MAX_PENDING_TOKENS 16
+#define MAX_INTERP_DEPTH 16
+
+typedef struct {
+    bool is_multiline;    // Priznak pre viacriadkovy s"""..."""
+    bool in_expr;         // Priznak ci citame vyraz vnutri ${...}
+    bool expr_has_tokens; // Priznak ci bol vo vyraze ${...} aspon jeden token
+    int saved_paren;      // Ulozena uroven zatvoriek pred vstupom do ${...}
+} InterpState;
+
+static Token pending_tokens[MAX_PENDING_TOKENS];
+static int pending_head = 0;
+static int pending_count = 0;
+static InterpState interp_stack[MAX_INTERP_DEPTH];
+static int interp_top = -1;
+
+// Pomocna funkcia na vycistenie fronty cakajucich tokenov pri interpolacii
+static void clear_pending_tokens(void) {
+    while (pending_head < pending_count) {
+        token_free(&pending_tokens[pending_head]);
+        pending_head++;
+    }
+    pending_head = 0;
+    pending_count = 0;
+}
+
 //====================================================================================================
 // Inicializacna funkcia skenera, ktora nastavi zdrojovy subor a riadok na 1
 //====================================================================================================
@@ -48,6 +78,11 @@ void scanner_init(FILE *source) {
         token_free(&peeked_token);
         has_peeked_token = false;
     }
+
+    // INTERPOLATEDS
+    // Vycistenie frontu a zasobnika interpolacie
+    clear_pending_tokens();
+    interp_top = -1;
 
     // Vynulovane pre indentovanie a dedentovanie
     indent_stack[0] = 0;
@@ -81,6 +116,11 @@ void scanner_free(void) {
         token_free(&peeked_token);
         has_peeked_token = false;
     }
+    // INTERPOLATEDS
+    // Uvolni cakajuce tokeny z interpolacie
+    clear_pending_tokens();
+    interp_top = -1;
+
     // Uvolni token_buffer
     if (buffer_initialized) {
         str_free(&token_buffer);
@@ -136,6 +176,12 @@ typedef enum {
         }                                                                                                    \
     } while (0)
 
+// Pomocna funkcia na vypis diagnostiky chyby skenera na stderr a vratenie chyboveho kodu
+static int scanner_fail(int err_code, const char *reason) {
+    fprintf(stderr, "[scan L%d] %s\n", current_line, reason);
+    return err_code;
+}
+
 // Pomocna funkcia na priradenie retazca z token_buffer do tokenu a nastavenie typu
 static int assign_str_token(Token *token, TokenType type) {
     token->type = type;
@@ -153,7 +199,7 @@ static int assign_double_token(Token *token) {
     double value = strtod(token_buffer.data, NULL);
     // Vyuziva kniznice math.h a errno.h na kontrolu preteceni a podteceni pri prevode stringu na double
     if (errno == ERANGE && (value == HUGE_VAL || value == -HUGE_VAL)) {
-        return ERR_LEX;
+        return scanner_fail(ERR_LEX, "double_overflow");
     }
     token->type = TOKEN_DOUBLE_LIT;
     token->value.double_val = value;
@@ -182,7 +228,7 @@ static int emit_eof_or_dedent(Token *token) {
 static int finish_double_with_suffix(Token *token) {
     int next = fgetc(source_file);
     if (isalnum(next) || next == '_') {
-        return ERR_LEX;
+        return scanner_fail(ERR_LEX, "double_bad_suffix");
     }
     ungetc(next, source_file);
     return assign_double_token(token);
@@ -249,6 +295,237 @@ static TokenType get_keyword_type(DynamicString *str) {
 }
 
 //====================================================================================================
+// Pomocne funkcie pre interpolovane retazce (INTERPOLATEDS)
+//====================================================================================================
+
+// Vlozi jednoduchy token (napr. +, (, )) do frontu cakajucich tokenov
+static int enqueue_simple_token(TokenType type) {
+    // Kontrola kapacity frontu
+    if (pending_count >= MAX_PENDING_TOKENS) {
+        return ERR_INTERNAL;
+    }
+    pending_tokens[pending_count].type = type;
+    pending_tokens[pending_count].line = current_line;
+    pending_tokens[pending_count].value.str_val = NULL;
+    pending_tokens[pending_count].newline_before = false;
+    pending_count++;
+    return ERR_OK;
+}
+
+// Vlozi retazcovy alebo identifikatorovy token s dynamickou kopiou textu do frontu
+static int enqueue_str_token(TokenType type, const char *text) {
+    // Kontrola kapacity frontu
+    if (pending_count >= MAX_PENDING_TOKENS) {
+        return ERR_INTERNAL;
+    }
+    // Alokacia pamate pre retazec tokenu
+    size_t len = strlen(text);
+    char *copy = (char *)malloc((len + 1) * sizeof(char));
+    if (copy == NULL) {
+        return ERR_INTERNAL;
+    }
+    strcpy(copy, text);
+
+    pending_tokens[pending_count].type = type;
+    pending_tokens[pending_count].line = current_line;
+    pending_tokens[pending_count].value.str_val = copy;
+    pending_tokens[pending_count].newline_before = false;
+    pending_count++;
+    return ERR_OK;
+}
+
+// Vyberie prvy cakajuci token z frontu a ulozi ho do vystupneho tokenu
+static int pop_pending_token(Token *token) {
+    *token = pending_tokens[pending_head];
+    pending_tokens[pending_head].value.str_val = NULL;
+    pending_head++;
+    // Ak sme vybrali vsetky tokeny, vynulujeme indexy frontu
+    if (pending_head >= pending_count) {
+        pending_head = 0;
+        pending_count = 0;
+    }
+    return ERR_OK;
+}
+
+// Nacita jeden textovy usek interpolovaneho retazca az po '$id', '${' alebo koncovu uvodzovku
+static int scan_interp_segment(void) {
+    bool is_multi = interp_stack[interp_top].is_multiline;
+    str_clear(&token_buffer);
+
+    // Cyklus citania znakov vnutri interpolovaneho retazca
+    while (1) {
+        int ch = fgetc(source_file);
+
+        // Neocekavany koniec suboru vnutri neukonceneho retazca je lexikalna chyba
+        if (ch == EOF) {
+            return scanner_fail(ERR_LEX, "interp_unclosed_eof");
+        }
+
+        // Spracovanie noveho riadku podla typu retazca
+        if (ch == '\n') {
+            // V jednoriadkovom s"..." je skutocny koniec riadku zakazany
+            if (!is_multi) {
+                return scanner_fail(ERR_LEX, "interp_unclosed_nl");
+            }
+            // Vo viacriadkovom s"""...""" sa novy riadok zapise do textu
+            current_line++;
+            APPEND_CHAR('\n');
+            continue;
+        }
+
+        // Spracovanie escape sekvencii (iba v jednoriadkovom s"...")
+        if (!is_multi && ch == '\\') {
+            int esc = fgetc(source_file);
+            // Kontrola povolenych escape sekvencii: \\, \", \n, \r, \t
+            if (esc == '\\') {
+                APPEND_CHAR('\\');
+            } else if (esc == '"') {
+                APPEND_CHAR('"');
+            } else if (esc == 'n') {
+                APPEND_CHAR('\n');
+            } else if (esc == 'r') {
+                APPEND_CHAR('\r');
+            } else if (esc == 't') {
+                APPEND_CHAR('\t');
+            } else {
+                // Nepovolena escape sekvencia
+                char msg[32];
+                if (isprint(esc)) {
+                    snprintf(msg, sizeof(msg), "interp_esc '\\%c'", esc);
+                } else {
+                    snprintf(msg, sizeof(msg), "interp_esc 0x%02X", (unsigned char)esc);
+                }
+                return scanner_fail(ERR_LEX, msg);
+            }
+            continue;
+        }
+
+        // Spracovanie uvodzoviek (koniec retazca alebo uvodzovka v texte pri s"""...""")
+        if (ch == '"') {
+            // V jednoriadkovom s"..." prva neescapovana uvodzovka ukoncuje retazec
+            if (!is_multi) {
+                if (enqueue_str_token(TOKEN_STRING_LIT, token_buffer.data) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                if (enqueue_simple_token(TOKEN_RPAREN) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                interp_top--;
+                return ERR_OK;
+            } else {
+                // Vo viacriadkovom s"""...""" musia nasledovat tri uvodzovky za sebou
+                int q1 = fgetc(source_file);
+                if (q1 != '"') {
+                    // Iba jedna uvodzovka v texte, zapiseme ju a pokracujeme
+                    APPEND_CHAR('"');
+                    ungetc(q1, source_file);
+                    continue;
+                }
+                int q2 = fgetc(source_file);
+                if (q2 != '"') {
+                    // Dve uvodzovky v texte, zapiseme ich a pokracujeme
+                    APPEND_CHAR('"');
+                    APPEND_CHAR('"');
+                    ungetc(q2, source_file);
+                    continue;
+                }
+                // Ak je viac ako 3 uvodzovky na konci, prebytocne patria do textu retazca
+                int q3 = fgetc(source_file);
+                while (q3 == '"') {
+                    APPEND_CHAR('"');
+                    q3 = fgetc(source_file);
+                }
+                ungetc(q3, source_file);
+
+                // Ukoncenie viacriadkoveho s"""..."""
+                if (enqueue_str_token(TOKEN_STRING_LIT, token_buffer.data) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                if (enqueue_simple_token(TOKEN_RPAREN) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                interp_top--;
+                return ERR_OK;
+            }
+        }
+
+        // Spracovanie znaku '$' (interpolacia premennej, vyrazu alebo dvojica $$)
+        if (ch == '$') {
+            int next = fgetc(source_file);
+
+            // Dvojica $$ vlozi jeden doslovny znak '$' do retazca
+            if (next == '$') {
+                APPEND_CHAR('$');
+                continue;
+            }
+
+            // Pred $id alebo ${vyraz} vlozime doterajsi text a "+ toStr("
+            if (enqueue_str_token(TOKEN_STRING_LIT, token_buffer.data) != ERR_OK ||
+                enqueue_simple_token(TOKEN_PLUS) != ERR_OK ||
+                enqueue_str_token(TOKEN_IDENTIFIER, "toStr") != ERR_OK ||
+                enqueue_simple_token(TOKEN_LPAREN) != ERR_OK) {
+                return ERR_INTERNAL;
+            }
+
+            // 1. Interpolovany vyraz ${vyraz}
+            if (next == '{') {
+                // Pridame vnutorne '(' pre toStr((vyraz)), aby ciarka vo vyraze bola syntakticka chyba
+                if (enqueue_simple_token(TOKEN_LPAREN) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                interp_stack[interp_top].in_expr = true;
+                interp_stack[interp_top].expr_has_tokens = false;
+                interp_stack[interp_top].saved_paren = paren_level;
+                return ERR_OK;
+            }
+            // 2. Interpolovana premenna $id (musi zacinat pismenom alebo podtrzitkom)
+            else if ((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '_') {
+                str_clear(&token_buffer);
+                APPEND_CHAR(next);
+
+                // Nacita zvysne znaky identifikatora (pismena, cislice, podtrzitko)
+                int id_ch = fgetc(source_file);
+                while (isalnum(id_ch) || id_ch == '_') {
+                    APPEND_CHAR(id_ch);
+                    id_ch = fgetc(source_file);
+                }
+                ungetc(id_ch, source_file);
+
+                // Samotne "$_" alebo rezervovane klucove slovo za '$' je lexikalna chyba
+                if (token_buffer.length == 1 && token_buffer.data[0] == '_') {
+                    return scanner_fail(ERR_LEX, "interp_dollar_uscore");
+                }
+                if (get_keyword_type(&token_buffer) != TOKEN_IDENTIFIER) {
+                    return scanner_fail(ERR_LEX, "interp_dollar_kw");
+                }
+
+                // Prida "id ) +" do frontu a pri dalsom vyprazdneni frontu pokracuje v retazci
+                if (enqueue_str_token(TOKEN_IDENTIFIER, token_buffer.data) != ERR_OK ||
+                    enqueue_simple_token(TOKEN_RPAREN) != ERR_OK ||
+                    enqueue_simple_token(TOKEN_PLUS) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                interp_stack[interp_top].in_expr = false;
+                return ERR_OK;
+            }
+            // 3. Iny znak za '$' (napr. cislo, medzera, uvodzovka) je lexikalna chyba
+            else {
+                char msg[32];
+                if (isprint(next)) {
+                    snprintf(msg, sizeof(msg), "interp_bad_$ '%c'", next);
+                } else {
+                    snprintf(msg, sizeof(msg), "interp_bad_$ 0x%02X", (unsigned char)next);
+                }
+                return scanner_fail(ERR_LEX, msg);
+            }
+        }
+
+        // Bezne znaky retazca pridame do buffera
+        APPEND_CHAR(ch);
+    }
+}
+
+//====================================================================================================
 // Funkcia na ziskanie dalsieho tokenu zo zdrojoveho suboru
 //====================================================================================================
 
@@ -264,6 +541,20 @@ int scanner_get_next_token(Token *token) {
         has_peeked_token = false;
         peeked_token.value.str_val = NULL;
         return ERR_OK;
+    }
+
+    // Ak su vo fronte rozlozene tokeny z interpolovaneho retazca, vrati najblizsi z nich
+    if (pending_head < pending_count) {
+        return pop_pending_token(token);
+    }
+
+    // Ak sme v interpolovanom retazci mimo ${...}, nacita dalsi textovy usek retazca
+    if (interp_top >= 0 && !interp_stack[interp_top].in_expr) {
+        int seg_res = scan_interp_segment();
+        if (seg_res != ERR_OK) {
+            return seg_res;
+        }
+        return pop_pending_token(token);
     }
 
     // Ak este ostal TOKEN_BLOCK_END z viacnasobneho vynorenia
@@ -295,7 +586,7 @@ int scanner_get_next_token(Token *token) {
     // Skenerovy stavovy automat
     //====================================================================================================
 
-    ScannerState state = (indent_await && paren_level == 0) ? STATE_INDENT : STATE_START;
+    ScannerState state = (indent_await && paren_level == 0 && interp_top < 0) ? STATE_INDENT : STATE_START;
     bool in_indent = (state == STATE_INDENT);
     bool block_comment_multiline = false;
     int lexeme;
@@ -364,7 +655,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Prisiel prvy realny znak na riadku: TAB + neprazdny riadok je chyba
             if (has_tab) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "indent_tab");
             }
 
             ungetc(lexeme, source_file);
@@ -376,7 +667,9 @@ int scanner_get_next_token(Token *token) {
             if (paren_level > 0) {
                 if (spaces < indent_stack[indent_top] ||
                     (spaces == indent_stack[indent_top] && lexeme != ')')) {
-                    return ERR_LEX;
+                    char msg[32];
+                    snprintf(msg, sizeof(msg), "paren_indent %d<=%d", spaces, indent_stack[indent_top]);
+                    return scanner_fail(ERR_SYNTAX, msg);
                 }
                 state = STATE_START;
                 break;
@@ -401,7 +694,9 @@ int scanner_get_next_token(Token *token) {
                 }
                 // Zachyti chybu neplatneho odsadenia
                 if (indent_stack[indent_top] != spaces) {
-                    return ERR_LEX;
+                    char msg[32];
+                    snprintf(msg, sizeof(msg), "bad_dedent %d!=%d", spaces, indent_stack[indent_top]);
+                    return scanner_fail(ERR_LEX, msg);
                 }
                 // Ukonci uroven odsadenia a nastavi dedent_count pre ukoncenie dalsich moznych odsadeni
                 dedent_count = closed - 1;
@@ -431,6 +726,13 @@ int scanner_get_next_token(Token *token) {
                 spaces = 0;
                 has_tab = false;
                 spaces_locked = false;
+                // Vnutri ${...} pri interpolovanom retazci: v s"..." je LF chyba, v s"""...""" je biely znak
+                if (interp_top >= 0) {
+                    if (!interp_stack[interp_top].is_multiline) {
+                        return scanner_fail(ERR_LEX, "interp_expr_nl");
+                    }
+                    continue;
+                }
                 // Ak je v zatvorkach, skontroluje odsadenie dalsieho riadku; inak riesi bloky a EOL
                 if (paren_level > 0) {
                     // Prida priznak pre /n
@@ -456,6 +758,10 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             // 2. Koniec suboru EOF
             if (lexeme == EOF) {
+                // Neukonceny vyraz ${...} v interpolovanom retazci pri EOF je lexikalna chyba
+                if (interp_top >= 0) {
+                    return scanner_fail(ERR_LEX, "interp_expr_eof");
+                }
                 return emit_eof_or_dedent(token);
             }
 
@@ -464,6 +770,10 @@ int scanner_get_next_token(Token *token) {
             // Kazdy znak okrem '/' (moze to byt komentar) znamena, ze riadok obsahuje token
             if (lexeme != '/') {
                 need_eol = true;
+                // Zaznamena, ze vo vyraze ${...} sa nachadza aspon jeden token
+                if (interp_top >= 0 && interp_stack[interp_top].in_expr && lexeme != '}') {
+                    interp_stack[interp_top].expr_has_tokens = true;
+                }
             }
 
             //=================================================
@@ -589,9 +899,41 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_OR;
                 break;
             }
+            //==================================================
+            // 9 INTERPOLATEDS (uzatvaracia '}' na konci ${vyraz})
+            if (lexeme == '}' && interp_top >= 0 && interp_stack[interp_top].in_expr) {
+                // Ak bol vyraz ${} prazdny, vlozi ciarku, aby parser vyrazov nahlasil syntakticku chybu 2
+                if (!interp_stack[interp_top].expr_has_tokens) {
+                    if (enqueue_simple_token(TOKEN_COMMA) != ERR_OK) {
+                        return ERR_INTERNAL;
+                    }
+                }
+                // Obnovi uroven zatvoriek a uzavrie volanie toStr((vyraz)) +
+                paren_level = interp_stack[interp_top].saved_paren;
+                if (enqueue_simple_token(TOKEN_RPAREN) != ERR_OK ||
+                    enqueue_simple_token(TOKEN_RPAREN) != ERR_OK ||
+                    enqueue_simple_token(TOKEN_PLUS) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                // Prepne spat z vyrazu do citania zvysku retazca a nacita dalsi usek
+                interp_stack[interp_top].in_expr = false;
+                int seg_res = scan_interp_segment();
+                if (seg_res != ERR_OK) {
+                    return seg_res;
+                }
+                return pop_pending_token(token);
+            }
 
             //==================================================
-            return ERR_LEX; // Neocakavany znak, vrati chybu lex
+            {
+                char msg[32];
+                if (isprint(lexeme)) {
+                    snprintf(msg, sizeof(msg), "bad_char '%c'(0x%02X)", lexeme, (unsigned char)lexeme);
+                } else {
+                    snprintf(msg, sizeof(msg), "bad_char 0x%02X", (unsigned char)lexeme);
+                }
+                return scanner_fail(ERR_LEX, msg); // Neocakavany znak, vrati chybu lex
+            }
 
             //====================================================================================================
             // Stavy pre identifikatory a klucove slova
@@ -606,9 +948,52 @@ int scanner_get_next_token(Token *token) {
                 APPEND_CHAR(lexeme);
                 break;
             }
-            // Ak je iba samotne "_"
+            // Ak je iba samotne "_" -> samostatny token (nie identifikator)
             if (token_buffer.length == 1 && token_buffer.data[0] == '_') {
-                return ERR_LEX;
+                ungetc(lexeme, source_file);
+                token->type = TOKEN_UNDERSCORE;
+                return ERR_OK;
+            }
+            // INTERPOLATEDS: Ak po identifikatore "s" bez medzery nasleduje '"', ide o s"..." alebo
+            // s"""..."""
+            if (lexeme == '"' && token_buffer.length == 1 && token_buffer.data[0] == 's') {
+                // Kontrola kapacity zasobnika pre vnorene interpolovane retazce
+                if (interp_top + 1 >= MAX_INTERP_DEPTH) {
+                    return ERR_INTERNAL;
+                }
+                bool is_multi = false;
+                int q1 = fgetc(source_file);
+                // Zisti, ci za s" nasleduju este dve uvodzovky (viacriadkovy s"""...""")
+                if (q1 == '"') {
+                    int q2 = fgetc(source_file);
+                    if (q2 == '"') {
+                        is_multi = true;
+                    } else {
+                        // Bol to prazdny retazec s"", vrati oba znaky spat do vstupu
+                        ungetc(q2, source_file);
+                        ungetc(q1, source_file);
+                    }
+                } else {
+                    // Bezne s"...", vrati precitany znak za prvou uvodzovkou spat
+                    ungetc(q1, source_file);
+                }
+
+                // Otvori novy kontext interpolovaneho retazca na zasobniku
+                interp_top++;
+                interp_stack[interp_top].is_multiline = is_multi;
+                interp_stack[interp_top].in_expr = false;
+                interp_stack[interp_top].expr_has_tokens = false;
+                interp_stack[interp_top].saved_paren = paren_level;
+
+                // Obali cely rozlozeny retazec do '(' ... ')' a nacita prvy usek
+                if (enqueue_simple_token(TOKEN_LPAREN) != ERR_OK) {
+                    return ERR_INTERNAL;
+                }
+                int seg_res = scan_interp_segment();
+                if (seg_res != ERR_OK) {
+                    return seg_res;
+                }
+                return pop_pending_token(token);
             }
             // Keywords podla funkcie get_keyword_type
             ungetc(lexeme, source_file);
@@ -628,13 +1013,13 @@ int scanner_get_next_token(Token *token) {
             char expected_str[] = "main";
             for (int lex = 0; lex < 4; lex++) {
                 if (lexeme != expected_str[lex]) {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "at_not_main");
                 }
                 lexeme = fgetc(source_file);
             }
             // Kontrola 5teho znaku po "@main" (musí byť EOF, whitespace alebo interpunkcia)
             if (isalnum(lexeme) || lexeme == '_') {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "at_main_suffix");
             }
             token->type = TOKEN_AT_MAIN;
             ungetc(lexeme, source_file);
@@ -649,7 +1034,7 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             // Cele cislo nesmie zacinat nulou (01)
             if (token_buffer.length == 1 && token_buffer.data[0] == '0' && isdigit(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "int_leading_zero");
             }
             // Cele cislo (12)
             if (isdigit(lexeme)) {
@@ -659,7 +1044,7 @@ int scanner_get_next_token(Token *token) {
             // Underscore (nemoze nasledovat po nule 0_)
             if (lexeme == '_') {
                 if (token_buffer.length == 1 && token_buffer.data[0] == '0') {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "int_zero_underscore");
                 }
                 state = STATE_INT_UNDERSCORE;
                 break;
@@ -689,7 +1074,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "int_alpha_suffix");
             }
 
             // Cokolvek ine znamena koniec
@@ -707,7 +1092,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_INT;
                 break;
             }
-            return ERR_LEX; // Underscore musi nasledovat cislica
+            return scanner_fail(ERR_LEX, "int_underscore"); // Underscore musi nasledovat cislica
 
         //==================================================
         case STATE_DOUBLE_FRAC:
@@ -735,7 +1120,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Akekolvek ine alpha je neplatne (12.34a)
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "double_frac_alpha");
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34)
             ungetc(lexeme, source_file);
@@ -750,7 +1135,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_FRAC;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_frac_uscore");
 
         //==================================================
         case STATE_DOUBLE_EXP:
@@ -767,7 +1152,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_empty");
 
         //==================================================
         case STATE_DOUBLE_EXP_SIGN:
@@ -778,7 +1163,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_sign");
 
         //==================================================
         case STATE_DOUBLE_EXP_DIGITS:
@@ -799,7 +1184,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Akekolvek ine alpha je neplatne (12.34e5a)
             if (isalpha(lexeme)) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "double_exp_alpha");
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34e5)
             ungetc(lexeme, source_file);
@@ -814,7 +1199,7 @@ int scanner_get_next_token(Token *token) {
                 state = STATE_DOUBLE_EXP_DIGITS;
                 break;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "double_exp_uscore");
 
         //====================================================================================================
         // Stringy a viacriadkove retazce
@@ -833,7 +1218,7 @@ int scanner_get_next_token(Token *token) {
             }
             // /\n alebo /EOF lex chyba
             if (lexeme == '\n' || lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "str_unclosed_start");
             }
             // "string
             APPEND_CHAR(lexeme);
@@ -863,7 +1248,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             if (lexeme == '\n' || lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "str_unclosed_body");
             }
             APPEND_CHAR(lexeme);
             break;
@@ -883,7 +1268,13 @@ int scanner_get_next_token(Token *token) {
             } else if (lexeme == 't') {
                 APPEND_CHAR('\t');
             } else {
-                return ERR_LEX;
+                char msg[32];
+                if (isprint(lexeme)) {
+                    snprintf(msg, sizeof(msg), "str_bad_esc '\\%c'", lexeme);
+                } else {
+                    snprintf(msg, sizeof(msg), "str_bad_esc 0x%02X", (unsigned char)lexeme);
+                }
+                return scanner_fail(ERR_LEX, msg);
             }
             state = STATE_STRING_BODY;
             break;
@@ -892,7 +1283,7 @@ int scanner_get_next_token(Token *token) {
         case STATE_MULTILINE_STRING:
             //==================================================
             if (lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "mlstr_unclosed");
             }
 
             if (lexeme == '\n') {
@@ -1007,6 +1398,9 @@ int scanner_get_next_token(Token *token) {
             // Nejedna sa o komentar, vratime '/' ako token
             ungetc(lexeme, source_file);
             need_eol = true; // nasleduju tokeny pretoze samotne '/' je token
+            if (interp_top >= 0 && interp_stack[interp_top].in_expr) {
+                interp_stack[interp_top].expr_has_tokens = true;
+            }
             token->type = TOKEN_DIV;
             return ERR_OK;
 
@@ -1031,7 +1425,7 @@ int scanner_get_next_token(Token *token) {
             //==================================================
             // Ukoncenie bez vynorenia alebo dlasi riadok
             if (lexeme == EOF) {
-                return ERR_LEX;
+                return scanner_fail(ERR_LEX, "blk_comment_eof");
             }
             if (lexeme == '\n') {
                 current_line++;
@@ -1077,7 +1471,7 @@ int scanner_get_next_token(Token *token) {
             // Iny znak
             else {
                 if (lexeme == EOF) {
-                    return ERR_LEX;
+                    return scanner_fail(ERR_LEX, "blk_comment_end_eof");
                 }
                 if (lexeme == '\n') {
                     current_line++;
@@ -1126,7 +1520,7 @@ int scanner_get_next_token(Token *token) {
                 ungetc(next_lexeme, source_file);
             }
             // Za blokovym komentarom nesmu byt na tom istom riadku ziadne dalsie tokeny
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "token_after_blk_cmt");
 
         //==================================================
         // BOOLTHEN
@@ -1137,16 +1531,16 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_AND; // &&
                 return ERR_OK;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "lone_ampersand");
         // Stav pre operator OR (||)
         case STATE_OR:
             if (lexeme == '|') {
                 token->type = TOKEN_OR; // ||
                 return ERR_OK;
             }
-            return ERR_LEX;
+            return scanner_fail(ERR_LEX, "lone_pipe");
         default:
-            return ERR_LEX; // Neznamy stav
+            return scanner_fail(ERR_LEX, "invalid_state"); // Neznamy stav
             //====================================================================================================
         }
     }

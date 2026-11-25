@@ -66,13 +66,14 @@ typedef enum {
     TOKEN_GTE,    // >=
 
     // 5. Other
-    TOKEN_LPAREN,    // (
-    TOKEN_RPAREN,    // )
-    TOKEN_COLON,     // :
-    TOKEN_COMMA,     // ,
-    TOKEN_SEMICOLON, // ;
-    TOKEN_DOT,       // .
-    TOKEN_AT_MAIN,   // @main
+    TOKEN_LPAREN,     // (
+    TOKEN_RPAREN,     // )
+    TOKEN_COLON,      // :
+    TOKEN_COMMA,      // ,
+    TOKEN_SEMICOLON,  // ;
+    TOKEN_DOT,        // .
+    TOKEN_AT_MAIN,    // @main
+    TOKEN_UNDERSCORE, // _
 
     // 6. BOOLTHEN
     TOKEN_KW_TRUE,
@@ -119,15 +120,15 @@ void scanner_init(FILE *source);
 /**
  * Zavola dalsi token od scannera.
  * @param token Ukazovatel na strukturu 'token'.
- * @return ERR_OK (0) pri uspechu, ERR_LEX (1) pri lexikalnej chybe, ERR_INTERNAL (99) pri internej chybe
- * (pravdepodobne alokacia).
+ * @return ERR_OK (0) pri uspechu, ERR_LEX (1) pri lexikalnej chybe, ERR_SYNTAX (2) pri chybe odsadenia v
+ * zatvorkach, ERR_INTERNAL (99) pri internej chybe (pravdepodobne alokacia).
  */
 int scanner_get_next_token(Token *token);
 
 /**
  * Nahliadne na dalsi token bez jeho spotrebovania.
  * @param token Ukazovatel na strukturu 'token'.
- * @return ERR_OK (0) pri uspechu, ERR_LEX (1) alebo ERR_INTERNAL (99) pri chybe.
+ * @return ERR_OK (0) pri uspechu, ERR_LEX (1), ERR_SYNTAX (2) alebo ERR_INTERNAL (99) pri chybe.
  */
 int scanner_peek_token(Token *token);
 

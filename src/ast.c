@@ -44,6 +44,11 @@ AstExpr *ast_expr_new(AstExprKind kind, int line) {
     expr->kind = kind;
     expr->line = line;
     expr->type = AST_TYPE_NONE;
+
+    if (kind == AST_EXPR_CALL) {
+        expr->as.call.arg_list_count = 1; // bezne volanie f(a) ma jeden zoznam argumentov
+    }
+
     return expr;
 }
 
@@ -112,6 +117,20 @@ AstFunc *ast_func_new(const char *name, int line) {
 }
 
 /**
+ * @brief Alokuje a inicializuje novy blok extension
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExtension
+ */
+AstExtension *ast_extension_new(int line) {
+    AstExtension *ext = calloc(1, sizeof(AstExtension));
+    if (ext == NULL) {
+        error_exit(ERR_INTERNAL, "Memory allocation failed");
+    }
+    ext->line = line;
+    return ext;
+}
+
+/**
  * @brief Alokuje a inicializuje novy uzol parametra
  * @param name Nazov parametra
  * @param type Datovy typ parametra
@@ -173,6 +192,11 @@ static void free_expr(AstExpr *expr) {
         // pristup k clenu (object.member): objekt + nazov clena
         free_expr(expr->as.member.object);
         free(expr->as.member.member_name);
+        free_expr_list(expr->as.member.args); // argumenty metody (EXTKW)
+        break;
+    case AST_EXPR_INTERP:
+        // interpolovany retazec: zoznam casti (literaly aj vyrazy)
+        free_expr_list(expr->as.interp_parts);
         break;
     case AST_EXPR_IF:
         // if ako vyraz: podmienka + obe vetvy (kazda je zoznam prikazov)
@@ -317,6 +341,21 @@ void ast_program_free(AstProgram *program) {
         free_func(func);
         func = next;
     }
+
+    AstExtension *ext = program->extensions;
+    while (ext != NULL) {
+        AstExtension *next_ext = ext->next;
+        free_params(ext->receiver); // prijemca je jeden AstParam
+        AstFunc *method = ext->methods;
+        while (method != NULL) {
+            AstFunc *next_method = method->next;
+            free_func(method);
+            method = next_method;
+        }
+        free(ext);
+        ext = next_ext;
+    }
+
     free(program);
 }
 
@@ -450,6 +489,15 @@ static void print_expr(const AstExpr *expr, int depth) {
         fprintf(stderr, "Member %s (line %d)\n",
                 expr->as.member.member_name ? expr->as.member.member_name : "", expr->line);
         print_expr(expr->as.member.object, depth + 1);
+        for (const AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
+            print_expr(arg, depth + 1);
+        }
+        break;
+    case AST_EXPR_INTERP:
+        fprintf(stderr, "Interp (line %d)\n", expr->line);
+        for (const AstExpr *part = expr->as.interp_parts; part != NULL; part = part->next) {
+            print_expr(part, depth + 1);
+        }
         break;
     case AST_EXPR_BOOL:
         fprintf(stderr, "Bool %s (line %d)\n", expr->as.bool_val ? "true" : "false", expr->line);
@@ -654,5 +702,17 @@ void ast_print(const AstProgram *program) {
         print_param_lists(func);
         fprintf(stderr, " returns: %s\n", type_to_string(func->ret_type));
         print_stmt_list(func->body, 2);
+    }
+    for (const AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        print_indent(1);
+        fprintf(stderr, "Extension (%s: %s) (line %d)\n", ext->receiver->name ? ext->receiver->name : "",
+                type_to_string(ext->receiver->type), ext->line);
+        for (const AstFunc *method = ext->methods; method != NULL; method = method->next) {
+            print_indent(2);
+            fprintf(stderr, "Method %s (line %d) params: ", method->name ? method->name : "", method->line);
+            print_param_lists(method);
+            fprintf(stderr, " returns: %s\n", type_to_string(method->ret_type));
+            print_stmt_list(method->body, 3);
+        }
     }
 }

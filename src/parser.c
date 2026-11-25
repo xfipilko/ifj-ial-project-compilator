@@ -158,8 +158,20 @@ static const char *token_name(TokenType type) {
         return "'@main'";
     case TOKEN_UNDERSCORE:
         return "'_'";
+    case TOKEN_KW_TRUE:
+        return "'true'";
+    case TOKEN_KW_FALSE:
+        return "'false'";
+    case TOKEN_NOT:
+        return "'!'";
+    case TOKEN_AND:
+        return "'&&'";
+    case TOKEN_OR:
+        return "'||'";
+    case TOKEN_LARROW:
+        return "'<-'";
     }
-    
+
     return "unknown token";
 }
 
@@ -266,6 +278,9 @@ static bool starts_expression(TokenType type) {
     case TOKEN_LPAREN:
     case TOKEN_MINUS:
     case TOKEN_PLUS:
+    case TOKEN_KW_TRUE:
+    case TOKEN_KW_FALSE:
+    case TOKEN_NOT:
     case TOKEN_KW_IF: // if ako vyraz (if <expr> then <expr> else <expr>), vyraz moze zacit s if
         return true;
     default:
@@ -363,6 +378,10 @@ static AstParam *parse_params(Parser *p) {
     // Pravidla 11, 12: <params_next> -> , <param> <params_next> | eps
     while (accept(p, TOKEN_COMMA)) {
         if (check(p, TOKEN_RPAREN)) {
+            // koncova ciarka je povolena len vtedy, ked je medzi ',' a ')' koniec riadku (sekcia 1.2)
+            if (!p->current.newline_before) {
+                syntax_error(p, "parameter after ','");
+            }
             break;
         }
         tail->next = parse_param(p);
@@ -609,7 +628,7 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
 
     stmt->as.for_stmt.var_name = ast_strdup(p->current.value.str_val);
     advance(p);
-    expect(p, TOKEN_KW_IF); // TODO: token prepisat na `TOKEN_LARROW` -> Momentalne neexistuje
+    expect(p, TOKEN_LARROW); // '<-'
     stmt->as.for_stmt.start_expr = parse_expr(p);
 
     // pravidla 70, 71L zahrna hornu hranicu, until nie
@@ -776,17 +795,23 @@ static AstStmt *parse_for(Parser *p) {
 /**
  * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
  * @param p Stav parsera, aktualny token je prvy token za blokom then
+ * @param if_stmt Prikaz if, ktoremu vetva patri (pri jednoriadkovom else sa nan zretazi zvysok riadku)
  * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
  */
-static AstStmt *parse_else(Parser *p) {
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt) {
     if (!accept(p, TOKEN_KW_ELSE)) {
         return NULL; // else je volitelne
     }
     if (check(p, TOKEN_KW_IF)) {
         return parse_if(p); // else if - vnoreny
     }
-    expect(p, TOKEN_EOL);
-    return parse_block(p);
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 45: else ako blok
+    }
+    // Pravidlo 61: jednoriadkovy else, koniec riadku alebo ; ukoncuje cely if
+    AstStmt *body = parse_inline_stmt(p);
+    if_stmt->next = parse_line_rest(p);
+    return body;
 }
 
 /**
@@ -820,7 +845,7 @@ static AstStmt *parse_if(Parser *p) {
     if (accept(p, TOKEN_EOL)) {
         // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
         stmt->as.if_stmt.then_block = parse_block(p);
-        stmt->as.if_stmt.else_block = parse_else(p);
+        stmt->as.if_stmt.else_block = parse_else(p, stmt);
         return stmt;
     }
 
@@ -889,15 +914,67 @@ static AstFunc *parse_def(Parser *p) {
     return func;
 }
 
+// AI pomoc: Parsovanie bloku rozsirujucich metod extension (EXTKW) a jeho napojenie do parse_top_list.
+// Nastroj/Model: Claude Code (Claude Opus 5.5)
+// Prompt: "dopln do parser.c funkciu parse_extension, ktora spracuje blok extension (prijemca v zatvorkach,
+// odsadeny blok metod cez parse_def) a uloz ho do program->extensions, zavolaj ju z parse_top_list"
+//
+/**
+ * @brief Spracuje blok rozsirujucich metod (EXTKW: <extension> -> extension ( <param> ) eol indent <def>
+ * <defs> dedent)
+ * @param p Stav parsera, aktualny token je extension
+ * @return Novo alokovany uzol AstExtension s prijemcom a zoznamom metod
+ */
+static AstExtension *parse_extension(Parser *p) {
+    AstExtension *ext = ast_extension_new(p->current.line);
+    advance(p); // extension
+
+    expect(p, TOKEN_LPAREN);
+    ext->receiver = parse_param(p); // prijemca je presne jeden parameter s explicitnym typom
+    expect(p, TOKEN_RPAREN);
+    expect(p, TOKEN_EOL);
+    expect(p, TOKEN_BLOCK_BEG);
+
+    AstFunc *tail = NULL;
+    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
+        if (!check(p, TOKEN_KW_DEF)) {
+            syntax_error(p, "'def'"); // v bloku extension su len metody, @main tu nie je povolene
+        }
+        AstFunc *method = parse_def(p);
+        if (tail == NULL) {
+            ext->methods = method;
+        } else {
+            tail->next = method;
+        }
+        tail = method;
+    }
+    if (ext->methods == NULL) {
+        syntax_error(p, "'def'"); // blok extension musi obsahovat aspon jednu metodu
+    }
+    expect(p, TOKEN_BLOCK_END);
+    return ext;
+}
+
 /**
  * @brief Spracuje vsetky definicie na najvyssej urovni az do EOF (pravidla 3, 4: <top_list> -> <def>
- * <top_list> | eps)
+ * <top_list> | <extension> <top_list> | eps)
  * @param p Stav parsera
  * @param program Cielovy uzol programu AST
  */
 static void parse_top_list(Parser *p, AstProgram *program) {
     AstFunc *tail = NULL;
+    AstExtension *ext_tail = NULL;
     while (!check(p, TOKEN_EOF)) {
+        if (check(p, TOKEN_KW_EXTENS)) {
+            AstExtension *ext = parse_extension(p);
+            if (ext_tail == NULL) {
+                program->extensions = ext;
+            } else {
+                ext_tail->next = ext;
+            }
+            ext_tail = ext;
+            continue;
+        }
         AstFunc *func = parse_def(p);
         if (tail == NULL) {
             program->functions = func;
@@ -940,7 +1017,6 @@ static AstExpr *parse_if_value(Parser *p) {
     return if_expr;
 }
 
-// TODO: Docasna implementacia
 AstExpr *parse_if_expr(Token *current_token) {
     Parser p;
     p.current = *current_token; // Vytvorenie lokalneho parsera s aktualnym tokenom

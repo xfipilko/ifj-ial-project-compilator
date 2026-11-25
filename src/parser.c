@@ -369,6 +369,10 @@ static AstParam *parse_params(Parser *p) {
     // Pravidla 11, 12: <params_next> -> , <param> <params_next> | eps
     while (accept(p, TOKEN_COMMA)) {
         if (check(p, TOKEN_RPAREN)) {
+            // koncova ciarka je povolena len vtedy, ked je medzi ',' a ')' koniec riadku (sekcia 1.2)
+            if (!p->current.newline_before) {
+                syntax_error(p, "parameter after ','");
+            }
             break;
         }
         tail->next = parse_param(p);
@@ -896,15 +900,67 @@ static AstFunc *parse_def(Parser *p) {
     return func;
 }
 
+// AI pomoc: Parsovanie bloku rozsirujucich metod extension (EXTKW) a jeho napojenie do parse_top_list.
+// Nastroj/Model: Claude Code (Claude Opus 5.5)
+// Prompt: "dopln do parser.c funkciu parse_extension, ktora spracuje blok extension (prijemca v zatvorkach,
+// odsadeny blok metod cez parse_def) a uloz ho do program->extensions, zavolaj ju z parse_top_list"
+//
+/**
+ * @brief Spracuje blok rozsirujucich metod (EXTKW: <extension> -> extension ( <param> ) eol indent <def>
+ * <defs> dedent)
+ * @param p Stav parsera, aktualny token je extension
+ * @return Novo alokovany uzol AstExtension s prijemcom a zoznamom metod
+ */
+static AstExtension *parse_extension(Parser *p) {
+    AstExtension *ext = ast_extension_new(p->current.line);
+    advance(p); // extension
+
+    expect(p, TOKEN_LPAREN);
+    ext->receiver = parse_param(p); // prijemca je presne jeden parameter s explicitnym typom
+    expect(p, TOKEN_RPAREN);
+    expect(p, TOKEN_EOL);
+    expect(p, TOKEN_BLOCK_BEG);
+
+    AstFunc *tail = NULL;
+    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
+        if (!check(p, TOKEN_KW_DEF)) {
+            syntax_error(p, "'def'"); // v bloku extension su len metody, @main tu nie je povolene
+        }
+        AstFunc *method = parse_def(p);
+        if (tail == NULL) {
+            ext->methods = method;
+        } else {
+            tail->next = method;
+        }
+        tail = method;
+    }
+    if (ext->methods == NULL) {
+        syntax_error(p, "'def'"); // blok extension musi obsahovat aspon jednu metodu
+    }
+    expect(p, TOKEN_BLOCK_END);
+    return ext;
+}
+
 /**
  * @brief Spracuje vsetky definicie na najvyssej urovni az do EOF (pravidla 3, 4: <top_list> -> <def>
- * <top_list> | eps)
+ * <top_list> | <extension> <top_list> | eps)
  * @param p Stav parsera
  * @param program Cielovy uzol programu AST
  */
 static void parse_top_list(Parser *p, AstProgram *program) {
     AstFunc *tail = NULL;
+    AstExtension *ext_tail = NULL;
     while (!check(p, TOKEN_EOF)) {
+        if (check(p, TOKEN_KW_EXTENS)) {
+            AstExtension *ext = parse_extension(p);
+            if (ext_tail == NULL) {
+                program->extensions = ext;
+            } else {
+                ext_tail->next = ext;
+            }
+            ext_tail = ext;
+            continue;
+        }
         AstFunc *func = parse_def(p);
         if (tail == NULL) {
             program->functions = func;

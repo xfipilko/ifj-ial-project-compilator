@@ -27,6 +27,10 @@ static bool codegen_emit_locals(const AstStmt *stmt);
 static bool codegen_emit_builtin_floor(void);
 static bool codegen_emit_expression(const AstExpr *expr);
 
+/** @brief Vrati nazov typu v podobe retezca.
+ *  @param type Typ, ktoreho nazov sa ma ziskat.
+ *  @return Nazov typu.
+ */
 static const char *codegen_type_name(AstType type) {
     switch (type) {
     case AST_TYPE_INT:
@@ -805,6 +809,9 @@ static bool codegen_emit_builtin_subStr(void) {
     if (printf("GT LF@tmpBool LF@start LF@len\n") < 0) {
         return false;
     }
+    if (printf("JUMPIFEQ $$subStr_end LF@start LF@len\n") < 0) {
+        return false;
+    }
     if (printf("JUMPIFEQ $$subStr_end LF@tmpBool bool@true\n") < 0) {
         return false;
     }
@@ -922,7 +929,7 @@ static bool codegen_emit_builtin_chr(void) {
  * @brief Vygeneruje IFJcode26 pre vstavanu funkciu readBoolean.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_emit_bultin_readBoolean(void) {
+static bool codegen_emit_builtin_readBoolean(void) {
     if (printf("LABEL $readBoolean\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
@@ -941,7 +948,7 @@ static bool codegen_emit_bultin_readBoolean(void) {
     if (printf("MOVE LF@val bool@false\n") < 0) {
         return false;
     }
-    if (printf("LABEL $$readBoolean_ok\n PUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
+    if (printf("LABEL $$readBoolean_ok\nPUSHS LF@val\nPOPFRAME\nRETURN\n") < 0) {
         return false;
     }
     return true;
@@ -1015,7 +1022,7 @@ static bool codegen_emit_builtins(void) {
     if (!codegen_emit_builtin_toStr()) {
         return false;
     }
-    if (!codegen_emit_bultin_readBoolean()) {
+    if (!codegen_emit_builtin_readBoolean()) {
         return false;
     }
     if (!codegen_emit_builtin_floor()) {
@@ -1227,7 +1234,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType
                 return false;
             }
             if (printf("JUMPIFNEQ $$for_step_ok_%lu LF@$$for_step_%lu int@0\nEXIT int@40\nLABEL "
-                       "$$for_step_ok_%lu\n ",
+                       "$$for_step_ok_%lu\n",
                        fid, fid, fid) < 0) {
                 return false;
             }
@@ -1480,37 +1487,37 @@ static bool codegen_emit_params(const AstParam *param, int param_list_count) {
 
 /**
  * @brief Vygeneruje IFJcode26 pre metodu rozsirenia.
- * @param reciever Prijimac metody.
+ * @param receiver Prijimac metody.
  * @param method Metoda, ktorá sa má vygenerovať.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
-static bool codegen_generate_extension_method(const AstParam *reciever, const AstFunc *method) {
-    if (reciever == NULL || method == NULL) {
+static bool codegen_generate_extension_method(const AstParam *receiver, const AstFunc *method) {
+    if (receiver == NULL || method == NULL) {
         return false;
     }
-    const char *type_str = codegen_type_name(reciever->type);
+    const char *type_str = codegen_type_name(receiver->type);
     if (printf("LABEL $%s$%s\nCREATEFRAME\nPUSHFRAME\n", type_str, method->name) < 0) {
         return false;
     }
     if (!codegen_emit_params(method->params, method->param_list_count)) {
         return false;
     }
-    if (printf("DEFVAR LF@%s\nPOPS LF@%s\n", reciever->name, reciever->name) < 0) {
+    if (printf("DEFVAR LF@%s\nPOPS LF@%s\n", receiver->name, receiver->name) < 0) {
         return false;
     }
     var_next_id = 0;
     var_stack_top = 0;
-    for_id_counter = 0;
+    unsigned long for_base = for_id_counter;
     if (!codegen_emit_locals(method->body)) {
         return false;
     }
     current_function_params = method->params;
-    current_extension_receiver = reciever;
+    current_extension_receiver = receiver;
     current_function_is_unit = (method->ret_type == AST_TYPE_UNIT);
     current_function_ret_type = method->ret_type;
     var_stack_top = 0;
     var_next_id = 0;
-    for_id_counter = 0;
+    for_id_counter = for_base;
 
     bool ok = true;
 
@@ -1568,7 +1575,7 @@ static bool codegen_generate_function(const AstFunc *func) {
     }
     var_stack_top = 0;
     var_next_id = 0;
-    for_id_counter = 0;
+    unsigned long for_base = for_id_counter;
     if (!codegen_emit_locals(func->body)) {
         return false;
     }
@@ -1577,7 +1584,7 @@ static bool codegen_generate_function(const AstFunc *func) {
     current_function_ret_type = func->ret_type;
     var_stack_top = 0;
     var_next_id = 0;
-    for_id_counter = 0;
+    for_id_counter = for_base;
     if (func->body != NULL) {
         if (!codegen_generate_statement_list(func->body, !current_function_is_unit,
                                              current_function_ret_type)) {

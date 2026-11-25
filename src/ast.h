@@ -73,8 +73,8 @@ typedef struct AstStmt AstStmt;
 
 struct AstExpr {
     AstExprKind kind;
-    int line;     // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
-    AstType type; // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
+    int line;       // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
+    AstType type;   // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
     int list_index; // pri argumente volania: poradie zoznamu argumentov, v ktorom je (od 0), PARAMLISTS
     union {
         int int_val;

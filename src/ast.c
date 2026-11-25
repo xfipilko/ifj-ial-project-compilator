@@ -335,6 +335,12 @@ void ast_program_free(AstProgram *program) {
     if (program == NULL) {
         return;
     }
+    AstFunc *func = program->functions;
+    while (func != NULL) {
+        AstFunc *next = func->next;
+        free_func(func);
+        func = next;
+    }
 
     AstExtension *ext = program->extensions;
     while (ext != NULL) {
@@ -696,5 +702,17 @@ void ast_print(const AstProgram *program) {
         print_param_lists(func);
         fprintf(stderr, " returns: %s\n", type_to_string(func->ret_type));
         print_stmt_list(func->body, 2);
+    }
+    for (const AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        print_indent(1);
+        fprintf(stderr, "Extension (%s: %s) (line %d)\n", ext->receiver->name ? ext->receiver->name : "",
+                type_to_string(ext->receiver->type), ext->line);
+        for (const AstFunc *method = ext->methods; method != NULL; method = method->next) {
+            print_indent(2);
+            fprintf(stderr, "Method %s (line %d) params: ", method->name ? method->name : "", method->line);
+            print_param_lists(method);
+            fprintf(stderr, " returns: %s\n", type_to_string(method->ret_type));
+            print_stmt_list(method->body, 3);
+        }
     }
 }

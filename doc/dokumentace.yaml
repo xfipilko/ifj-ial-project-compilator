@@ -29,7 +29,4 @@ variables:
   fontsize: 11pt
   mainfont: DejaVu Serif
   monofont: DejaVu Sans Mono
-
-metadata:
-  header-includes: |
-    \usepackage{pdflscape}
+  header-includes: \usepackage{pdflscape}

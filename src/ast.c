@@ -36,17 +36,17 @@
 // suboru, rozdelenych na sekcie.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "teraz to iste v ast.c, sekcie budu uvolnenie pamate a ladiaci vypis"
-// Pokracovanie od: AI pomoc: Rozdelenie deklaracii static funkcii na tematicke 
-//sekcie (len deklaracie, nie tela funkcii) v parser.c.
+// Pokracovanie od: AI pomoc: Rozdelenie deklaracii static funkcii na tematicke
+// sekcie (len deklaracie, nie tela funkcii) v parser.c.
 //
 
-// AI pomoc: Nadpisy sekcii pri telach funkcii zmenene na trojriadkovy banner so 
-//znakmi =, zmazanie starych
+// AI pomoc: Nadpisy sekcii pri telach funkcii zmenene na trojriadkovy banner so
+// znakmi =, zmazanie starych
 // oddelovacov v strede suboru.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "teraz sprav to iste pre ast"
-// Pokracovanie od: AI pomoc: Zmena nadpisov sekcii pri telach funkcii na 
-//trojriadkovy banner so znakmi = v parser.c
+// Pokracovanie od: AI pomoc: Zmena nadpisov sekcii pri telach funkcii na
+// trojriadkovy banner so znakmi = v parser.c
 //
 
 // =============================================================================

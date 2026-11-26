@@ -27,5 +27,7 @@ Pri `if`-vyrazoch (`CONTROL`) sa oba analyzatory volaju navzdajom. Ked `expr_par
 ## Vnútorná reprezentácia (AST) a riešenie chýb
 
 Funkcia `parser_parse` vracia koren AST tupu `ASTProgram` (ast.h), ktory drzi zoznam funkcii (`ASTFunc`) a blokov `extension` *astextension) zlozenych uzlov prikazov (`AStmtStmt`) a vyraz (`astexpr`). Namiesto generovania kodu priamo pocas parsovania najprv postavime cely AST, pretoze v **IFJ26** je mozne funkciu volat pred jej definiciou a typy premennych sa odvodzuju. Sematicka analyza tak najprv zaregistruje hlavicky funkcii, potom doplni typy do uzlov stromu a nad overenym AST spusti generator (`codegen_generate`).
+
+Zotavenie z chyv sme neimplementovali, kedze ho zadanie nevyzdavalo. Prva syntaticka chyba hned ukonci preklad cez `error_exit` s kodom `2` (`ERR_SYNTAX`). Chyby vratene zo scannera (`1` - `ERR_LEX`, `99` - `ERR_INTERNAL`) parser hned posuva dalej.
  
 ## Zapracovanie rozšírení

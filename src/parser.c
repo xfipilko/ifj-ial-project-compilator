@@ -58,6 +58,11 @@ typedef struct {
 // Napojenie na expr_parser. Ale len hlavicky, tie tela"
 //
 
+// =============================================================================
+// PREHLAD STATICKYCH FUNKCII
+// Poradie zodpoveda poradiu definicii nizsie
+// =============================================================================
+
 // ---------- Syntakticke chyby ----------
 
 static const char *token_name(TokenType type);

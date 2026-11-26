@@ -47,6 +47,27 @@
 // trojriadkovy banner so znakmi = v parser.c
 //
 
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+
 // =============================================================================
 // PREHLAD STATICKYCH FUNKCII
 // =============================================================================
@@ -71,6 +92,27 @@ static void print_if(const AstStmt *stmt, int depth);
 static void print_for(const AstStmt *stmt, int depth);
 static void print_stmt_list(const AstStmt *stmt, int depth);
 static void print_param_lists(const AstFunc *func);
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // VYTVARANIE UZLOV
@@ -191,6 +233,27 @@ AstParam *ast_param_new(const char *name, AstType type) {
     param->type = type;
     return param;
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // UVOLNENIE PAMATE
@@ -399,6 +462,27 @@ void ast_program_free(AstProgram *program) {
 
     free(program);
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // LADIACI VYPIS

@@ -556,7 +556,8 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
 
 // Priprava polozky pri posune (shift): vytvori STACK_TERM zo vstupneho tokenu a posunie vstup
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-// Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5) + ani (
+
+// ++EXTKW Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5), x.plus(5), ani (
 static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
 
     // Pripravi cistu polozku typu STACK_TERM pre dany PSA symbol a riadok
@@ -583,7 +584,7 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
         return item;
     }
 
-    // VALMEM: spotrebuje '.' a nasledujuci nazov clena do docasneho uzla AST_EXPR_MEMBER
+    // ++VALMEM,++EXTKW: spotrebuje '.' a nazov clena, pri '(' nacita aj zoznamy argumentov metody
     if (input_sym == PSA_MEMBER) {
         advance_token(current_token, stack);
         if (current_token->type != TOKEN_IDENTIFIER || current_token->value.str_val == NULL) {
@@ -594,8 +595,13 @@ static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaSta
         AstExpr *member = ast_expr_new(AST_EXPR_MEMBER, item.line);
         member->as.member.object = NULL;
         member->as.member.member_name = ast_strdup(current_token->value.str_val);
+        // ++EXTKW posunie sa za nazov clena; pri chybe uvolni aj rozpracovany uzol member
+        advance_owner_token(current_token, member, stack);
+        // ++EXTKW ak nasleduje '(', nacita vsetky zoznamy argumentov (...)(...); inak ostane arg_list_count =
+        // 0
+        parse_arg_lists(current_token, stack, member, &member->as.member.args,
+                        &member->as.member.arg_list_count);
         item.expr = member;
-        advance_token(current_token, stack);
         return item;
     }
     //==================================================
@@ -649,7 +655,7 @@ static void reduce_handle(PsaStack *stack) {
     } else if (handle_len == 2 && h[0].kind == STACK_NONTERM && h[1].kind == STACK_TERM &&
                h[1].symbol == PSA_MEMBER) {
 
-        // Pravidlo E -> E .id: pripoji lavy podstrom ako objekt k uzlu AST_EXPR_MEMBER
+        // ++EXTKW Pravidlo E -> E .id / E .id(...): pripoji lavy podstrom ako objekt k AST_EXPR_MEMBER
         reduced_expr = h[1].expr;
         reduced_expr->as.member.object = h[0].expr;
     } else if (handle_len == 2 && h[0].kind == STACK_TERM && h[0].symbol == PSA_UNARY &&

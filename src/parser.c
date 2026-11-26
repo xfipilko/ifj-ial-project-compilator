@@ -44,6 +44,53 @@ typedef struct {
     Token current; // Token, na ktory sa parser pozera (lookahead jedneho tokenu)
 } Parser;
 
+// ---------- Deklaracie static funkcii ----------
+
+// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok suboru.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "dopln na zaciatok parser.c hlavicky vsetkych static funkcii, verejne uz su v .h, tie neries"
+//
+static const char *token_name(TokenType type);
+static void syntax_error(const Parser *p, const char *what);
+static void advance(Parser *p);
+static bool check(const Parser *p, TokenType type);
+static bool accept(Parser *p, TokenType type);
+static void expect(Parser *p, TokenType type);
+static bool check_word(const Parser *p, const char *word);
+static bool starts_expression(TokenType type);
+static void parse_prolog(Parser *p);
+static AstType parse_type(Parser *p);
+static AstParam *parse_param(Parser *p);
+static AstParam *parse_params(Parser *p);
+static void parse_param_lists(Parser *p, AstFunc *func);
+static AstType parse_ret_type(Parser *p);
+static bool starts_line_expression(TokenType type);
+static bool starts_simple_stmt(TokenType type);
+static AstExpr *parse_expr(Parser *p);
+static AstType parse_opt_type(Parser *p);
+static AstStmt *parse_var_def(Parser *p);
+static AstStmt *parse_return(Parser *p);
+static bool next_is_assign(void);
+static AstStmt *parse_assign_or_expr(Parser *p);
+static AstStmt *parse_simple_stmt(Parser *p);
+static AstStmt *parse_inline_stmt(Parser *p);
+static AstExpr *parse_guards(Parser *p, bool own_line);
+static void parse_generator(Parser *p, AstStmt *stmt);
+static AstStmt *parse_stmt_line(Parser *p);
+static AstStmt *parse_while(Parser *p);
+static AstStmt *parse_if(Parser *p);
+static AstStmt *parse_for(Parser *p);
+static AstStmt *parse_line_rest(Parser *p);
+static AstStmt *last_stmt(AstStmt *stmt);
+static AstStmt *parse_block(Parser *p);
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt);
+static AstStmt *parse_val_body(Parser *p);
+static AstStmt *parse_func_body(Parser *p);
+static AstFunc *parse_def(Parser *p);
+static AstExtension *parse_extension(Parser *p);
+static void parse_top_list(Parser *p, AstProgram *program);
+static AstExpr *parse_if_value(Parser *p);
+
 // ---------- Pomocne funkcie pre tokeny ----------
 
 // AI pomoc: Pomocna funkcia pre prevod typu tokenu na textovy retazec v chybovych spravach.

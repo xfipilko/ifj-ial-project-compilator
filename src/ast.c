@@ -32,9 +32,12 @@
 
 // ---------- Deklaracie static funkcii ----------
 
-// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok suboru, rozdelenych na sekcie.
+// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok
+// suboru, rozdelenych na sekcie.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "teraz to iste v ast.c, sekcie budu uvolnenie pamate a ladiaci vypis"
+// Pokracovanie od: AI pomoc: Rozdelenie deklaracii static funkcii na tematicke 
+//sekcie (len deklaracie, nie tela funkcii) v parser.c.
 //
 
 // =============================================================================

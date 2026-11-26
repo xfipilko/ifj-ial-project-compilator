@@ -2,6 +2,6 @@
 
 # Architektúra prekladača
 
-<!-- ![Bloková schéma prekladača](architektura.pdf){ width=100% } -->
+![Bloková schéma prekladača](img/architektura.pdf){ width=100% }
 
 TODO

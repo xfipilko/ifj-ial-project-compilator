@@ -40,6 +40,15 @@
 //sekcie (len deklaracie, nie tela funkcii) v parser.c.
 //
 
+// AI pomoc: Nadpisy sekcii pri telach funkcii zmenene na trojriadkovy banner so 
+//znakmi =, zmazanie starych
+// oddelovacov v strede suboru.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz sprav to iste pre ast"
+// Pokracovanie od: AI pomoc: Zmena nadpisov sekcii pri telach funkcii na 
+//trojriadkovy banner so znakmi = v parser.c
+//
+
 // =============================================================================
 // PREHLAD STATICKYCH FUNKCII
 // =============================================================================
@@ -181,7 +190,9 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-// ---------- Pomocne funkcie na uvolnenie pamate ----------
+// =============================================================================
+// UVOLNENIE PAMATE
+// =============================================================================
 
 /**
  * @brief Uvolni jeden uzol vyrazu a jeho podstromy
@@ -387,7 +398,9 @@ void ast_program_free(AstProgram *program) {
     free(program);
 }
 
-// ---------- Pomocne funkcie na ladiaci vypis ----------
+// =============================================================================
+// LADIACI VYPIS
+// =============================================================================
 
 /**
  * @brief Vypise medzery na odsadenie stromu
@@ -536,9 +549,6 @@ static void print_expr(const AstExpr *expr, int depth) {
     }
 }
 
-// ================================ PRINT STMT LIST ================================
-// =================================================================================
-
 /**
  * @brief Vypise prikaz while
  * @param stmt Prikaz typu AST_STMT_WHILE
@@ -673,9 +683,6 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
         stmt = stmt->next;
     }
 }
-
-// =================================================================================
-// ================================ PRINT STMT LIST ================================
 
 /**
  * @brief Vypise zoznamy parametrov funkcie, kazdy zoznam v zatvorkach, aj prazdny

@@ -58,6 +58,19 @@ typedef struct {
 // Napojenie na expr_parser. Ale len hlavicky, tie tela"
 //
 
+// AI pomoc: Preusporiadanie tiel funkcii podla prehladu a doplnenie nadpisov sekcii, zmazanie starych oddelovacov.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "preusporiadaj tela funkcii v parser.c podla poradia v prehlade hore, pred kazdu skupinu daj nadpis
+// sekcie ako v prehlade. tela nemen, komentare presun s funkciou. parser_parse daj do program a najvyssia
+// uroven, parse_if_expr do napojenie na expr_parser. stare forward deklaracie a oddelovace v strede zmaz"
+//
+
+// AI pomoc: Zmena nadpisov sekcii pri telach funkcii na trojriadkovy banner so znakmi =.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "Tie komentare v sekciach daj takto // ================ // SEKCIA // ================ ale len na tela,
+// sekcie na zaciatku nechaj tak ako su"
+//
+
 // =============================================================================
 // PREHLAD STATICKYCH FUNKCII
 // Poradie zodpoveda poradiu definicii nizsie
@@ -130,7 +143,9 @@ static AstExpr *parse_expr(Parser *p);
 static AstExpr *parse_if_value(Parser *p);
 static AstStmt *parse_val_body(Parser *p);
 
-// ---------- Pomocne funkcie pre tokeny ----------
+// =============================================================================
+// SYNTAKTICKE CHYBY
+// =============================================================================
 
 // AI pomoc: Pomocna funkcia pre prevod typu tokenu na textovy retazec v chybovych spravach.
 // Nastroj/Model: Gemini 3.8 Flash - Antigravity
@@ -273,6 +288,11 @@ static void syntax_error(const Parser *p, const char *what) {
     error_exit(ERR_SYNTAX, message);
 }
 
+
+// =============================================================================
+// PRACA S TOKENMI
+// =============================================================================
+
 /**
  * @brief Uvolni aktualny token a nacita dalsi zo scannera
  * @param p Stav parsera
@@ -344,6 +364,11 @@ static bool check_word(const Parser *p, const char *word) {
            strcmp(p->current.value.str_val, word) == 0;
 }
 
+
+// =============================================================================
+// PREDIKATY: CIM ZACINA KONSTRUKCIA
+// =============================================================================
+
 // AI pomoc: Pomocna funkcia na detekciu zaciatku vyrazu podla mnoziny First(expr).
 // Nastroj/Model: Gemini 3.8 Flash - Antigravity
 // Prompt: "Pozri sa do doc/ll_gramatika.md kde je First(expr). Dopln do parser.c funkciu
@@ -374,7 +399,45 @@ static bool starts_expression(TokenType type) {
     }
 }
 
-// ---------- Pravidla gramatiky ----------
+/**
+ * @brief Rozhodne, ci token moze zacat vyraz na zaciatku riadku
+ * @param type Typ tokenu na otestovanie
+ * @return True, ak token moze zacat vyrazovy prikaz (unarne + a - su zakazane)
+ */
+static bool starts_line_expression(TokenType type) {
+    // if ako vyraz na zaciatku riadku nie je povoleny
+    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS && type != TOKEN_KW_IF;
+}
+
+/**
+ * @brief Rozhodne, ci token moze zacat jednoduchy prikaz na zaciatku riadku
+ * @param type Typ tokenu na otestovanie
+ * @return True pre val, var, return a pre zaciatok vyrazoveho prikazu
+ */
+static bool starts_simple_stmt(TokenType type) {
+    return type == TOKEN_KW_VAL || type == TOKEN_KW_VAR || type == TOKEN_KW_RETURN ||
+           starts_line_expression(type);
+}
+
+/**
+ * @brief Zisti, ci token za aktualnym je znak priradenia
+ * @return True, ak je dalsi token '=', scanner si ho ponecha pre dalsi advance
+ */
+static bool next_is_assign(void) {
+    Token next;
+    int result = scanner_peek_token(&next);
+    if (result != ERR_OK) {
+        error_exit(result, "Reading of the next token failed");
+    }
+    bool is_assign = next.type == TOKEN_ASSIGN;
+    token_free(&next);
+    return is_assign;
+}
+
+
+// =============================================================================
+// PROGRAM A NAJVYSSIA UROVEN
+// =============================================================================
 
 // AI pomoc: Parsovanie prologu programu podla pravidla 2 LL gramatiky.
 // Nastroj/Model: Gemini 3.8 Flash - Antigravity
@@ -397,6 +460,95 @@ static void parse_prolog(Parser *p) {
     expect(p, TOKEN_MUL);
     expect(p, TOKEN_EOL);
 }
+
+/**
+ * @brief Spracuje vsetky definicie na najvyssej urovni az do EOF (pravidla 3, 4: <top_list> -> <def>
+ * <top_list> | <extension> <top_list> | eps)
+ * @param p Stav parsera
+ * @param program Cielovy uzol programu AST
+ */
+static void parse_top_list(Parser *p, AstProgram *program) {
+    AstFunc *tail = NULL;
+    AstExtension *ext_tail = NULL;
+    while (!check(p, TOKEN_EOF)) {
+        if (check(p, TOKEN_KW_EXTENS)) {
+            AstExtension *ext = parse_extension(p);
+            if (ext_tail == NULL) {
+                program->extensions = ext;
+            } else {
+                ext_tail->next = ext;
+            }
+            ext_tail = ext;
+            continue;
+        }
+        AstFunc *func = parse_def(p);
+        if (tail == NULL) {
+            program->functions = func;
+        } else {
+            tail->next = func;
+        }
+        tail = func;
+    }
+}
+
+// AI pomoc: Parsovanie bloku rozsirujucich metod extension (EXTKW) a jeho napojenie do parse_top_list.
+// Nastroj/Model: Claude Code (Claude Opus 5.5)
+// Prompt: "dopln do parser.c funkciu parse_extension, ktora spracuje blok extension (prijemca v zatvorkach,
+// odsadeny blok metod cez parse_def) a uloz ho do program->extensions, zavolaj ju z parse_top_list"
+//
+/**
+ * @brief Spracuje blok rozsirujucich metod (EXTKW: <extension> -> extension ( <param> ) eol indent <def>
+ * <defs> dedent)
+ * @param p Stav parsera, aktualny token je extension
+ * @return Novo alokovany uzol AstExtension s prijemcom a zoznamom metod
+ */
+static AstExtension *parse_extension(Parser *p) {
+    AstExtension *ext = ast_extension_new(p->current.line);
+    advance(p); // extension
+
+    expect(p, TOKEN_LPAREN);
+    ext->receiver = parse_param(p); // prijemca je presne jeden parameter s explicitnym typom
+    expect(p, TOKEN_RPAREN);
+    expect(p, TOKEN_EOL);
+    expect(p, TOKEN_BLOCK_BEG);
+
+    AstFunc *tail = NULL;
+    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
+        if (!check(p, TOKEN_KW_DEF)) {
+            syntax_error(p, "'def'"); // v bloku extension su len metody, @main tu nie je povolene
+        }
+        AstFunc *method = parse_def(p);
+        if (tail == NULL) {
+            ext->methods = method;
+        } else {
+            tail->next = method;
+        }
+        tail = method;
+    }
+    if (ext->methods == NULL) {
+        syntax_error(p, "'def'"); // blok extension musi obsahovat aspon jednu metodu
+    }
+    expect(p, TOKEN_BLOCK_END);
+    return ext;
+}
+
+// Pravidlo 1: <program> -> <prolog> <top_list>
+AstProgram *parser_parse(void) {
+    Parser p = {0};
+    advance(&p);
+
+    AstProgram *program = ast_program_new();
+    parse_prolog(&p);
+    parse_top_list(&p, program);
+    expect(&p, TOKEN_EOF);
+
+    return program;
+}
+
+
+// =============================================================================
+// DEFINICIA FUNKCIE
+// =============================================================================
 
 // AI pomoc: Pomocna funkcia pre prevod tokenu datoveho typu na hodnotu AstType.
 // Nastroj/Model: Claude Code
@@ -517,49 +669,187 @@ static AstType parse_ret_type(Parser *p) {
 }
 
 /**
- * @brief Rozhodne, ci token moze zacat vyraz na zaciatku riadku
- * @param type Typ tokenu na otestovanie
- * @return True, ak token moze zacat vyrazovy prikaz (unarne + a - su zakazane)
- */
-static bool starts_line_expression(TokenType type) {
-    // if ako vyraz na zaciatku riadku nie je povoleny
-    return starts_expression(type) && type != TOKEN_MINUS && type != TOKEN_PLUS && type != TOKEN_KW_IF;
-}
-
-/**
- * @brief Rozhodne, ci token moze zacat jednoduchy prikaz na zaciatku riadku
- * @param type Typ tokenu na otestovanie
- * @return True pre val, var, return a pre zaciatok vyrazoveho prikazu
- */
-static bool starts_simple_stmt(TokenType type) {
-    return type == TOKEN_KW_VAL || type == TOKEN_KW_VAR || type == TOKEN_KW_RETURN ||
-           starts_line_expression(type);
-}
-
-/**
- * @brief Spracuje vyraz, ktory musi zacinat na aktualnom tokene
+ * @brief Spracuje definiciu funkcie (pravidla 5, 6: <def> -> [@main <opt_eol>] def id <param_lists>
+ * <ret_type> = <func_body>)
  * @param p Stav parsera
- * @return Strom vyrazu, token, ktory vyraz ukoncil, ostava ako aktualny token
+ * @return Novo alokovany uzol AstFunc
  */
-static AstExpr *parse_expr(Parser *p) {
+static AstFunc *parse_def(Parser *p) {
+    bool is_main = false;
+    if (accept(p, TOKEN_AT_MAIN)) {
+        is_main = true;
+        accept(p, TOKEN_EOL); // Pravidla 7, 8: <opt_eol> -> eol | eps
+        expect(p, TOKEN_KW_DEF);
+    } else if (!accept(p, TOKEN_KW_DEF)) {
+        syntax_error(p, "'def' or '@main'");
+    }
+
+    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
+        syntax_error(p, "function name");
+    }
+    AstFunc *func = ast_func_new(p->current.value.str_val, p->current.line);
+    func->is_main = is_main;
+    advance(p);
+
+    parse_param_lists(p, func);
+    func->ret_type = parse_ret_type(p);
+    expect(p, TOKEN_ASSIGN);
+    func->body = parse_func_body(p);
+
+    return func;
+}
+
+/**
+ * @brief Spracuje telo funkcie (pravidla 20, 21: <func_body> -> eol <block> | <expr> eol)
+ * @param p Stav parsera
+ * @return Prvy prikaz tela funkcie (nikdy NULL)
+ */
+static AstStmt *parse_func_body(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 20: <func_body> -> eol <block>
+    }
     if (!starts_expression(p->current.type)) {
-        syntax_error(p, "expression");
+        syntax_error(p, "function body");
+    }
+    // Pravidlo 21: <func_body> -> <expr> eol
+    int line = p->current.line;
+    AstExpr *expr = parse_expression(&p->current);
+    expect(p, TOKEN_EOL);
+
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
+    stmt->as.expr = expr;
+    return stmt;
+}
+
+
+// =============================================================================
+// BLOKY A RIADKY PRIKAZOV
+// =============================================================================
+
+/**
+ * @brief Spracuje odsadeny blok prikazov (pravidla 22-24: <block> -> indent <stmt_line> <stmt_lines>
+ * dedent)
+ * @param p Stav parsera
+ * @return Zaciatok zretazeneho zoznamu prikazov v bloku
+ */
+static AstStmt *parse_block(Parser *p) {
+    expect(p, TOKEN_BLOCK_BEG);
+
+    AstStmt *head = parse_stmt_line(p);
+    AstStmt *tail = last_stmt(head); // riadok s bodkociarkami da viac prikazov
+
+    // AI pomoc: Doplnenie cyklu pre zretazenie prikazov vo viacriadkovom bloku.
+    // Nastroj/Model: Claude Code
+    // Prompt: "mam rozpisany parse_block v parser.c kde uz kontrolujem BLOCK_BEG a nacitam prvy
+    // prikaz do head. dopln mi tam cyklus ktory bude volat parse_stmt_line kym nepride BLOCK_END
+    // alebo EOF a pripajat prikazy na koniec zoznamu cez tail pointer, a na konci skontroluj BLOCK_END"
+    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
+        tail->next = parse_stmt_line(p);
+        tail = last_stmt(tail->next);
     }
 
-    last_consumed = TOKEN_EOF; // resetujeme posledny token, aby sme vedeli, ze sa zacina novy vyraz
-    return parse_expression(&p->current);
+    expect(p, TOKEN_BLOCK_END);
+    return head;
 }
 
 /**
- * @brief Spracuje volitelnu anotaciu typu premennej (pravidla 35, 36: <opt_type> -> : <type> | eps)
+ * @brief Spracuje jeden logicky riadok bloku (pravidla 25, 28, 29: <stmt_line> -> <simple_stmt> <line_rest>)
  * @param p Stav parsera
- * @return Nacitany typ, alebo AST_TYPE_NONE ak je vynechany
+ * @return Prvy prikaz riadku, prikazy oddelene ';' su zretazene cez next
  */
-static AstType parse_opt_type(Parser *p) {
-    if (accept(p, TOKEN_COLON)) {
-        return parse_type(p);
+static AstStmt *parse_stmt_line(Parser *p) {
+    // Pravidlo 27: cyklus nekonci EOL ale BLOCK_END, preto sa za nim nevola line_rest
+    if (check(p, TOKEN_KW_WHILE)) {
+        return parse_while(p);
     }
-    return AST_TYPE_NONE;
+    if (check(p, TOKEN_KW_IF)) {
+        return parse_if(p);
+    }
+    if (check(p, TOKEN_KW_FOR)) {
+        return parse_for(p);
+    }
+    if (!starts_simple_stmt(p->current.type)) {
+        syntax_error(p, "statement");
+    }
+    AstStmt *stmt = parse_simple_stmt(p);
+    stmt->next = parse_line_rest(p);
+    return stmt;
+}
+
+/**
+ * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
+ * @param p Stav parsera
+ * @return Prikazy, ktore nasleduju na tom istom riadku za bodkociarkou, alebo NULL
+ */
+static AstStmt *parse_line_rest(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return NULL; // Pravidlo 29
+    }
+    if (last_consumed == TOKEN_BLOCK_END) {
+        return NULL; // Pravidlo 83: vyraz skoncil blokom if-vyrazu, EOL uz nieje
+    }
+    if (!accept(p, TOKEN_SEMICOLON)) { // Pravidlo 28
+        syntax_error(p, "end of line or ';'");
+    }
+    if (accept(p, TOKEN_EOL)) {
+        return NULL; // Bodkociarka tesne pred koncom riadku sa prijme (R2)
+    }
+    return parse_stmt_line(p);
+}
+
+// AI pomoc: Spracovanie jednoriadkovej vetvy a tela (pravidla 62 az 64 LL gramatiky).
+// Nastroj/Model: Claude Code
+// Prompt: "potrebujem parse_inline_stmt pre jednoriadkovu vetvu if a telo for. povolene je return,
+// priradenie alebo vyraz, ale nie val, var ani vnoreny if. napis ho tak, aby vyuzil parse_simple_stmt"
+//
+/**
+ * @brief Spracuje jednoriadkovu vetvu alebo telo (pravidla 62 az 64: <inline_stmt> -> return <ret_value> |
+ * id = <expr> | <expr>)
+ * @param p Stav parsera
+ * @return Novo alokovany prikaz, val, var a if sa tu nepovoluju
+ */
+static AstStmt *parse_inline_stmt(Parser *p) {
+    bool is_return = check(p, TOKEN_KW_RETURN); // if starts_with_return
+
+    if (!is_return && !starts_line_expression(p->current.type)) {
+        syntax_error(p, "single-line statement");
+    }
+
+    return parse_simple_stmt(p);
+}
+
+/**
+ * @brief Najde posledny prikaz retaze
+ * @param stmt Prvy prikaz retaze, nie NULL
+ * @return Posledny prikaz retaze
+ */
+static AstStmt *last_stmt(AstStmt *stmt) {
+    while (stmt->next != NULL) {
+        stmt = stmt->next;
+    }
+    return stmt;
+}
+
+
+// =============================================================================
+// JEDNODUCHE PRIKAZY
+// =============================================================================
+
+/**
+ * @brief Spracuje jednoduchy prikaz (pravidla 30-34: val, var, return, priradenie alebo vyraz)
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AstStmt
+ */
+static AstStmt *parse_simple_stmt(Parser *p) {
+    switch (p->current.type) {
+    case TOKEN_KW_VAL:
+    case TOKEN_KW_VAR:
+        return parse_var_def(p);
+    case TOKEN_KW_RETURN:
+        return parse_return(p);
+    default:
+        return parse_assign_or_expr(p);
+    }
 }
 
 /**
@@ -585,6 +875,18 @@ static AstStmt *parse_var_def(Parser *p) {
 }
 
 /**
+ * @brief Spracuje volitelnu anotaciu typu premennej (pravidla 35, 36: <opt_type> -> : <type> | eps)
+ * @param p Stav parsera
+ * @return Nacitany typ, alebo AST_TYPE_NONE ak je vynechany
+ */
+static AstType parse_opt_type(Parser *p) {
+    if (accept(p, TOKEN_COLON)) {
+        return parse_type(p);
+    }
+    return AST_TYPE_NONE;
+}
+
+/**
  * @brief Spracuje prikaz return (pravidla 32, 37, 38: <simple_stmt> -> return <ret_value>)
  * @param p Stav parsera, aktualny token je return
  * @return Novo alokovany uzol AST_STMT_RETURN, jeho hodnota je NULL pre holy return
@@ -596,21 +898,6 @@ static AstStmt *parse_return(Parser *p) {
         stmt->as.ret.value = parse_expression(&p->current); // Pravidlo 37
     } // Pravidlo 38: holy return, ci je povoleny, rozhodne semanticka analyza
     return stmt;
-}
-
-/**
- * @brief Zisti, ci token za aktualnym je znak priradenia
- * @return True, ak je dalsi token '=', scanner si ho ponecha pre dalsi advance
- */
-static bool next_is_assign(void) {
-    Token next;
-    int result = scanner_peek_token(&next);
-    if (result != ERR_OK) {
-        error_exit(result, "Reading of the next token failed");
-    }
-    bool is_assign = next.type == TOKEN_ASSIGN;
-    token_free(&next);
-    return is_assign;
 }
 
 /**
@@ -637,42 +924,114 @@ static AstStmt *parse_assign_or_expr(Parser *p) {
     return stmt;
 }
 
+
+// =============================================================================
+// RIADIACE PRIKAZY
+// =============================================================================
+
 /**
- * @brief Spracuje jednoduchy prikaz (pravidla 30-34: val, var, return, priradenie alebo vyraz)
- * @param p Stav parsera
- * @return Novo alokovany uzol AstStmt
+ * @brief Spracuje cyklus while (pravidlo 40: <while_stmt> -> while <expr> do eol <block>)
+ * @param p Stav parsera, aktualny token je while
+ * @return Novo alokovany uzol AST_STMT_WHILE s podmienkou a telom cyklu
  */
-static AstStmt *parse_simple_stmt(Parser *p) {
-    switch (p->current.type) {
-    case TOKEN_KW_VAL:
-    case TOKEN_KW_VAR:
-        return parse_var_def(p);
-    case TOKEN_KW_RETURN:
-        return parse_return(p);
-    default:
-        return parse_assign_or_expr(p);
-    }
+static AstStmt *parse_while(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_WHILE, p->current.line);
+    advance(p); // while
+    stmt->as.while_stmt.cond = parse_expr(p);
+    expect(p, TOKEN_KW_DO);
+    expect(p, TOKEN_EOL);
+    stmt->as.while_stmt.body = parse_block(p); // prazdny blok da chybu uz v expect(BLOCK_BEG)
+    return stmt;
 }
 
-// AI pomoc: Spracovanie jednoriadkovej vetvy a tela (pravidla 62 az 64 LL gramatiky).
-// Nastroj/Model: Claude Code
-// Prompt: "potrebujem parse_inline_stmt pre jednoriadkovu vetvu if a telo for. povolene je return,
-// priradenie alebo vyraz, ale nie val, var ani vnoreny if. napis ho tak, aby vyuzil parse_simple_stmt"
-//
 /**
- * @brief Spracuje jednoriadkovu vetvu alebo telo (pravidla 62 az 64: <inline_stmt> -> return <ret_value> |
- * id = <expr> | <expr>)
- * @param p Stav parsera
- * @return Novo alokovany prikaz, val, var a if sa tu nepovoluju
+ * @brief Spracuje cyklus for (pravidla 65 az 68, 78, 79: <for_stmt> -> for <for_head> do <for_body>)
+ * @param p Stav parsera, aktualny token je for
+ * @return Novo alokovany uzol AST_STMT_FOR, pri jednoriadkovom tele a bodkociarke s nasledujucimi prikazmi
  */
-static AstStmt *parse_inline_stmt(Parser *p) {
-    bool is_return = check(p, TOKEN_KW_RETURN); // if starts_with_return
+static AstStmt *parse_for(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_FOR, p->current.line);
+    advance(p); // for
 
-    if (!is_return && !starts_line_expression(p->current.type)) {
-        syntax_error(p, "single-line statement");
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidla 68L: viacriadkova hlavicka, generator a kazda straz na vlastnom riadku, konci EOL
+        expect(p, TOKEN_BLOCK_BEG);
+        parse_generator(p, stmt);
+        expect(p, TOKEN_EOL);
+        stmt->as.for_stmt.guards = parse_guards(p, true);
+        expect(p, TOKEN_BLOCK_END);
     }
 
-    return parse_simple_stmt(p);
+    else {
+        // Pravidla 67: jednoriadkova hlavicka
+        parse_generator(p, stmt);
+        stmt->as.for_stmt.guards = parse_guards(p, false);
+    }
+    expect(p, TOKEN_KW_DO);
+
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidla 78: viacriadkove telo cyklu
+        stmt->as.for_stmt.body = parse_block(p);
+    } else {
+        // Pravidla 79: jednoriadkove telo cyklu
+        stmt->as.for_stmt.body = parse_inline_stmt(p);
+        stmt->next = parse_line_rest(p); // dalsie prikazy na tom istom riadku
+    }
+
+    return stmt;
+}
+
+/**
+ * @brief Spracuje podmienku if (pravidlo 39: <if_stmt> -> if <expr> then eol <block> [else ...])
+ * @param p Stav parsera
+ * @return Novo alokovany uzol AST_STMT_IF, jeho else_block je NULL, ak vetva else chyba
+ */
+static AstStmt *parse_if(Parser *p) {
+    AstStmt *stmt = ast_stmt_new(AST_STMT_IF, p->current.line);
+    advance(p); // if
+
+    stmt->as.if_stmt.cond = parse_expr(p);
+    expect(p, TOKEN_KW_THEN);
+
+    if (accept(p, TOKEN_EOL)) {
+        // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
+        stmt->as.if_stmt.then_block = parse_block(p);
+        stmt->as.if_stmt.else_block = parse_else(p, stmt);
+        return stmt;
+    }
+
+    // Pravidlo 58: then v jednom riadku
+    stmt->as.if_stmt.then_block = parse_inline_stmt(p);
+    if (accept(p, TOKEN_KW_ELSE)) {
+        // Pravidla 59 a 61: else na tom istom riadku
+        stmt->as.if_stmt.else_block = parse_inline_stmt(p);
+    }
+
+    // Pravidlo 60 alebo koniec pravidla 61: EOL alebo bodkociarka ukoncuje cely if
+    stmt->next = parse_line_rest(p);
+    return stmt;
+}
+
+/**
+ * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
+ * @param p Stav parsera, aktualny token je prvy token za blokom then
+ * @param if_stmt Prikaz if, ktoremu vetva patri (pri jednoriadkovom else sa nan zretazi zvysok riadku)
+ * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
+ */
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt) {
+    if (!accept(p, TOKEN_KW_ELSE)) {
+        return NULL; // else je volitelne
+    }
+    if (check(p, TOKEN_KW_IF)) {
+        return parse_if(p); // else if - vnoreny
+    }
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 45: else ako blok
+    }
+    // Pravidlo 61: jednoriadkovy else, koniec riadku alebo ; ukoncuje cely if
+    AstStmt *body = parse_inline_stmt(p);
+    if_stmt->next = parse_line_rest(p);
+    return body;
 }
 
 /**
@@ -738,345 +1097,23 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
     }
 }
 
+
+// =============================================================================
+// NAPOJENIE NA EXPR_PARSER
+// =============================================================================
+
 /**
- * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
+ * @brief Spracuje vyraz, ktory musi zacinat na aktualnom tokene
  * @param p Stav parsera
- * @return Prikazy, ktore nasleduju na tom istom riadku za bodkociarkou, alebo NULL
+ * @return Strom vyrazu, token, ktory vyraz ukoncil, ostava ako aktualny token
  */
-static AstStmt *parse_line_rest(Parser *p) {
-    if (accept(p, TOKEN_EOL)) {
-        return NULL; // Pravidlo 29
-    }
-    if (last_consumed == TOKEN_BLOCK_END) {
-        return NULL; // Pravidlo 83: vyraz skoncil blokom if-vyrazu, EOL uz nieje
-    }
-    if (!accept(p, TOKEN_SEMICOLON)) { // Pravidlo 28
-        syntax_error(p, "end of line or ';'");
-    }
-    if (accept(p, TOKEN_EOL)) {
-        return NULL; // Bodkociarka tesne pred koncom riadku sa prijme (R2)
-    }
-    return parse_stmt_line(p);
-}
-
-/**
- * @brief Spracuje jeden logicky riadok bloku (pravidla 25, 28, 29: <stmt_line> -> <simple_stmt> <line_rest>)
- * @param p Stav parsera
- * @return Prvy prikaz riadku, prikazy oddelene ';' su zretazene cez next
- */
-static AstStmt *parse_stmt_line(Parser *p) {
-    // Pravidlo 27: cyklus nekonci EOL ale BLOCK_END, preto sa za nim nevola line_rest
-    if (check(p, TOKEN_KW_WHILE)) {
-        return parse_while(p);
-    }
-    if (check(p, TOKEN_KW_IF)) {
-        return parse_if(p);
-    }
-    if (check(p, TOKEN_KW_FOR)) {
-        return parse_for(p);
-    }
-    if (!starts_simple_stmt(p->current.type)) {
-        syntax_error(p, "statement");
-    }
-    AstStmt *stmt = parse_simple_stmt(p);
-    stmt->next = parse_line_rest(p);
-    return stmt;
-}
-
-/**
- * @brief Najde posledny prikaz retaze
- * @param stmt Prvy prikaz retaze, nie NULL
- * @return Posledny prikaz retaze
- */
-static AstStmt *last_stmt(AstStmt *stmt) {
-    while (stmt->next != NULL) {
-        stmt = stmt->next;
-    }
-    return stmt;
-}
-
-/**
- * @brief Spracuje odsadeny blok prikazov (pravidla 22-24: <block> -> indent <stmt_line> <stmt_lines>
- * dedent)
- * @param p Stav parsera
- * @return Zaciatok zretazeneho zoznamu prikazov v bloku
- */
-static AstStmt *parse_block(Parser *p) {
-    expect(p, TOKEN_BLOCK_BEG);
-
-    AstStmt *head = parse_stmt_line(p);
-    AstStmt *tail = last_stmt(head); // riadok s bodkociarkami da viac prikazov
-
-    // AI pomoc: Doplnenie cyklu pre zretazenie prikazov vo viacriadkovom bloku.
-    // Nastroj/Model: Claude Code
-    // Prompt: "mam rozpisany parse_block v parser.c kde uz kontrolujem BLOCK_BEG a nacitam prvy
-    // prikaz do head. dopln mi tam cyklus ktory bude volat parse_stmt_line kym nepride BLOCK_END
-    // alebo EOF a pripajat prikazy na koniec zoznamu cez tail pointer, a na konci skontroluj BLOCK_END"
-    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
-        tail->next = parse_stmt_line(p);
-        tail = last_stmt(tail->next);
-    }
-
-    expect(p, TOKEN_BLOCK_END);
-    return head;
-}
-
-/**
- * @brief Spracuje cyklus while (pravidlo 40: <while_stmt> -> while <expr> do eol <block>)
- * @param p Stav parsera, aktualny token je while
- * @return Novo alokovany uzol AST_STMT_WHILE s podmienkou a telom cyklu
- */
-static AstStmt *parse_while(Parser *p) {
-    AstStmt *stmt = ast_stmt_new(AST_STMT_WHILE, p->current.line);
-    advance(p); // while
-    stmt->as.while_stmt.cond = parse_expr(p);
-    expect(p, TOKEN_KW_DO);
-    expect(p, TOKEN_EOL);
-    stmt->as.while_stmt.body = parse_block(p); // prazdny blok da chybu uz v expect(BLOCK_BEG)
-    return stmt;
-}
-
-/**
- * @brief Spracuje cyklus for (pravidla 65 az 68, 78, 79: <for_stmt> -> for <for_head> do <for_body>)
- * @param p Stav parsera, aktualny token je for
- * @return Novo alokovany uzol AST_STMT_FOR, pri jednoriadkovom tele a bodkociarke s nasledujucimi prikazmi
- */
-static AstStmt *parse_for(Parser *p) {
-    AstStmt *stmt = ast_stmt_new(AST_STMT_FOR, p->current.line);
-    advance(p); // for
-
-    if (accept(p, TOKEN_EOL)) {
-        // Pravidla 68L: viacriadkova hlavicka, generator a kazda straz na vlastnom riadku, konci EOL
-        expect(p, TOKEN_BLOCK_BEG);
-        parse_generator(p, stmt);
-        expect(p, TOKEN_EOL);
-        stmt->as.for_stmt.guards = parse_guards(p, true);
-        expect(p, TOKEN_BLOCK_END);
-    }
-
-    else {
-        // Pravidla 67: jednoriadkova hlavicka
-        parse_generator(p, stmt);
-        stmt->as.for_stmt.guards = parse_guards(p, false);
-    }
-    expect(p, TOKEN_KW_DO);
-
-    if (accept(p, TOKEN_EOL)) {
-        // Pravidla 78: viacriadkove telo cyklu
-        stmt->as.for_stmt.body = parse_block(p);
-    } else {
-        // Pravidla 79: jednoriadkove telo cyklu
-        stmt->as.for_stmt.body = parse_inline_stmt(p);
-        stmt->next = parse_line_rest(p); // dalsie prikazy na tom istom riadku
-    }
-
-    return stmt;
-}
-
-/**
- * @brief Spracuje volitelnu vetvu else (BOOLTHEN: else eol <block> | else <if_stmt> | eps)
- * @param p Stav parsera, aktualny token je prvy token za blokom then
- * @param if_stmt Prikaz if, ktoremu vetva patri (pri jednoriadkovom else sa nan zretazi zvysok riadku)
- * @return Zoznam prikazov vetvy else, vnoreny if pri else if, alebo NULL ak else chyba
- */
-static AstStmt *parse_else(Parser *p, AstStmt *if_stmt) {
-    if (!accept(p, TOKEN_KW_ELSE)) {
-        return NULL; // else je volitelne
-    }
-    if (check(p, TOKEN_KW_IF)) {
-        return parse_if(p); // else if - vnoreny
-    }
-    if (accept(p, TOKEN_EOL)) {
-        return parse_block(p); // Pravidlo 45: else ako blok
-    }
-    // Pravidlo 61: jednoriadkovy else, koniec riadku alebo ; ukoncuje cely if
-    AstStmt *body = parse_inline_stmt(p);
-    if_stmt->next = parse_line_rest(p);
-    return body;
-}
-
-/**
- * @brief Spracuje vetvu if-vyrazu (pravidla 81, 82: <val_body> -> eol <block> | <expr> eol)
- * @param p Stav parsera
- * @return Zoznam prikazov vetvy, jednoriadkova hodnota je jeden prikaz AST_STMT_EXPR
- */
-static AstStmt *parse_val_body(Parser *p) {
-    if (accept(p, TOKEN_EOL)) {
-        return parse_block(p); // Pravidlo 81:
-    }
-
-    // Pravidlo 82: hodnota v jednom riadku, ulozena ako blok s jednym prikazom
-    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, p->current.line);
-    stmt->as.expr = parse_expr(p);
-    return stmt;
-}
-
-/**
- * @brief Spracuje podmienku if (pravidlo 39: <if_stmt> -> if <expr> then eol <block> [else ...])
- * @param p Stav parsera
- * @return Novo alokovany uzol AST_STMT_IF, jeho else_block je NULL, ak vetva else chyba
- */
-static AstStmt *parse_if(Parser *p) {
-    AstStmt *stmt = ast_stmt_new(AST_STMT_IF, p->current.line);
-    advance(p); // if
-
-    stmt->as.if_stmt.cond = parse_expr(p);
-    expect(p, TOKEN_KW_THEN);
-
-    if (accept(p, TOKEN_EOL)) {
-        // Pravidlo 57: then ako blok, else (43, 44) nasleduje hned za nim
-        stmt->as.if_stmt.then_block = parse_block(p);
-        stmt->as.if_stmt.else_block = parse_else(p, stmt);
-        return stmt;
-    }
-
-    // Pravidlo 58: then v jednom riadku
-    stmt->as.if_stmt.then_block = parse_inline_stmt(p);
-    if (accept(p, TOKEN_KW_ELSE)) {
-        // Pravidla 59 a 61: else na tom istom riadku
-        stmt->as.if_stmt.else_block = parse_inline_stmt(p);
-    }
-
-    // Pravidlo 60 alebo koniec pravidla 61: EOL alebo bodkociarka ukoncuje cely if
-    stmt->next = parse_line_rest(p);
-    return stmt;
-}
-
-/**
- * @brief Spracuje telo funkcie (pravidla 20, 21: <func_body> -> eol <block> | <expr> eol)
- * @param p Stav parsera
- * @return Prvy prikaz tela funkcie (nikdy NULL)
- */
-static AstStmt *parse_func_body(Parser *p) {
-    if (accept(p, TOKEN_EOL)) {
-        return parse_block(p); // Pravidlo 20: <func_body> -> eol <block>
-    }
+static AstExpr *parse_expr(Parser *p) {
     if (!starts_expression(p->current.type)) {
-        syntax_error(p, "function body");
-    }
-    // Pravidlo 21: <func_body> -> <expr> eol
-    int line = p->current.line;
-    AstExpr *expr = parse_expression(&p->current);
-    expect(p, TOKEN_EOL);
-
-    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, line);
-    stmt->as.expr = expr;
-    return stmt;
-}
-
-/**
- * @brief Spracuje definiciu funkcie (pravidla 5, 6: <def> -> [@main <opt_eol>] def id <param_lists>
- * <ret_type> = <func_body>)
- * @param p Stav parsera
- * @return Novo alokovany uzol AstFunc
- */
-static AstFunc *parse_def(Parser *p) {
-    bool is_main = false;
-    if (accept(p, TOKEN_AT_MAIN)) {
-        is_main = true;
-        accept(p, TOKEN_EOL); // Pravidla 7, 8: <opt_eol> -> eol | eps
-        expect(p, TOKEN_KW_DEF);
-    } else if (!accept(p, TOKEN_KW_DEF)) {
-        syntax_error(p, "'def' or '@main'");
+        syntax_error(p, "expression");
     }
 
-    if (!check(p, TOKEN_IDENTIFIER) || p->current.value.str_val == NULL) {
-        syntax_error(p, "function name");
-    }
-    AstFunc *func = ast_func_new(p->current.value.str_val, p->current.line);
-    func->is_main = is_main;
-    advance(p);
-
-    parse_param_lists(p, func);
-    func->ret_type = parse_ret_type(p);
-    expect(p, TOKEN_ASSIGN);
-    func->body = parse_func_body(p);
-
-    return func;
-}
-
-// AI pomoc: Parsovanie bloku rozsirujucich metod extension (EXTKW) a jeho napojenie do parse_top_list.
-// Nastroj/Model: Claude Code (Claude Opus 5.5)
-// Prompt: "dopln do parser.c funkciu parse_extension, ktora spracuje blok extension (prijemca v zatvorkach,
-// odsadeny blok metod cez parse_def) a uloz ho do program->extensions, zavolaj ju z parse_top_list"
-//
-/**
- * @brief Spracuje blok rozsirujucich metod (EXTKW: <extension> -> extension ( <param> ) eol indent <def>
- * <defs> dedent)
- * @param p Stav parsera, aktualny token je extension
- * @return Novo alokovany uzol AstExtension s prijemcom a zoznamom metod
- */
-static AstExtension *parse_extension(Parser *p) {
-    AstExtension *ext = ast_extension_new(p->current.line);
-    advance(p); // extension
-
-    expect(p, TOKEN_LPAREN);
-    ext->receiver = parse_param(p); // prijemca je presne jeden parameter s explicitnym typom
-    expect(p, TOKEN_RPAREN);
-    expect(p, TOKEN_EOL);
-    expect(p, TOKEN_BLOCK_BEG);
-
-    AstFunc *tail = NULL;
-    while (!check(p, TOKEN_BLOCK_END) && !check(p, TOKEN_EOF)) {
-        if (!check(p, TOKEN_KW_DEF)) {
-            syntax_error(p, "'def'"); // v bloku extension su len metody, @main tu nie je povolene
-        }
-        AstFunc *method = parse_def(p);
-        if (tail == NULL) {
-            ext->methods = method;
-        } else {
-            tail->next = method;
-        }
-        tail = method;
-    }
-    if (ext->methods == NULL) {
-        syntax_error(p, "'def'"); // blok extension musi obsahovat aspon jednu metodu
-    }
-    expect(p, TOKEN_BLOCK_END);
-    return ext;
-}
-
-/**
- * @brief Spracuje vsetky definicie na najvyssej urovni az do EOF (pravidla 3, 4: <top_list> -> <def>
- * <top_list> | <extension> <top_list> | eps)
- * @param p Stav parsera
- * @param program Cielovy uzol programu AST
- */
-static void parse_top_list(Parser *p, AstProgram *program) {
-    AstFunc *tail = NULL;
-    AstExtension *ext_tail = NULL;
-    while (!check(p, TOKEN_EOF)) {
-        if (check(p, TOKEN_KW_EXTENS)) {
-            AstExtension *ext = parse_extension(p);
-            if (ext_tail == NULL) {
-                program->extensions = ext;
-            } else {
-                ext_tail->next = ext;
-            }
-            ext_tail = ext;
-            continue;
-        }
-        AstFunc *func = parse_def(p);
-        if (tail == NULL) {
-            program->functions = func;
-        } else {
-            tail->next = func;
-        }
-        tail = func;
-    }
-}
-
-// Pravidlo 1: <program> -> <prolog> <top_list>
-AstProgram *parser_parse(void) {
-    Parser p = {0};
-    advance(&p);
-
-    AstProgram *program = ast_program_new();
-    parse_prolog(&p);
-    parse_top_list(&p, program);
-    expect(&p, TOKEN_EOF);
-
-    return program;
+    last_consumed = TOKEN_EOF; // resetujeme posledny token, aby sme vedeli, ze sa zacina novy vyraz
+    return parse_expression(&p->current);
 }
 
 /**
@@ -1096,6 +1133,22 @@ static AstExpr *parse_if_value(Parser *p) {
 
     if_expr->as.if_expr.else_block = parse_val_body(p);
     return if_expr;
+}
+
+/**
+ * @brief Spracuje vetvu if-vyrazu (pravidla 81, 82: <val_body> -> eol <block> | <expr> eol)
+ * @param p Stav parsera
+ * @return Zoznam prikazov vetvy, jednoriadkova hodnota je jeden prikaz AST_STMT_EXPR
+ */
+static AstStmt *parse_val_body(Parser *p) {
+    if (accept(p, TOKEN_EOL)) {
+        return parse_block(p); // Pravidlo 81:
+    }
+
+    // Pravidlo 82: hodnota v jednom riadku, ulozena ako blok s jednym prikazom
+    AstStmt *stmt = ast_stmt_new(AST_STMT_EXPR, p->current.line);
+    stmt->as.expr = parse_expr(p);
+    return stmt;
 }
 
 AstExpr *parse_if_expr(Token *current_token) {

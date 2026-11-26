@@ -1,0 +1,32 @@
+# Hlavny subor dokumentacie: poradie kapitol a nastavenia PDF
+# Zostavenie (v adresari doc/): pandoc -d dokumentace.yaml
+
+from: markdown
+to: pdf
+pdf-engine: xelatex
+output-file: dokumentace.pdf
+resource-path: [".", "img"]
+
+input-files:
+  - 00_titulna_strana.md
+  - 01_rozdelenie_prace.md
+  - 02_spolupraca_a_testovanie.md
+  - 03_architektura.md
+  - 04_lexikalna_analyza.md
+  - 05_syntakticka_analyza.md
+  - 06_ll_gramatika.md
+  - 07_ll_tabulka.md
+  - 08_precedencna_analyza.md
+  - 09_popis_modulov.md
+  - 10_citacie.md
+
+number-sections: true
+
+variables:
+  lang: sk
+  papersize: a4
+  geometry: margin=2cm
+  fontsize: 11pt
+  mainfont: DejaVu Serif
+  monofont: DejaVu Sans Mono
+  header-includes: \usepackage{pdflscape}

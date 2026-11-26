@@ -1,3 +1,5 @@
+<!-- Autor: Filip Bambura -->
+
 <!-- 
 AI pomoc: Prepis autorského návrhu gramatiky a tabuľky do vizuálne upraveného Markdownu a oprava diakritiky.
 Nástroj/Model: Gemini 3.8 Flash - Antigravity

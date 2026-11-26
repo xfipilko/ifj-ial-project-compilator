@@ -5,9 +5,8 @@ AI pomoc: Prepis autorského návrhu gramatiky a tabuľky do vizuálne upravené
 Nástroj/Model: Gemini 3.8 Flash - Antigravity
 Prompt: "Pozri si subory Temp/gramatika.md a Temp/tabulka.md a prepis subory to vizualne pekneho markdown, oprav diaktritiku a formatovanie, navrh nemen. V castiach oznacenych ako 'pouzi latex', pouzi na vykreslenie vyrazov inline latex. Zachovaj povodne sekcie. Na zaciatok dokumentu daj html komentar do ktoreho napises, ze si pomohol s formatovanim tabulky, ze bol pouzity model 3.8 flash a napises doslovny prepis tohoto promptu, v mojom prompte mas zakazane cokolvek menit. Mas zaroven zakaze menit akukolvek strukturu navrhu."
 -->
-# LL gramatika
 
----
+# LL gramatika
 
 ## Terminálne symboly
 
@@ -101,7 +100,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 | 18 | `<ret_type> → : <type>` | Funkcia má explicitne uvedený návratový typ. |
 | 19 | `<ret_type> → ε` | Návratový typ nie je uvedený (`AST_TYPE_NONE`). |
 
-*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`. Vnútri zátvoriek však scanner koniec riadku nevydáva (sekcia 2, bod 5), preto súčasná implementácia prijme koncovú čiarku pred `)` vždy. Prísnejšia kontrola vyžaduje, aby scanner pri tokene oznámil, či mu predchádzal koniec riadku.
+*Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Vnútri zátvoriek scanner token `eol` nevydáva, preto to gramatika nevyjadruje a kontrola je priamo v implementácii pri spracovaní tokenu `,`: ak za čiarkou nasleduje `)`, parser overí príznak `newline_before` tokenu `)`. Ak koniec riadku chýba, ide o syntaktickú chybu.
 
 ### Telo funkcie a bloky príkazov
 
@@ -141,18 +140,20 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 ## Množiny `Empty`, `First`, `Follow` a `Predict`
 
 Množiny sú zostrojené podľa algoritmov z prednášok:
+
 * $\text{Empty}(X) = \{\varepsilon\}$, ak $X \Rightarrow^* \varepsilon$, inak $\emptyset$.
 * $\text{First}(X)$ je množina terminálov, ktorými môže začínať reťazec odvodený z $X$.
 * $\text{Follow}(A)$ je množina terminálov (vrátane ukončovača vstupu $\$$), ktoré môžu v niektorej vetnej forme stáť bezprostredne napravo od neterminálu $A$.
 * $\text{Predict}(A \to \alpha) = \text{First}(\alpha) \cup \text{Follow}(A)$, ak $\text{Empty}(\alpha) = \{\varepsilon\}$, inak $\text{First}(\alpha)$.
 
 Pre neterminál `<expr>` platí:
+
 * $\text{Empty}(\langle\text{expr}\rangle) = \emptyset$
 * $\text{First}(\langle\text{expr}\rangle) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+} \}$
 
 Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať operátorom**. Na začiatku riadku príkazu (`<stmt_line>`, `<simple_stmt>`) sú preto unárne operátory `-` a `+` zakázané a samostatný výraz na začiatku riadku môže začínať len tokenmi $\{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$.
 
-### 5.1 Množiny `Empty`, `First` a `Follow`
+### Množiny `Empty`, `First` a `Follow`
 
 | Neterminál $A$ | $\text{Empty}(A)$ | $\text{First}(A)$ | $\text{Follow}(A)$ |
 | :--- | :---: | :--- | :--- |
@@ -177,7 +178,7 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 | `<if_stmt>` | $\emptyset$ | $\{ \text{if} \}$ | $\text{Follow}(\langle\text{stmt\_line}\rangle)$ |
 | `<while_stmt>` | $\emptyset$ | $\{ \text{while} \}$ | $\text{Follow}(\langle\text{stmt\_line}\rangle)$ |
 
-### 5.2 Množiny `Predict` pre jednotlivé pravidlá
+### Množiny `Predict` pre jednotlivé pravidlá
 
 | Č. | Pravidlo | $\text{Predict}$ |
 | :-: | :--- | :--- |
@@ -224,7 +225,7 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 
 ---
 
-## 6. Riešenie syntaktických konfliktov
+## Riešenie syntaktických konfliktov
 
 1. **Priradenie vs. výraz alebo volanie funkcie na začiatku príkazu (pravidlá 33 a 34):**
    Príkaz priradenia `id = <expr>`, volanie funkcie `id(...)` aj výraz začínajúci premennou `id + 1` začínajú rovnakým terminálom `id`. Pretože množiny $\text{Predict}(33)$ a $\text{Predict}(34)$ majú spoločný prvok `id`, čisto z jedného tokenu nie je možné rozhodnúť. V rekurzívnom zostupe tento konflikt riešime **nahliadnutím na nasledujúci token (lookahead $k=2$)**: ak za `id` bezprostredne nasleduje token `=`, uplatní sa pravidlo 33 (priradenie); v opačnom prípade sa uplatní pravidlo 34 a spracovanie prevezme precedenčná analýza výrazov.
@@ -239,11 +240,11 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 
 ---
 
-## 7. Rozšírenia jazyka
+## Rozšírenia jazyka
 
 Pravidlá pre podporované rozšírenia nadväzujú na číslovanie základnej gramatiky. Rozšírenia `FUNEXP`, `VALMEM` a `INTERPOLATEDS` sa prejavujú vo vnútri výrazov `<expr>` a nemenia štruktúru LL gramatiky príkazov.
 
-### 7.1 Rozšírenie `BOOLTHEN`
+### Rozšírenie `BOOLTHEN`
 
 Pravidlo 42 nahrádza základné pravidlo 39 (umožňuje `if` bez `else` a reťazenie `else if`). Do $\text{First}(\langle\text{expr}\rangle)$ pribúdajú terminály `true`, `false` a `!`.
 
@@ -257,11 +258,12 @@ Pravidlo 42 nahrádza základné pravidlo 39 (umožňuje `if` bez `else` a reťa
 | 46 | `<else_body> → <if_stmt>` | Konštrukcia `else if` bez nutnosti ďalšieho odsadenia. |
 
 Množiny $\text{Predict}$ pre nové pravidlá:
+
 * $\text{Predict}(43) = \{ \text{else} \}$
 * $\text{Predict}(44) = \text{Follow}(\langle\text{if\_stmt}\rangle) = \{ \text{dedent}, \text{val}, \text{var}, \text{return}, \text{if}, \text{while}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$
 * $\text{Predict}(45) = \{ \text{eol} \}$, $\text{Predict}(46) = \{ \text{if} \}$
 
-### 7.2 Rozšírenie `PARAMLISTS`
+### Rozšírenie `PARAMLISTS`
 
 Pravidlá 47 a 48 nahrádzajú pravidlá 5 a 6 zo základnej gramatiky (umožňujú viac zoznamov parametrov alebo funkciu úplne bez zátvoriek).
 
@@ -273,10 +275,11 @@ Pravidlá 47 a 48 nahrádzajú pravidlá 5 a 6 zo základnej gramatiky (umožňu
 | 50 | `<param_lists> → ε` | Koniec zoznamov parametrov (alebo funkcia bez zátvoriek). |
 
 Množiny $\text{Predict}$:
+
 * $\text{Predict}(49) = \{ \text{(} \}$
 * $\text{Predict}(50) = \text{Follow}(\langle\text{param\_lists}\rangle) = \{ \text{:}, \text{=} \}$
 
-### 7.3 Rozšírenie `EXTKW`
+### Rozšírenie `EXTKW`
 
 | Č.  | Pravidlo                                                                    | Význam                                                 |
 | :-: | :---                                                                        | :---                                                   |
@@ -287,15 +290,12 @@ Množiny $\text{Predict}$:
 | 55  | `<method> → def id <param_lists> <ret_type> = <func_body>`                  | Definícia jednej rozširujúcej metódy. |
 
 Množiny $\text{Predict}$:
+
 * $\text{Predict}(51) = \{ \text{extension} \}$, $\text{Predict}(52) = \{ \text{extension} \}$
 * $\text{Predict}(53) = \{ \text{def} \}$, $\text{Predict}(54) = \{ \text{dedent} \}$, $\text{Predict}(55) = \{ \text{def} \}$
 
+### Rozšírenie `CONTROL`
 
----
-
-# TODO: Naformatovat sekciu
-
-### 7.4 Rozšírenie `CONTROL`
 
 <!-- K74
 Pravidla 60, 61 a 79 pouzivaju <line_rest> (pravidla 28, 29) namiesto holeho eol.
@@ -306,60 +306,61 @@ odpoved 4.1, Ondryas Ondrej, 7. 11. 2026, 17.44:
 vždy vypíše b, protože už to není součástí toho těla příkazu if. Kdybych v takovém případě pokračoval
 klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if už „skončil“."
 -->
-<!-- 60, 61, 62 su podovne 32, 33, 34 -->
-| C   | Pravidlo                                      | Vyznam                                                             |
-| :-: | :---                                          | :---                                                               |
-| 56  | `<if_stmt> -> if <expr> then <then part>`     | `if` s vetvou `then` v lubovolnom tvare (nahradza 42)              |
-| 57  | `<then part> -> eol <block> <else part>`      | `then` ako blok. za blok `EOL` nie je, pouzije sa 43 a 44          |
-| 58  | `<then part> -> <inline_stmt> <then_tail>`    | `then` v jednom riadku                                             |
-| 59  | `<then_tail> -> else <else body>`             | za jednoriadkovym `then` nasleduje `else` na tom istom riadku      | 
-| 60  | `<then_tail> -> <line_rest>`                  | za jednoriadkovym `then` je koniec riadku alebo `;`, `else` nie je |
-| 61  | `<else_body> -> <inline_stmt>` <line_rest>    | jednoriadkovy `else`. tu sa spotrebuje `EOL`                       |
-| 62  | `<inline_stmt> -> return <ret_value>`         | Navrat funkcie v jednoriadkovej vetve                              |
-| 63  | `<inline_stmt> -> id = <expr>`                | Pripradenie v jednoriadkovej vete                                  |
-| 64  | `<inline_stmtm> -> <expr>`                    | Vyraz alebo volanie funcmie v jednoriadkovej vetve                 |
-| 65  | `<stmt_line> -> <for_stmt>`                   | Cyklus `for` ako prikaz (konci telom, `EOL` riesi pravidlo 79)     |
-| 66  | `<for_stmt> -> for <for_head> do <for_body>`  | Uzol `AST_STMT_FOR`                                                |
-| 67  | `<for_head> -> <generator> <guards>`          | Jednoriadkova hlavicke, guards na tom istom riadku                 |
-| 68  | `<for_head> → eol indent <generator> eol <guard_lines> dedent`  | Viacradkova hlavicka, generator a guards kazdy na svojom riadku          |
-| 69  | `<generator> → id <- <expr> <range_op> <expr> <opt_step>`       | Premenna zaciatok rozsahu, typ rozshoah horna hranica a volitelny krok   |
-| 70  | `<range_op> → to`                             | Horna hradnica je zahrnuta (`is_inclusive = true`)                 |
-| 71  | `<range_op> → until`                          | horna hranica nieje zahrnuta (is_inclusive = false)                |
-| 72  | `<opt_step> → by <expr>`                      | Krok                                                               |
-| 73  | `<opt_step> → ε`                              | Bez kroku ( `step_expr = NULL`)                                    |
-| 74  | `<guards> -> if <expr> <guards>`              | guards v jednoriadkovej hlacike (moze byt viac)                    |
-| 75  | `<guards> -> ε`                               | koniec gaurds (dalej ide `do`)                                     |
-| 76  | `<guard_lines> -> if <expr> eol <guard_lines` | guards na vlastnom riadku vo viacradkovej hlavbicke                |
-| 77  | `<guard_lines> -> ε`                          | koniec guards (dalej `dedent`)                                     |
-| 78  | `<for_body> -> eol <block>`                   | blokova forma tela                                                 |
-| 79  | `<for_body> -> <inline_stmt> <line_rest>`     | jednoriadkove telo, koniec riadku alebo `;` sa spotrebuje          |
-| 80  | `<if_expr> -> if <expr> then <val_body> else <val_body>`        | `if` ako vyraz, `else` je povinne (`AST_EXPR_IF`)|
-| 81  | `<val_body> -> eol <block>`                   | vetva ako blok.                                                    |
-| 82  | `<val_body> -> <expr>`                        | vetva aji hidbita v jednom riadku. Tym je pokryte aj `else if`, lebo `<expr> moze byt znova `if` |
-| 83  | `<line_rest> -> ε`                            | prikaz s `if` na konci, kory skonci blokom: `eol` uz neni          |
-...
+<!-- 62, 63, 64 su podobne 32, 33, 34 -->
 
-<!-- TODO: sformatovat na ltex-->
-* Predict(56) = {if}
-* Predict(57) = {eol}
-* Predict(58) = First(⟨inline_stmt⟩)={return,id,int_lit,double_lit,str_lit,(,-,+,true,false,!}
-* Predict(59) = {else}
-* Predict(60) = {;,eol}
-* Predict(61) = First(⟨inline_stmt⟩) (rovnako ako 58)
-* Predict(62) = {return}
-* Predict(63) = {id} ak nasleduje `=`
-* Predict(64) = {id,int_lit,double_lit,str_lit,(,-,+,true,false,!} pri id ak nenasleduje `=`
-* Predict(65) = {for}, Predict(66) = {for}
-* Predict(67) = {id}, Predict(68) = {eol}
-* Predict(69) = {id}
-* Predict(70) = {to}, Predict(71) = {until}, Predict(72) = {by}
-* Predict(73) = Follow(<opt_step>) = {if, do, eol}
-* Predict(74) = {if}, Predict(75) = {do}
-* Predict(76) = {if}, Predict(77) = {dedent}
-* Predict(78) = {eol}, Predict(79) = First(<inline_stmt>)
-* Predict(80) = {if}
-* Predict(81) = {eol}
-* Predict(82) = First(<expr>) = {id, int_lit, doubel_lit, str_lit, (, -, +, true, false, !, if}
-* Predict(83) = Follow(<stmt_line>) (zaciatky prkaz a `dedent`)
+Pravidlo 56 nahrádza pravidlo 42 z rozšírenia `BOOLTHEN`. Jednoriadkové vetvy a telo cyklu končia neterminálom `<line_rest>`, pretože bodkočiarka za jednoriadkovou vetvou ukončuje celý príkaz `if` (resp. `for`).
 
-Pri CONTROL sa mnzoina Preditct(38) rozsire o `else` lebo po `return` v jednoriadkovej vetve moze nasledovat este `else`
+| Č. | Pravidlo | Význam |
+| :-: | :--- | :--- |
+| 56 | `<if_stmt> → if <expr> then <then_part>` | `if` s vetvou `then` v ľubovoľnom tvare (nahrádza 42). |
+| 57 | `<then_part> → eol <block> <else_part>` | Vetva `then` ako blok. Za blokom nenasleduje `eol`, pokračuje sa pravidlami 43 a 44. |
+| 58 | `<then_part> → <inline_stmt> <then_tail>` | Vetva `then` na jednom riadku. |
+| 59 | `<then_tail> → else <else_body>` | Za jednoriadkovou vetvou `then` nasleduje `else` na tom istom riadku. |
+| 60 | `<then_tail> → <line_rest>` | Za jednoriadkovou vetvou `then` je koniec riadku alebo `;`, vetva `else` chýba. |
+| 61 | `<else_body> → <inline_stmt> <line_rest>` | Jednoriadková vetva `else`, tu sa spotrebuje `eol`. |
+| 62 | `<inline_stmt> → return <ret_value>` | Návrat z funkcie v jednoriadkovej vetve. |
+| 63 | `<inline_stmt> → id = <expr>` | Priradenie v jednoriadkovej vetve. |
+| 64 | `<inline_stmt> → <expr>` | Výraz alebo volanie funkcie v jednoriadkovej vetve. |
+| 65 | `<stmt_line> → <for_stmt>` | Cyklus `for` ako príkaz (končí telom, `eol` rieši pravidlo 79). |
+| 66 | `<for_stmt> → for <for_head> do <for_body>` | Uzol `AST_STMT_FOR`. |
+| 67 | `<for_head> → <generator> <guards>` | Jednoriadková hlavička, stráže na tom istom riadku. |
+| 68 | `<for_head> → eol indent <generator> eol <guard_lines> dedent` | Viacriadková hlavička, generátor a každá stráž na vlastnom riadku. |
+| 69 | `<generator> → id <- <expr> <range_op> <expr> <opt_step>` | Premenná, začiatok rozsahu, typ rozsahu, horná hranica a voliteľný krok. |
+| 70 | `<range_op> → to` | Horná hranica je zahrnutá (`is_inclusive = true`). |
+| 71 | `<range_op> → until` | Horná hranica nie je zahrnutá (`is_inclusive = false`). |
+| 72 | `<opt_step> → by <expr>` | Krok cyklu. |
+| 73 | `<opt_step> → ε` | Bez kroku (`step_expr = NULL`). |
+| 74 | `<guards> → if <expr> <guards>` | Stráž v jednoriadkovej hlavičke (môže ich byť viac). |
+| 75 | `<guards> → ε` | Koniec stráží (ďalej nasleduje `do`). |
+| 76 | `<guard_lines> → if <expr> eol <guard_lines>` | Stráž na vlastnom riadku vo viacriadkovej hlavičke. |
+| 77 | `<guard_lines> → ε` | Koniec stráží (ďalej nasleduje `dedent`). |
+| 78 | `<for_body> → eol <block>` | Bloková forma tela cyklu. |
+| 79 | `<for_body> → <inline_stmt> <line_rest>` | Jednoriadkové telo, spotrebuje sa koniec riadku alebo `;`. |
+| 80 | `<if_expr> → if <expr> then <val_body> else <val_body>` | `if` ako výraz, `else` je povinné (`AST_EXPR_IF`). |
+| 81 | `<val_body> → eol <block>` | Vetva ako blok. |
+| 82 | `<val_body> → <expr>` | Vetva ako výraz na jednom riadku. Pokrýva aj `else if`, lebo `<expr>` môže byť opäť `if`. |
+| 83 | `<line_rest> → ε` | Príkaz s `if` na konci, ktorý skončil blokom, za ktorým už `eol` nie je. |
+
+Kontextové slová `to`, `until` a `by` nie sú vyhradené kľúčové slová. Parser ich rozpoznáva ako identifikátory s daným textom.
+
+Množiny $\text{Predict}$:
+
+* $\text{Predict}(56) = \{ \text{if} \}$, $\text{Predict}(57) = \{ \text{eol} \}$
+* $\text{Predict}(58) = \text{First}(\langle\text{inline\_stmt}\rangle) = \{ \text{return}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!} \}$
+* $\text{Predict}(59) = \{ \text{else} \}$, $\text{Predict}(60) = \{ \text{;}, \text{eol} \}$
+* $\text{Predict}(61) = \text{First}(\langle\text{inline\_stmt}\rangle)$ (rovnako ako pri pravidle 58)
+* $\text{Predict}(62) = \{ \text{return} \}$
+* $\text{Predict}(63) = \{ \text{id} \}$ *(ak nasleduje `=`)*
+* $\text{Predict}(64) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!} \}$ *(pri `id` ak nenasleduje `=`)*
+* $\text{Predict}(65) = \text{Predict}(66) = \{ \text{for} \}$
+* $\text{Predict}(67) = \{ \text{id} \}$, $\text{Predict}(68) = \{ \text{eol} \}$, $\text{Predict}(69) = \{ \text{id} \}$
+* $\text{Predict}(70) = \{ \text{to} \}$, $\text{Predict}(71) = \{ \text{until} \}$, $\text{Predict}(72) = \{ \text{by} \}$
+* $\text{Predict}(73) = \text{Follow}(\langle\text{opt\_step}\rangle) = \{ \text{if}, \text{do}, \text{eol} \}$
+* $\text{Predict}(74) = \{ \text{if} \}$, $\text{Predict}(75) = \{ \text{do} \}$
+* $\text{Predict}(76) = \{ \text{if} \}$, $\text{Predict}(77) = \{ \text{dedent} \}$
+* $\text{Predict}(78) = \{ \text{eol} \}$, $\text{Predict}(79) = \text{First}(\langle\text{inline\_stmt}\rangle)$
+* $\text{Predict}(80) = \{ \text{if} \}$, $\text{Predict}(81) = \{ \text{eol} \}$
+* $\text{Predict}(82) = \text{First}(\langle\text{expr}\rangle) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!}, \text{if} \}$
+* $\text{Predict}(83) = \text{Follow}(\langle\text{stmt\_line}\rangle)$ (začiatky príkazov a `dedent`)
+
+Pri rozšírení `CONTROL` sa množina $\text{Predict}(38)$ rozšíri o `else`, pretože po `return` v jednoriadkovej vetve môže ešte nasledovať `else`.

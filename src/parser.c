@@ -50,46 +50,80 @@ typedef struct {
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "dopln na zaciatok parser.c hlavicky vsetkych static funkcii, verejne uz su v .h, tie neries"
 //
+
+// AI pomoc: Rozdelenie deklaracii static funkcii na tematicke sekcie (len deklaracie, nie tela funkcii).
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "rozdel na sekcie, syntakticke chyby, praca s tokenmi, Predikaty: cim zacina konstrukcia, Program a
+// najvyssia uroven, Definicia funkcie, Bloky a riadky prikazov, Jednoduche prikazy, Riadiace prikazy,
+// Napojenie na expr_parser. Ale len hlavicky, tie tela"
+//
+
+// ---------- Syntakticke chyby ----------
+
 static const char *token_name(TokenType type);
 static void syntax_error(const Parser *p, const char *what);
+
+// ---------- Praca s tokenmi ----------
+
 static void advance(Parser *p);
 static bool check(const Parser *p, TokenType type);
 static bool accept(Parser *p, TokenType type);
 static void expect(Parser *p, TokenType type);
 static bool check_word(const Parser *p, const char *word);
+
+// ---------- Predikaty: cim zacina konstrukcia ----------
+
 static bool starts_expression(TokenType type);
+static bool starts_line_expression(TokenType type);
+static bool starts_simple_stmt(TokenType type);
+static bool next_is_assign(void);
+
+// ---------- Program a najvyssia uroven ----------
+
 static void parse_prolog(Parser *p);
+static void parse_top_list(Parser *p, AstProgram *program);
+static AstExtension *parse_extension(Parser *p);
+
+// ---------- Definicia funkcie ----------
+
 static AstType parse_type(Parser *p);
 static AstParam *parse_param(Parser *p);
 static AstParam *parse_params(Parser *p);
 static void parse_param_lists(Parser *p, AstFunc *func);
 static AstType parse_ret_type(Parser *p);
-static bool starts_line_expression(TokenType type);
-static bool starts_simple_stmt(TokenType type);
-static AstExpr *parse_expr(Parser *p);
-static AstType parse_opt_type(Parser *p);
-static AstStmt *parse_var_def(Parser *p);
-static AstStmt *parse_return(Parser *p);
-static bool next_is_assign(void);
-static AstStmt *parse_assign_or_expr(Parser *p);
-static AstStmt *parse_simple_stmt(Parser *p);
+static AstFunc *parse_def(Parser *p);
+static AstStmt *parse_func_body(Parser *p);
+
+// ---------- Bloky a riadky prikazov ----------
+
+static AstStmt *parse_block(Parser *p);
+static AstStmt *parse_stmt_line(Parser *p);
+static AstStmt *parse_line_rest(Parser *p);
 static AstStmt *parse_inline_stmt(Parser *p);
+static AstStmt *last_stmt(AstStmt *stmt);
+
+// ---------- Jednoduche prikazy ----------
+
+static AstStmt *parse_simple_stmt(Parser *p);
+static AstStmt *parse_var_def(Parser *p);
+static AstType parse_opt_type(Parser *p);
+static AstStmt *parse_return(Parser *p);
+static AstStmt *parse_assign_or_expr(Parser *p);
+
+// ---------- Riadiace prikazy ----------
+
+static AstStmt *parse_while(Parser *p);
+static AstStmt *parse_for(Parser *p);
+static AstStmt *parse_if(Parser *p);
+static AstStmt *parse_else(Parser *p, AstStmt *if_stmt);
 static AstExpr *parse_guards(Parser *p, bool own_line);
 static void parse_generator(Parser *p, AstStmt *stmt);
-static AstStmt *parse_stmt_line(Parser *p);
-static AstStmt *parse_while(Parser *p);
-static AstStmt *parse_if(Parser *p);
-static AstStmt *parse_for(Parser *p);
-static AstStmt *parse_line_rest(Parser *p);
-static AstStmt *last_stmt(AstStmt *stmt);
-static AstStmt *parse_block(Parser *p);
-static AstStmt *parse_else(Parser *p, AstStmt *if_stmt);
-static AstStmt *parse_val_body(Parser *p);
-static AstStmt *parse_func_body(Parser *p);
-static AstFunc *parse_def(Parser *p);
-static AstExtension *parse_extension(Parser *p);
-static void parse_top_list(Parser *p, AstProgram *program);
+
+// ---------- Napojenie na expr_parser ----------
+
+static AstExpr *parse_expr(Parser *p);
 static AstExpr *parse_if_value(Parser *p);
+static AstStmt *parse_val_body(Parser *p);
 
 // ---------- Pomocne funkcie pre tokeny ----------
 

@@ -719,6 +719,11 @@ static AstFunc *parse_def(Parser *p) {
     advance(p);
 
     parse_param_lists(p, func);
+
+    if (is_main && func->param_list_count > 1) {
+        syntax_error(p, "single parameter list after '@main'");
+    }
+
     func->ret_type = parse_ret_type(p);
     expect(p, TOKEN_ASSIGN);
     func->body = parse_func_body(p);

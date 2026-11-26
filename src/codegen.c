@@ -454,7 +454,7 @@ static bool codegen_emit_expression(const AstExpr *expr) {
                 return printf("CALL $toInt\n") >= 0;
             }
             if (obj->type == AST_TYPE_DOUBLE && strcmp(member, "floor") == 0) {
-                return printf("CALL $floor\n") >= 0;
+                return printf("CALL $$floor\n") >= 0;
             }
             if (obj->type == AST_TYPE_STRING && strcmp(member, "length") == 0) {
                 return printf("CALL $strLength\n") >= 0;
@@ -960,7 +960,7 @@ static bool codegen_emit_builtin_readBoolean(void) {
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_emit_builtin_floor(void) {
-    if (printf("LABEL $floor\nCREATEFRAME\nPUSHFRAME\n") < 0) {
+    if (printf("LABEL $$floor\nCREATEFRAME\nPUSHFRAME\n") < 0) {
         return false;
     }
     if (printf("DEFVAR LF@val\nDEFVAR LF@tmpInt\nDEFVAR LF@res\nDEFVAR LF@isGt\n") < 0) {

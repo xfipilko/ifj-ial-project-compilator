@@ -30,6 +30,62 @@
 #include <stdlib.h>
 #include <string.h>
 
+// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok
+// suboru, rozdelenych na sekcie.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz to iste v ast.c, sekcie budu uvolnenie pamate a ladiaci vypis"
+// Pokracovanie od: AI pomoc: Rozdelenie deklaracii static funkcii na tematicke
+// sekcie (len deklaracie, nie tela funkcii) v parser.c.
+//
+
+// AI pomoc: Nadpisy sekcii pri telach funkcii zmenene na trojriadkovy banner so
+// znakmi =, zmazanie starych
+// oddelovacov v strede suboru.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz sprav to iste pre ast"
+// Pokracovanie od: AI pomoc: Zmena nadpisov sekcii pri telach funkcii na
+// trojriadkovy banner so znakmi = v parser.c
+//
+
+//
+//
+//
+//
+
+// =============================================================================
+// PREHLAD STATICKYCH FUNKCII
+// =============================================================================
+
+// ---------- Uvolnenie pamate ----------
+
+static void free_expr(AstExpr *expr);
+static void free_expr_list(AstExpr *expr);
+static void free_stmt(AstStmt *stmt);
+static void free_stmt_list(AstStmt *stmt);
+static void free_params(AstParam *param);
+static void free_func(AstFunc *func);
+
+// ---------- Ladiaci vypis ----------
+
+static void print_indent(int depth);
+static const char *type_to_string(AstType type);
+static const char *op_to_string(AstOp op);
+static void print_expr(const AstExpr *expr, int depth);
+static void print_while(const AstStmt *stmt, int depth);
+static void print_if(const AstStmt *stmt, int depth);
+static void print_for(const AstStmt *stmt, int depth);
+static void print_stmt_list(const AstStmt *stmt, int depth);
+static void print_param_lists(const AstFunc *func);
+
+//
+//
+//
+//
+
+// =============================================================================
+// VYTVARANIE UZLOV
+// =============================================================================
+
 /**
  * @brief Alokuje a inicializuje novy uzol vyrazu
  * @param kind Druh uzla vyrazu, ktory sa ma vytvorit
@@ -146,14 +202,14 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-// ---------- Pomocne funkcie na uvolnenie pamate ----------
+//
+//
+//
+//
 
-static void free_expr(AstExpr *expr);
-static void free_expr_list(AstExpr *expr);
-static void free_stmt(AstStmt *stmt);
-static void free_stmt_list(AstStmt *stmt);
-static void free_params(AstParam *param);
-static void free_func(AstFunc *func);
+// =============================================================================
+// UVOLNENIE PAMATE
+// =============================================================================
 
 /**
  * @brief Uvolni jeden uzol vyrazu a jeho podstromy
@@ -359,14 +415,14 @@ void ast_program_free(AstProgram *program) {
     free(program);
 }
 
-// ---------- Pomocne funkcie na ladiaci vypis ----------
+//
+//
+//
+//
 
-static void print_indent(int depth);
-static const char *type_to_string(AstType type);
-static const char *op_to_string(AstOp op);
-static void print_expr(const AstExpr *expr, int depth);
-static void print_stmt_list(const AstStmt *stmt, int depth);
-static void print_param_lists(const AstFunc *func);
+// =============================================================================
+// LADIACI VYPIS
+// =============================================================================
 
 /**
  * @brief Vypise medzery na odsadenie stromu
@@ -515,9 +571,6 @@ static void print_expr(const AstExpr *expr, int depth) {
     }
 }
 
-// ================================ PRINT STMT LIST ================================
-// =================================================================================
-
 /**
  * @brief Vypise prikaz while
  * @param stmt Prikaz typu AST_STMT_WHILE
@@ -652,9 +705,6 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
         stmt = stmt->next;
     }
 }
-
-// =================================================================================
-// ================================ PRINT STMT LIST ================================
 
 /**
  * @brief Vypise zoznamy parametrov funkcie, kazdy zoznam v zatvorkach, aj prazdny

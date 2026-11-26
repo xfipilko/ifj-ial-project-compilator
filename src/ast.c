@@ -51,22 +51,6 @@
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 // =============================================================================
 // PREHLAD STATICKYCH FUNKCII
@@ -93,22 +77,6 @@ static void print_for(const AstStmt *stmt, int depth);
 static void print_stmt_list(const AstStmt *stmt, int depth);
 static void print_param_lists(const AstFunc *func);
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -234,22 +202,6 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -463,22 +415,6 @@ void ast_program_free(AstProgram *program) {
     free(program);
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //

@@ -58,8 +58,8 @@ typedef struct {
 // Napojenie na expr_parser. Ale len hlavicky, tie tela"
 //
 
-// AI pomoc: Preusporiadanie tiel funkcii podla prehladu a doplnenie nadpisov sekcii, 
-//zmazanie starych oddelovacov.
+// AI pomoc: Preusporiadanie tiel funkcii podla prehladu a doplnenie nadpisov sekcii,
+// zmazanie starych oddelovacov.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "preusporiadaj tela funkcii v parser.c podla poradia v prehlade hore, pred kazdu skupinu daj nadpis
 // sekcie ako v prehlade. tela nemen, komentare presun s funkciou. parser_parse daj do program a najvyssia
@@ -68,26 +68,10 @@ typedef struct {
 
 // AI pomoc: Zmena nadpisov sekcii pri telach funkcii na trojriadkovy banner so znakmi =.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
-// Prompt: "Tie komentare v sekciach daj takto // ================ // SEKCIA // ================ ale len na tela,
-// sekcie na zaciatku nechaj tak ako su"
+// Prompt: "Tie komentare v sekciach daj takto // ================ // SEKCIA // ================
+// ale len na tela, sekcie na zaciatku nechaj tak ako su"
 //
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -165,22 +149,6 @@ static AstExpr *parse_expr(Parser *p);
 static AstExpr *parse_if_value(Parser *p);
 static AstStmt *parse_val_body(Parser *p);
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -335,22 +303,6 @@ static void syntax_error(const Parser *p, const char *what) {
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 // =============================================================================
 // PRACA S TOKENMI
@@ -431,22 +383,6 @@ static bool check_word(const Parser *p, const char *word) {
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 // =============================================================================
 // PREDIKATY: CIM ZACINA KONSTRUKCIA
@@ -517,22 +453,6 @@ static bool next_is_assign(void) {
     return is_assign;
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -648,22 +568,6 @@ AstProgram *parser_parse(void) {
     return program;
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -848,22 +752,6 @@ static AstStmt *parse_func_body(Parser *p) {
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 // =============================================================================
 // BLOKY A RIADKY PRIKAZOV
@@ -977,22 +865,6 @@ static AstStmt *last_stmt(AstStmt *stmt) {
 //
 //
 //
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 
 // =============================================================================
 // JEDNODUCHE PRIKAZY
@@ -1087,22 +959,6 @@ static AstStmt *parse_assign_or_expr(Parser *p) {
     return stmt;
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //
@@ -1280,22 +1136,6 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
     }
 }
 
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
-//
 //
 //
 //

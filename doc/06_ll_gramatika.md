@@ -5,36 +5,15 @@ AI pomoc: Prepis autorského návrhu gramatiky a tabuľky do vizuálne upravené
 Nástroj/Model: Gemini 3.8 Flash - Antigravity
 Prompt: "Pozri si subory Temp/gramatika.md a Temp/tabulka.md a prepis subory to vizualne pekneho markdown, oprav diaktritiku a formatovanie, navrh nemen. V castiach oznacenych ako 'pouzi latex', pouzi na vykreslenie vyrazov inline latex. Zachovaj povodne sekcie. Na zaciatok dokumentu daj html komentar do ktoreho napises, ze si pomohol s formatovanim tabulky, ze bol pouzity model 3.8 flash a napises doslovny prepis tohoto promptu, v mojom prompte mas zakazane cokolvek menit. Mas zaroven zakaze menit akukolvek strukturu navrhu."
 -->
-# Syntaktická analýza a LL gramatika
-
-## 1. Rozdelenie syntaktickej analýzy
-
-Syntaktická analýza prekladača je rozdelená na dve spolupracujúce časti podľa charakteru spracovávaných konštrukcií:
-
-* **Rekurzívny zostup (`parser`)** spracúva celkovú kostru programu: prolog, hlavičky a telá funkcií, odsadené bloky, definície premenných, priradenia a riadiace konštrukcie (`if`, `while`, `return`). Riadi sa LL gramatikou definovanou v tejto časti.
-* **Precedenčná syntaktická analýza (`expr_parser`)** spracúva výrazy vrátane aritmetických a relačných operácií, zátvoriek a volaní funkcií. V LL gramatike vystupuje celý výraz ako jeden symbol `<expr>`, pri ktorom hlavný parser odovzdá riadenie výrazovému parseru.
-
-Výrazový parser číta tokeny, kým tvoria platný výraz, a zastaví sa na prvom tokene, ktorý už do výrazu nepatrí (napr. `eol`, `;`, `then`, `do`, `)`). Tento ukončujúci token zostáva pripravený pre hlavný parser.
+# LL gramatika
 
 ---
 
-## 2. Spracovanie koncov riadkov a odsadenia
-
-Jazyk IFJ26 je citlivý na odsadenie a konce riadkov. Aby zostala gramatika prehľadná, lexikálny analyzátor (`scanner`) prevádza zmeny odsadenia a konce logických riadkov na explicitné tokeny:
-
-1. Každý neprázdny logický riadok je ukončený jedným tokenom `eol`. Prázdne riadky a riadkové komentáre scanner preskakuje.
-2. Pri zväčšení odsadenia na novom riadku (kde syntax očakáva blok) vydá scanner po `eol` predošlého riadku token `indent` (`TOKEN_BLOCK_BEG`).
-3. Pri zmenšení odsadenia vydá scanner po `eol` jeden token `dedent` (`TOKEN_BLOCK_END`) za každú uzatváranú úroveň bloku. Za tokenom `dedent` sa už ďalší `eol` nevydáva.
-4. Na konci súboru vydá scanner posledný `eol`, uzavrie otvorené bloky tokenmi `dedent` a vráti koncový token `$` (`TOKEN_EOF`).
-5. Vnútri okrúhlych zátvoriek `(` a `)` sa konce riadkov spracúvajú ako biele znaky, takže tokeny `eol`, `indent` ani `dedent` tam nevznikajú.
-
----
-
-## 3. Terminálne symboly
+## Terminálne symboly
 
 V zápise gramatiky a v LL tabuľke používame pre čitateľnosť skrátené označenia terminálov. Tabuľka nižšie uvádza ich mapovanie na typy tokenov v implementácii (`TokenType` v `scanner.h`).
 
-### 3.1 Terminály spracovávané priamo v LL gramatike
+### Terminály spracovávané priamo v LL gramatike
 
 | Terminál | Typ tokenu (`TokenType`) | Význam |
 | :---: | :--- | :--- |
@@ -67,7 +46,7 @@ V zápise gramatiky a v LL tabuľke používame pre čitateľnosť skrátené oz
 | `.` | `TOKEN_DOT` | bodka (v prologu) |
 | `*` | `TOKEN_MUL` | hviezdička (v prologu a vo výrazoch) |
 
-### 3.2 Terminály na rozhraní s výrazovým parserom
+### Terminály na rozhraní s výrazovým parserom
 
 Samotné operátory a literály vo vnútri výrazov spracúva precedenčná analýza. Pre hlavný parser sú dôležité tie terminály, ktorými môže začínať výraz (`First(<expr>)`):
 
@@ -81,7 +60,7 @@ Samotné operátory a literály vo vnútri výrazov spracúva precedenčná anal
 | `-` | `TOKEN_MINUS` | unárne mínus |
 | `+` | `TOKEN_PLUS` | unárne plus |
 
-### 3.3 Terminály pre rozšírenia
+### Terminály pre rozšírenia
 
 * `Boolean` (`TOKEN_KW_BOOL`), `true`, `false`, `!` – pre rozšírenie `BOOLTHEN`.
 * `extension` (`TOKEN_KW_EXTENS`) – pre rozšírenie `EXTKW`.
@@ -89,11 +68,11 @@ Samotné operátory a literály vo vnútri výrazov spracúva precedenčná anal
 
 ---
 
-## 4. Pravidlá LL gramatiky (základné zadanie)
+## Pravidlá LL gramatiky (základné zadanie)
 
 Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa značí `ε`.
 
-### 4.1 Program a definície funkcií
+### Program a definície funkcií
 
 | Č. | Pravidlo | Sémantická akcia v parseri |
 | :-: | :--- | :--- |
@@ -106,7 +85,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 | 7 | `<opt_eol> → eol` | Anotácia `@main` bola na samostatnom riadku pred `def`. |
 | 8 | `<opt_eol> → ε` | Anotácia `@main` je na rovnakom riadku ako `def`. |
 
-### 4.2 Parametre a dátové typy
+### Parametre a dátové typy
 
 | Č. | Pravidlo | Sémantická akcia v parseri |
 | :-: | :--- | :--- |
@@ -124,7 +103,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 
 *Poznámka ku koncovej čiarke:* Špecifikácia (sekcia 1.2) povoľuje za posledným parametrom voliteľnú čiarku, ak pred uzatváracou zátvorkou `)` nasleduje koniec riadku. Táto situácia je ošetrená priamo v implementácii pri spracovaní tokenu `,`. Vnútri zátvoriek však scanner koniec riadku nevydáva (sekcia 2, bod 5), preto súčasná implementácia prijme koncovú čiarku pred `)` vždy. Prísnejšia kontrola vyžaduje, aby scanner pri tokene oznámil, či mu predchádzal koniec riadku.
 
-### 4.3 Telo funkcie a bloky príkazov
+### Telo funkcie a bloky príkazov
 
 | Č. | Pravidlo | Sémantická akcia v parseri |
 | :-: | :--- | :--- |
@@ -134,7 +113,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 | 23 | `<stmt_lines> → <stmt_line> <stmt_lines>` | Ďalší riadok príkazov sa pripojí do zoznamu príkazov bloku. |
 | 24 | `<stmt_lines> → ε` | Koniec bloku príkazov. |
 
-### 4.4 Príkazy
+### Príkazy
 
 | Č. | Pravidlo | Sémantická akcia v parseri |
 | :-: | :--- | :--- |
@@ -159,7 +138,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 
 ---
 
-## 5. Množiny `Empty`, `First`, `Follow` a `Predict`
+## Množiny `Empty`, `First`, `Follow` a `Predict`
 
 Množiny sú zostrojené podľa algoritmov z prednášok:
 * $\text{Empty}(X) = \{\varepsilon\}$, ak $X \Rightarrow^* \varepsilon$, inak $\emptyset$.

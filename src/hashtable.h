@@ -1,5 +1,5 @@
 /**
- * Projekt: Prekladac jazyka IFJ26
+ * Projekt: Prekladac jazyka IFJ26
  * Subor: hashtable.h
  * Autor: Dominik Tatarko xtatard00
 */

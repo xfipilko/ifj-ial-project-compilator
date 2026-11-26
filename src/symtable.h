@@ -1,5 +1,5 @@
 /**
- * Projekt: Prekladac jazyka IFJ26
+ * Projekt: Prekladac jazyka IFJ26
  * Subor: symtable.h
  * Autor: Dominik Tatarko xtatard00
 */
@@ -54,9 +54,9 @@ void symtable_free(SymTable *table);
 /**
  * @brief Vlozi novy symbol do symbol table
  * @param table ukazovatel na symbol table
- * @param name meno symbolu (kluč)
- * @param data atributy symbolu (typ, konštanta, atď.)
- * @return true ak bol symbol úspešne vložený, false ak symbol už v aktuálnom rozsahu existuje
+ * @param name meno symbolu (kluc)
+ * @param data atributy symbolu (typ, konstanta, atd.)
+ * @return true ak bol symbol uspesne vlozeny, false ak symbol uz v aktualnom rozsahu existuje
  */
 bool symtable_insert(SymTable *table, const char *name, SymbolData data);
 
@@ -69,14 +69,14 @@ bool symtable_insert(SymTable *table, const char *name, SymbolData data);
 SymbolData *symtable_search(SymTable *table, const char *name);
 
 /**
- * @brief vlozi novy symbol table ako vnorený rozsah platnosti
+ * @brief vlozi novy symbol table ako vnoreny rozsah platnosti
  * @param parent ukazovatel na nadradeny symbol table
  * @return SymTable* ukazovatel na novy vnoreny symbol table
  */
 SymTable *symtable_enter_scope(SymTable *parent);
 
 /**
- * @brief opustí aktuálny vnorený rozsah platnosti a vráti sa k nadradenému
+ * @brief opusti aktualny vnoreny rozsah platnosti a vrati sa k nadradenemu
  * @param current ukazovatel na aktualny vnoreny symbol table
  * @return SymTable* ukazovatel na nadradeny symbol table
  */

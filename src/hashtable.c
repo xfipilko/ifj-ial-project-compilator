@@ -1,5 +1,5 @@
 /**
- * Projekt: Prekladac jazyka IFJ26
+ * Projekt: Prekladac jazyka IFJ26
  * Subor: hashtable.c
  * Autor: Dominik Tatarko xtatard00
  * Popis: Implementacia hasovacej tabulky s otvorenym adresovanim.
@@ -251,6 +251,7 @@ static void HT_Rehash(Hash_Table *table) {
     free(old_items);
 }
 
+// hashovacia funkcia djb2 (Dan Bernstein)
 // hash funkciu som prevzal z https://www.reddit.com/r/C_Programming/comments/2syijd/understanding_this_hash_function/
 static int hash_function(const unsigned char *str, size_t table_size) {
     unsigned long hash = 5381;

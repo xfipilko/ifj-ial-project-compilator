@@ -1209,7 +1209,7 @@ static AstType sem_check_ext_call(AstExpr *expr, AstType obj_type, SymTable *sco
     SymbolData *method = symtable_search(scope, key);
     free(key);
     if (method == NULL) {
-        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+        return sem_fail(ERR_SEM_UNDEFINED);
     }
 
     if (expr->as.member.arg_list_count != method->param_list_count) {

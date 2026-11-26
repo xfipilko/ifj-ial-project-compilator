@@ -6,7 +6,7 @@ Prekladač jazyka IFJ26 je navrhnutý ako viacpriechodový konzolový filter. Č
 
 V prípade ľubovoľnej chyby počas prekladu sa vykonávanie okamžite preruší volaním funkcie `error_exit(ErrorCode)`. Tá vypíše chybové hlásenie na štandardný chybový výstup (`stderr`) a ukončí proces s príslušným návratovým kódom (1–7, 10, 99).
 
-<!-- ![Bloková schéma prekladača](architektura.pdf){ width=100% } -->
+
 
 ## 1. Priebeh prekladu
 

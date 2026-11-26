@@ -31,3 +31,13 @@ Funkcia `parser_parse` vracia koren AST tupu `ASTProgram` (ast.h), ktory drzi zo
 Zotavenie z chyv sme neimplementovali, kedze ho zadanie nevyzdavalo. Prva syntaticka chyba hned ukonci preklad cez `error_exit` s kodom `2` (`ERR_SYNTAX`). Chyby vratene zo scannera (`1` - `ERR_LEX`, `99` - `ERR_INTERNAL`) parser hned posuva dalej.
  
 ## Zapracovanie rozšírení
+
+Rozsirenia vo vyrazoch (`FUNEXP`, `VALMEM`, `INTERPOLATEDS`) LL gramatiku nemnia. Zvysne rozsnirenia sme doplnili priamo do pravideil rekurzivneho zostupu (viac v sekcii 7 kapitoly 6.):
+
+`BOOLTHEN`: Pridanie typu `Boolean`, voltelneho `else` a retazenia `esle if` bez dalsieho odsadenia.
+
+`PARAMLISTS`: Ulozene lubovolneho poctu zoznamov parametrov do jedneho zoznamu s indexom `list_index` a poctom `param_list_count` (pre `@main` najviac jeden zoznam).
+
+`CONTROL`: jednoriadkove vetvy, cyklus `for` s jednoriadkovou aj blokovou hlabickou a vzjomne volanie cez `parse_if_expr`. 
+
+`EXKTW`: bloky `extension` na najvyssej urvoni ulozene v samostatnom zozname v `AstProgram`.

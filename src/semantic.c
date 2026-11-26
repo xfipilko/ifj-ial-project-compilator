@@ -8,6 +8,8 @@
 #include "semantic.h"
 #include "error.h"
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 // ---------- Globalny stav analyzy ----------
 
@@ -15,6 +17,8 @@
 static int g_sem_err = 0;
 // navratovy typ funkcie, ktorej telo sa prave kontroluje (potrebuje ho if ako vyraz)
 static AstType g_fn_ret = AST_TYPE_NONE;
+
+
 
 /**
  * @brief Zapamata prvu chybu zistenu pri kontrole vyrazu
@@ -27,6 +31,8 @@ static AstType sem_fail(ErrorCode code) {
     }
     return AST_TYPE_NONE;
 }
+
+static int sem_check_body(AstFunc *function, const AstParam *receiver, SymbolData *sym, SymTable *scope);
 
 // ---------- Vstavane funkcie ----------
 
@@ -121,17 +127,6 @@ static AstType sem_builtin_member_type(AstType obj_type, const char *member_name
     return AST_TYPE_NONE;
 }
 
-/**
- * @brief Vrati typ clena definovaneho rozsirujucou metodou (rozsirenie EXTKW)
- * @return Zatial vzdy AST_TYPE_NONE, rozsirujuce metody nie su podporovane
- */
-static AstType sem_ext_member_type(AstType obj_type, const char *member_name, SymTable *scope) {
-    (void)obj_type;
-    (void)member_name;
-    (void)scope;
-
-    return AST_TYPE_NONE;
-}
 
 // ---------- Pomocne funkcie nad blokmi ----------
 
@@ -319,6 +314,89 @@ static int sem_check_body_result(AstType declared, const AstStmt *body, AstType 
     return sem_compatible(declared, res) ? 0 : ERR_SEM_TYPE_COMPATIBLE;
 }
 
+/**
+ * @brief Vrati nazov typu pouzity v kluci metody
+ * @param type Typ prijemcu
+ * @return Nazov typu, alebo NULL ak typ nema nazov
+ */
+static const char *sem_type_name(AstType type) {
+    switch (type) {
+    case AST_TYPE_INT:
+        return "Int";
+    case AST_TYPE_DOUBLE:
+        return "Double";
+    case AST_TYPE_STRING:
+        return "String";
+    case AST_TYPE_UNIT:
+        return "Unit";
+    case AST_TYPE_BOOL:
+        return "Boolean";
+    default:
+        return NULL;
+    }
+}
+
+/**
+ * @brief Zostavi kluc metody v globalnej tabulke v tvare "Typ.meno"
+ * @param receiver_type Typ prijemcu
+ * @param name Nazov metody
+ * @return Dynamicky alokovany retazec (volajuci ho uvolni), alebo NULL pri chybe
+ */
+static char *sem_method_key(AstType receiver_type, const char *name) {
+    const char *type_name = sem_type_name(receiver_type);
+    if (type_name == NULL) {
+        return NULL;
+    }
+    size_t len = strlen(type_name) + 1 + strlen(name) + 1;
+    char *key = malloc(len);
+    if (key == NULL) {
+        return NULL;
+    }
+    snprintf(key, len, "%s.%s", type_name, name);
+    return key;
+}
+
+/**
+ * @brief Vlozi rozsirujuce metody (EXTKW) do globalnej tabulky pod klucom "Typ.meno"
+ * @param program Strom programu
+ * @param global_table Globalny rozsah platnosti
+ * @return 0 alebo kod chyby (redefinicia metody pre ten isty typ)
+ */
+static int semantic_register_methods(AstProgram *program, SymTable *global_table) {
+    for (AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        for (AstFunc *method = ext->methods; method != NULL; method = method->next) {
+            char *key = sem_method_key(ext->receiver->type, method->name);
+            if (key == NULL) {
+                return ERR_INTERNAL;
+            }
+
+            int count = 0;
+            for (AstParam *p = method->params; p != NULL; p = p->next) {
+                count++;
+            }
+
+            SymbolData data = {0};
+            data.name = method->name;
+            data.type = method->ret_type;
+            data.is_const = true;
+            data.is_initialized = true;
+            data.is_function = true;
+            data.params = method->params;
+            data.param_count = count;
+            data.param_list_count = method->param_list_count;
+            data.decl = method;
+            data.receiver = ext->receiver;
+
+            bool inserted = symtable_insert(global_table, key, data);
+            free(key);
+            if (!inserted) {
+                return ERR_SEM_REDEFINED;
+            }
+        }
+    }
+    return 0;
+}
+
 // ---------- Registracia funkcii ----------
 
 /**
@@ -399,7 +477,7 @@ static int semantic_register_functions(AstProgram *program, SymTable *global_tab
         return ERR_SEM_UNDEFINED;
     }
 
-    return 0;
+    return semantic_register_methods(program, global_table);
 }
 
 // ---------- Vstupne body analyzy ----------
@@ -431,16 +509,35 @@ int semantic_check_program(AstProgram *program, SymTable *scope) {
         currentFunc = currentFunc->next;
     }
 
+    // telesa rozsirujucich metod (EXTKW)
+    for (AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        for (AstFunc *method = ext->methods; method != NULL; method = method->next) {
+            char *key = sem_method_key(ext->receiver->type, method->name);
+            if (key == NULL) {
+                return ERR_INTERNAL;
+            }
+            SymbolData *sym = symtable_search(scope, key);
+            free(key);
+            int check = sem_check_body(method, ext->receiver, sym, scope);
+            if (check != 0) {
+                return check;
+            }
+        }
+    }
+
     return 0;
 }
 
-int semantic_check_function(AstFunc *function, SymTable *scope) {
-    if (function == NULL || scope == NULL) {
-        return 0;
-    }
-
+/**
+ * @brief Skontroluje telo funkcie alebo metody a ulozi odvodeny navratovy typ
+ * @param function Funkcia alebo metoda
+ * @param receiver Prijemca metody, NULL pri bezne funkcii
+ * @param sym Symbol funkcie v globalnej tabulke
+ * @param scope Globalny rozsah platnosti
+ * @return 0 alebo kod chyby
+ */
+static int sem_check_body(AstFunc *function, const AstParam *receiver, SymbolData *sym, SymTable *scope) {
     // telo mohlo byt uz skontrolovane pri odvodzovani typu pri volani tejto funkcie
-    SymbolData *sym = symtable_search(scope, function->name);
     if (sym != NULL && sym->body_checked) {
         return 0;
     }
@@ -455,6 +552,23 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
             sym->body_in_progress = false;
         }
         return ERR_INTERNAL;
+    }
+
+    // prijemca metody sa v tele sprava ako nemodifikovatelny parameter
+    if (receiver != NULL) {
+        SymbolData rdata = {0};
+        rdata.name = receiver->name;
+        rdata.type = receiver->type;
+        rdata.is_const = true;
+        rdata.is_initialized = true;
+
+        if (!symtable_insert(local_scope, receiver->name, rdata)) {
+            if (sym != NULL) {
+                sym->body_in_progress = false;
+            }
+            symtable_exit_scope(local_scope);
+            return ERR_SEM_REDEFINED;
+        }
     }
 
     // parametre sa v tele spravaju ako val, rovnake meno dvoch parametrov je redefinicia
@@ -524,6 +638,15 @@ int semantic_check_function(AstFunc *function, SymTable *scope) {
 
     symtable_exit_scope(local_scope);
     return 0;
+}
+
+int semantic_check_function(AstFunc *function, SymTable *scope) {
+    if (function == NULL || scope == NULL) {
+        return 0;
+    }
+
+    SymbolData *sym = symtable_search(scope, function->name);
+    return sem_check_body(function, NULL, sym, scope);
 }
 
 // ---------- Prikazy ----------
@@ -1071,6 +1194,62 @@ AstType semantic_check_call(AstExpr *call, SymTable *scope) {
     return call->type = callee->type;
 }
 
+/**
+ * @brief Overi volanie rozsirujucej metody x.meno(...) (rozsirenie EXTKW)
+ * @param expr Vyraz typu AST_EXPR_MEMBER
+ * @param obj_type Typ hodnoty pred bodkou
+ * @param scope Aktualny rozsah platnosti
+ * @return Typ vysledku metody, alebo AST_TYPE_NONE pri chybe (kod je v g_sem_err)
+ */
+static AstType sem_check_ext_call(AstExpr *expr, AstType obj_type, SymTable *scope) {
+    char *key = sem_method_key(obj_type, expr->as.member.member_name);
+    if (key == NULL) {
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+    }
+    SymbolData *method = symtable_search(scope, key);
+    free(key);
+    if (method == NULL) {
+        return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+    }
+
+    if (expr->as.member.arg_list_count != method->param_list_count) {
+        return sem_fail(ERR_SEM_PRM_COUNT);
+    }
+
+    int count = 0;
+    const AstParam *param = method->params;
+    for (AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
+        AstType arg_type = semantic_check_expr(arg, scope);
+        if (g_sem_err != 0) {
+            return AST_TYPE_NONE;
+        }
+        count++;
+        if (param != NULL) {
+            if (arg->list_index != param->list_index) {
+                return sem_fail(ERR_SEM_PRM_COUNT);
+            }
+            if (!sem_compatible(param->type, arg_type)) {
+                return sem_fail(ERR_SEM_PRM_COUNT);
+            }
+            param = param->next;
+        }
+    }
+    if (count != method->param_count) {
+        return sem_fail(ERR_SEM_PRM_COUNT);
+    }
+
+    if (method->type == AST_TYPE_NONE) {
+        if (method->body_in_progress) {
+            return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+        }
+        int infer = sem_check_body(method->decl, method->receiver, method, symtable_get_global(scope));
+        if (infer != 0) {
+            return sem_fail((ErrorCode)infer);
+        }
+    }
+    return expr->type = method->type;
+}
+
 AstType semantic_check_member(AstExpr *expr, SymTable *scope) {
     if (expr == NULL) {
         return AST_TYPE_NONE;
@@ -1090,15 +1269,13 @@ AstType semantic_check_member(AstExpr *expr, SymTable *scope) {
     }
 
     // najprv vstavane cleny (VALMEM), potom rozsirujuce metody (EXTKW)
-    AstType builtin_type = sem_builtin_member_type(obj_type, member_name);
+    AstType builtin_type = AST_TYPE_NONE;
+    if (expr->as.member.arg_list_count == 0) {
+        builtin_type = sem_builtin_member_type(obj_type, member_name);
+    }
     if (builtin_type != AST_TYPE_NONE) {
         return expr->type = builtin_type;
     }
 
-    AstType ext_type = sem_ext_member_type(obj_type, member_name, scope);
-    if (ext_type != AST_TYPE_NONE) {
-        return expr->type = ext_type;
-    }
-
-    return sem_fail(ERR_SEM_TYPE_COMPATIBLE);
+    return sem_check_ext_call(expr, obj_type, scope);
 }

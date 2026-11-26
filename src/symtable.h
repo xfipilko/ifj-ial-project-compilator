@@ -30,10 +30,12 @@ typedef struct {
     int param_list_count;
     AstParam *params;
     AstFunc *decl;
+    const AstParam *receiver; // prijemca rozsirujucej metody, pri funkciach NULL
 } SymbolData;
 
 // Predcasna deklaracia struktury SymTable
 typedef struct SymTable SymTable;
+
 
 /* ----------- Funkcie --------------*/
 

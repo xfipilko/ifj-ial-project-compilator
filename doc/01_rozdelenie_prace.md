@@ -1,3 +1,5 @@
+<!-- Autor: Filip Bambura, Marek Lupták -->
+
 # Rozdelenie práce
 
 | Člen | Podiel na projekte |

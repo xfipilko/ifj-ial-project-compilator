@@ -1,3 +1,5 @@
+<!-- Autor: Filip Bambura, Marek Lupták -->
+
 # Prekladač jazyka IFJ26 {-}
 
 **Tím:** TODO

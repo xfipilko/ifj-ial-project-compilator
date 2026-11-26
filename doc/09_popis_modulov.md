@@ -1,3 +1,5 @@
+<!-- Autor: Filip Bambura, Marek Lupták -->
+
 # Popis modulov
 
 | Modul | Popis |

@@ -30,6 +30,38 @@
 #include <stdlib.h>
 #include <string.h>
 
+// ---------- Deklaracie static funkcii ----------
+
+// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok suboru, rozdelenych na sekcie.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz to iste v ast.c, sekcie budu uvolnenie pamate a ladiaci vypis"
+//
+
+// =============================================================================
+// PREHLAD STATICKYCH FUNKCII
+// =============================================================================
+
+// ---------- Uvolnenie pamate ----------
+
+static void free_expr(AstExpr *expr);
+static void free_expr_list(AstExpr *expr);
+static void free_stmt(AstStmt *stmt);
+static void free_stmt_list(AstStmt *stmt);
+static void free_params(AstParam *param);
+static void free_func(AstFunc *func);
+
+// ---------- Ladiaci vypis ----------
+
+static void print_indent(int depth);
+static const char *type_to_string(AstType type);
+static const char *op_to_string(AstOp op);
+static void print_expr(const AstExpr *expr, int depth);
+static void print_while(const AstStmt *stmt, int depth);
+static void print_if(const AstStmt *stmt, int depth);
+static void print_for(const AstStmt *stmt, int depth);
+static void print_stmt_list(const AstStmt *stmt, int depth);
+static void print_param_lists(const AstFunc *func);
+
 /**
  * @brief Alokuje a inicializuje novy uzol vyrazu
  * @param kind Druh uzla vyrazu, ktory sa ma vytvorit

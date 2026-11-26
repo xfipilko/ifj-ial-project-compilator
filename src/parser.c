@@ -44,6 +44,8 @@ typedef struct {
     Token current; // Token, na ktory sa parser pozera (lookahead jedneho tokenu)
 } Parser;
 
+// ---------- Deklaracie static funkcii ----------
+
 // AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok suboru.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "dopln na zaciatok parser.c hlavicky vsetkych static funkcii, verejne uz su v .h, tie neries"
@@ -56,17 +58,39 @@ typedef struct {
 // Napojenie na expr_parser. Ale len hlavicky, tie tela"
 //
 
-// AI pomoc: Preusporiadanie tiel funkcii podla prehladu a doplnenie nadpisov sekcii, zmazanie starych
-// oddelovacov. Nastroj/Model: Claude Sonnet 5.5 - Claude Code Prompt: "preusporiadaj tela funkcii v parser.c
-// podla poradia v prehlade hore, pred kazdu skupinu daj nadpis sekcie ako v prehlade. tela nemen, komentare
-// presun s funkciou. parser_parse daj do program a najvyssia uroven, parse_if_expr do napojenie na
-// expr_parser. stare forward deklaracie a oddelovace v strede zmaz"
+// AI pomoc: Preusporiadanie tiel funkcii podla prehladu a doplnenie nadpisov sekcii, 
+//zmazanie starych oddelovacov.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "preusporiadaj tela funkcii v parser.c podla poradia v prehlade hore, pred kazdu skupinu daj nadpis
+// sekcie ako v prehlade. tela nemen, komentare presun s funkciou. parser_parse daj do program a najvyssia
+// uroven, parse_if_expr do napojenie na expr_parser. stare forward deklaracie a oddelovace v strede zmaz"
 //
 
 // AI pomoc: Zmena nadpisov sekcii pri telach funkcii na trojriadkovy banner so znakmi =.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
-// Prompt: "Tie komentare v sekciach daj takto // ================ // SEKCIA // ================ ale len na
-// tela, sekcie na zaciatku nechaj tak ako su"
+// Prompt: "Tie komentare v sekciach daj takto // ================ // SEKCIA // ================ ale len na tela,
+// sekcie na zaciatku nechaj tak ako su"
+//
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 //
 
 // =============================================================================
@@ -140,6 +164,27 @@ static void parse_generator(Parser *p, AstStmt *stmt);
 static AstExpr *parse_expr(Parser *p);
 static AstExpr *parse_if_value(Parser *p);
 static AstStmt *parse_val_body(Parser *p);
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // SYNTAKTICKE CHYBY
@@ -286,6 +331,27 @@ static void syntax_error(const Parser *p, const char *what) {
     error_exit(ERR_SYNTAX, message);
 }
 
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+
 // =============================================================================
 // PRACA S TOKENMI
 // =============================================================================
@@ -361,6 +427,27 @@ static bool check_word(const Parser *p, const char *word) {
            strcmp(p->current.value.str_val, word) == 0;
 }
 
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+
 // =============================================================================
 // PREDIKATY: CIM ZACINA KONSTRUKCIA
 // =============================================================================
@@ -429,6 +516,27 @@ static bool next_is_assign(void) {
     token_free(&next);
     return is_assign;
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // PROGRAM A NAJVYSSIA UROVEN
@@ -539,6 +647,27 @@ AstProgram *parser_parse(void) {
 
     return program;
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // DEFINICIA FUNKCIE
@@ -715,6 +844,27 @@ static AstStmt *parse_func_body(Parser *p) {
     return stmt;
 }
 
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+
 // =============================================================================
 // BLOKY A RIADKY PRIKAZOV
 // =============================================================================
@@ -823,6 +973,27 @@ static AstStmt *last_stmt(AstStmt *stmt) {
     return stmt;
 }
 
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+
 // =============================================================================
 // JEDNODUCHE PRIKAZY
 // =============================================================================
@@ -915,6 +1086,27 @@ static AstStmt *parse_assign_or_expr(Parser *p) {
     stmt->as.expr = parse_expression(&p->current);
     return stmt;
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // RIADIACE PRIKAZY
@@ -1087,6 +1279,27 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
         stmt->as.for_stmt.step_expr = NULL; // implicitny krok 1
     }
 }
+
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
+//
 
 // =============================================================================
 // NAPOJENIE NA EXPR_PARSER

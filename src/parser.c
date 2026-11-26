@@ -738,11 +738,6 @@ static void parse_generator(Parser *p, AstStmt *stmt) {
     }
 }
 
-static AstStmt *parse_stmt_line(Parser *p);
-static AstStmt *parse_while(Parser *p);
-static AstStmt *parse_if(Parser *p);
-static AstStmt *parse_for(Parser *p);
-
 /**
  * @brief Spracuje koniec riadku s prikazom (pravidla 28, 29: <line_rest> -> ; <stmt_line> | eol)
  * @param p Stav parsera

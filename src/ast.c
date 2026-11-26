@@ -183,13 +183,6 @@ AstParam *ast_param_new(const char *name, AstType type) {
 
 // ---------- Pomocne funkcie na uvolnenie pamate ----------
 
-static void free_expr(AstExpr *expr);
-static void free_expr_list(AstExpr *expr);
-static void free_stmt(AstStmt *stmt);
-static void free_stmt_list(AstStmt *stmt);
-static void free_params(AstParam *param);
-static void free_func(AstFunc *func);
-
 /**
  * @brief Uvolni jeden uzol vyrazu a jeho podstromy
  * @param expr Uzol vyrazu na uvolnenie
@@ -395,13 +388,6 @@ void ast_program_free(AstProgram *program) {
 }
 
 // ---------- Pomocne funkcie na ladiaci vypis ----------
-
-static void print_indent(int depth);
-static const char *type_to_string(AstType type);
-static const char *op_to_string(AstOp op);
-static void print_expr(const AstExpr *expr, int depth);
-static void print_stmt_list(const AstStmt *stmt, int depth);
-static void print_param_lists(const AstFunc *func);
 
 /**
  * @brief Vypise medzery na odsadenie stromu

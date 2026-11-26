@@ -345,16 +345,26 @@ static size_t stack_top_terminal_index(const PsaStack *stack) {
 
 // Pomocne funkcie pre posun tokenov, volania funkcii a tvorbu uzlov AST
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-// Posunie sa na dalsi token zo scannera a uvolni predchadzajuci token
-static void advance_token(Token *current_token, PsaStack *stack) {
-    // Uvolni predchadzajuci token
+
+// ++PARAMLISTS Uvolni rozpracovany uzol volania/clena, zasobnik a ukonci preklad s danym kodom chyby
+static void owner_error_exit(AstExpr *owner, PsaStack *stack, ErrorCode code, const char *msg) {
+    ast_expr_free(owner);
+    stack_free_with_ast(stack);
+    error_exit(code, msg);
+}
+
+// ++PARAMLISTS Posunie sa na dalsi token; pri chybe scannera uvolni aj rozpracovany uzol volania/clena
+static void advance_owner_token(Token *current_token, AstExpr *owner, PsaStack *stack) {
     token_free(current_token);
-    // Ziska dalsi token zo scannera
     int result = scanner_get_next_token(current_token);
     if (result != ERR_OK) {
-        stack_free_with_ast(stack);
-        error_exit(result, "Reading of the next token failed");
+        owner_error_exit(owner, stack, result, "Reading of the next token failed");
     }
+}
+
+// ++PARAMLISTS Posunie sa na dalsi token zo scannera a uvolni predchadzajuci token
+static void advance_token(Token *current_token, PsaStack *stack) {
+    advance_owner_token(current_token, NULL, stack);
 }
 
 // Skontroluje, ci je dalsi token '(' ale nevezme ho
@@ -470,87 +480,76 @@ static AstExpr *create_ast_node(const Token *token) {
 
 // Posun, Literal, Identifikator, Volanie funkcie
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
-// Uvolni rozpracovane data volania funkcie a ukonci preklad syntaktickou chybou 2
-static void call_syntax_error(char *func_name, AstExpr *args_head, PsaStack *stack, const char *msg) {
-    free(func_name);
-    for (AstExpr *a = args_head; a != NULL;) {
-        AstExpr *next = a->next;
-        ast_expr_free(a);
-        a = next;
+
+// ++ PARAMLISTS Nacita jeden zoznam argumentov '(arg1, arg2, ...)' a priradi argumentom poradie list_index
+static void parse_single_arg_list(Token *current_token, PsaStack *stack, AstExpr *owner, int list_index,
+                                  AstExpr **args_head, AstExpr **args_tail, AstExpr **owner_args) {
+    // Spotrebuje otvaraciu zatvorku '(' aktualneho zoznamu argumentov
+    advance_owner_token(current_token, owner, stack);
+
+    while (current_token->type != TOKEN_RPAREN) {
+        // Rekurzivne sparsuje jeden argument ako samostatny vyraz (zastavi sa na ',' alebo ')')
+        AstExpr *arg = parse_expression(current_token);
+        arg->list_index = list_index;
+        arg->next = NULL;
+
+        if (*args_tail == NULL) {
+            *args_head = arg;
+            *owner_args = arg;
+        } else {
+            (*args_tail)->next = arg;
+        }
+        *args_tail = arg;
+
+        if (current_token->type == TOKEN_COMMA) {
+            // Spotrebuje ',' a pri koncovej ciarke pred ')' ju povoli iba po novom riadku
+            advance_owner_token(current_token, owner, stack);
+            if (current_token->type == TOKEN_RPAREN) {
+                if (current_token->newline_before) {
+                    break;
+                }
+                token_free(current_token);
+                owner_error_exit(owner, stack, ERR_SYNTAX, "Trailing comma without newline before ')'");
+            }
+        } else if (current_token->type != TOKEN_RPAREN) {
+            // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
+            token_free(current_token);
+            owner_error_exit(owner, stack, ERR_SYNTAX, "Expected ',' or ')' in function call arguments");
+        }
     }
-    stack_free_with_ast(stack);
-    error_exit(ERR_SYNTAX, msg);
+
+    // Spotrebuje uzatvaraciu zatvorku ')' tohto zoznamu argumentov
+    advance_owner_token(current_token, owner, stack);
 }
 
-// Spracuje volanie funkcie id(arg1, arg2, ...) do uzla AST_EXPR_CALL
-// Vstup: v current_token je identifikator, za ktorym nasleduje '('
-// Vystup: v current_token ostane prvy token za uzatvaracou zatvorkou ')'
-static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
-
-    // Ulozi riadok a skopiruje nazov volanej funkcie pred posunom tokenu
-    int line = current_token->line;
-    char *func_name = ast_strdup(current_token->value.str_val);
-
-    // Spotrebuje identifikator funkcie a otvaraciu zatvorku '('
-    advance_token(current_token, stack);
-    advance_token(current_token, stack);
-
-    // Zoznam argumentov volania (zretazeny cez arg->next)
+// ++PARAMLISTS Nacita vsetky za sebou iduce zoznamy argumentov '(...)(...)' pre PARAMLISTS / EXTKW
+static void parse_arg_lists(Token *current_token, PsaStack *stack, AstExpr *owner, AstExpr **args_out,
+                            int *list_count_out) {
     AstExpr *args_head = NULL;
     AstExpr *args_tail = NULL;
+    int list_count = 0;
 
-    // Ak za '(' hned nie je ')', postupne nacita vsetky argumenty
-    if (current_token->type != TOKEN_RPAREN) {
-
-        //==================================================
-        // Nekonecny cyklus cez argumenty, skonci pri ')' alebo chybou
-        while (true) {
-
-            // Rekurzivne sparsuje jeden argument ako samostatny vyraz (zastavi sa na ',' alebo ')')
-            AstExpr *arg = parse_expression(current_token);
-            arg->next = NULL;
-
-            // Pripoji novy argument na koniec zretazeneho zoznamu
-            /* Po oprave kontroluje args_tail miesto args_head len pre cppcheck, pretoze vyhadzoval warning
-            kvoli dereferencii NULL */
-
-            if (args_tail == NULL) {
-                args_head = arg;
-            } else {
-                args_tail->next = arg;
-            }
-            args_tail = arg;
-
-            // Rozhodne podla oddelovaca za argumentom: bud ',' (dalsi arg) alebo ')' (koniec volania)
-            if (current_token->type == TOKEN_COMMA) {
-                // Spotrebuje ',' a pri koncovej ciarke pred ')' ju povoli iba po novom riadku
-                advance_token(current_token, stack);
-                if (current_token->type == TOKEN_RPAREN) {
-                    if (current_token->newline_before) {
-                        break;
-                    }
-                    call_syntax_error(func_name, args_head, stack,
-                                      "Trailing comma without newline before ')'");
-                }
-            } else if (current_token->type == TOKEN_RPAREN) {
-                // Vsetky argumenty su nacitane, vyskoci z cyklu
-                break;
-            } else {
-                // Chybajuci oddelovac alebo neplatny token za argumentom -> syntakticka chyba 2
-                call_syntax_error(func_name, args_head, stack,
-                                  "Expected ',' or ')' in function call arguments");
-            }
-        }
-        //==================================================
+    while (current_token->type == TOKEN_LPAREN) {
+        parse_single_arg_list(current_token, stack, owner, list_count, &args_head, &args_tail, args_out);
+        list_count++;
     }
 
-    // Spotrebuje uzatvaraciu zatvorku ')' volania funkcie
-    advance_token(current_token, stack);
+    *args_out = args_head;
+    *list_count_out = list_count;
+}
 
-    // Vytvori uzol volania AST_EXPR_CALL s menom funkcie a zoznamom argumentov
+// ++PARAMLISTS Spracuje volanie funkcie id(arg1, ...)(arg2, ...) do uzla AST_EXPR_CALL
+// Vstup: v current_token je identifikator, za ktorym nasleduje '('
+// Vystup: v current_token ostane prvy token za poslednou uzatvaracou zatvorkou ')'
+static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
+    int line = current_token->line;
     AstExpr *call = ast_expr_new(AST_EXPR_CALL, line);
-    call->as.call.name = func_name;
-    call->as.call.args = args_head;
+    call->as.call.name = ast_strdup(current_token->value.str_val);
+
+    // Spotrebuje identifikator funkcie a zastavi sa na prvej otvaracej zatvorke '('
+    advance_owner_token(current_token, call, stack);
+
+    parse_arg_lists(current_token, stack, call, &call->as.call.args, &call->as.call.arg_list_count);
     return call;
 }
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

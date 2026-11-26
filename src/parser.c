@@ -44,8 +44,6 @@ typedef struct {
     Token current; // Token, na ktory sa parser pozera (lookahead jedneho tokenu)
 } Parser;
 
-// ---------- Deklaracie static funkcii ----------
-
 // AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok suboru.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
 // Prompt: "dopln na zaciatok parser.c hlavicky vsetkych static funkcii, verejne uz su v .h, tie neries"

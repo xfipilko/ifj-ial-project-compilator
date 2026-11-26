@@ -30,8 +30,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ---------- Deklaracie static funkcii ----------
-
 // AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok
 // suboru, rozdelenych na sekcie.
 // Nastroj/Model: Claude Sonnet 5.5 - Claude Code
@@ -73,6 +71,10 @@ static void print_if(const AstStmt *stmt, int depth);
 static void print_for(const AstStmt *stmt, int depth);
 static void print_stmt_list(const AstStmt *stmt, int depth);
 static void print_param_lists(const AstFunc *func);
+
+// =============================================================================
+// VYTVARANIE UZLOV
+// =============================================================================
 
 /**
  * @brief Alokuje a inicializuje novy uzol vyrazu

@@ -55,7 +55,7 @@ Zaplnenie tabuľky $\alpha$ nepresiahne približne 0,7. Pri rovnomernom rozlože
 | Úspešné vyhľadávanie | približne 2,2 | O(n) |
 | Neúspešné vyhľadávanie a vloženie | približne 6,1 | O(n) |
 
-Priemerná zložitosť vloženia, vyhľadania aj mazania je teda O(1), lebo počet pokusov závisí od \(\alpha\), nie od počtu prvkov. Najhorší prípad O(n) nastane, ak sa všetky kľúče zahashujú do jedného zhluku. Rehashovanie stojí O(n), ale vďaka približne dvojnásobnému zväčšovaniu sa jeho cena rozloží na viacero vložení, takže amortizovane ostáva O(1).
+Priemerná zložitosť vloženia, vyhľadania aj mazania je teda O(1), lebo počet pokusov závisí od $\alpha$, nie od počtu prvkov. Najhorší prípad O(n) nastane, ak sa všetky kľúče zahashujú do jedného zhluku. Rehashovanie stojí O(n), ale vďaka približne dvojnásobnému zväčšovaniu sa jeho cena rozloží na viacero vložení, takže amortizovane ostáva O(1).
 
 ## 2. Tabuľka symbolov (symtable)
 

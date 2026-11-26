@@ -520,6 +520,7 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
                 args_tail->next = arg;
             }
             args_tail = arg;
+            args_tail->list_index = 0;
 
             // Rozhodne podla oddelovaca za argumentom: bud ',' (dalsi arg) alebo ')' (koniec volania)
             if (current_token->type == TOKEN_COMMA) {
@@ -551,6 +552,7 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
     AstExpr *call = ast_expr_new(AST_EXPR_CALL, line);
     call->as.call.name = func_name;
     call->as.call.args = args_head;
+    call->as.call.arg_list_count = 1;
     return call;
 }
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

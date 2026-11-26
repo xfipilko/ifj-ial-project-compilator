@@ -5,7 +5,7 @@
 */
 #pragma once
 
-/* ----------- Libraries --------------*/
+/* ----------- Kniznice --------------*/
 #include "ast.h"
 #include "error.h"
 #include "symtable.h"
@@ -13,107 +13,129 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* ----------- Functions --------------*/
+/* ----------- Funkcie --------------*/
 
 /**
- * @brief Main function of the sematic analyzer
- * @param program pointer to the root of the abstract syntax tree (AST)
- * @param global_table pointer to the global symbol table
+ * @brief Hlavna funkcia pre semanticku analyzu programu
+ * @param program ukazovatel na koren AST programu
+ * @param global_table ukazovatel na globalnu tabulku symbolov
  * @return int returns 0, when everything is OK or returns 1, if the program ends with and error
  */
 int semantic_analyze(AstProgram *program, SymTable *global_table);
 
 /**
- * @brief Recursive dispatcher for individual nodes of the abstract syntax tree
- * @param stmt pointer to the current AST node to be processed
- * @param scope current scope (symbol table for the given block)
- * @param expected_return_type expected return type of the current function
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief rekurzivní dispetcher pre individualne uzly z AST stromu
+ * @param stmt ukazovatel na aktualny uzol AST, ktory bude kontrolovany
+ * @param scope actualany rozsah platnosti (tabulka symbolov)
+ * @param expected_return_type ocakvany vrateny typ z aktualnej funkcie
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_node(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 
 /**
- * @brief Checks the overall program structure and the presence of @main
- * @param program pointer to the program node
- * @param scopel global scope
- * @return int returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontoroluje celu strukturu programu a prítomnosť funkcie @main
+ * @param program ukazovatel na koren AST programu
+ * @param scope globalny rozsah platnosti (tabulka symbolov)
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_program(AstProgram *program, SymTable *scope);
 
 /**
- * @brief Checks a function definition, its parameters, and its return type
- * @param function pointer to the function definition node
- * @param scope parent scope (global)
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontoroluje definiciu funkcie, jej parametre a navratovy typ
+ * @param function ukazovatel na uzol definicie funkcie
+ * @param scope nadradeny rozsah (global)
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_function(AstFunc *function, SymTable *scope);
 
 /**
- * @brief Checks variable declaration and initialization (val / var)
- * @param stmt pointer to the function definition node
- * @param scope current local scope
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontoroluje deklaraciu a inicializaciu premennej (val / var)
+ * @param stmt ukazovatel na uzol definicie funkcie
+ * @param scope aktualny lokalny rozsah
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_var_decl(AstStmt *stmt, SymTable *scope);
 
 /**
- * @brief Checks value assignment to an existing variable
- * @param stmt pointer to the assignment node
- * @param scope current local scope
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontroluje priradenie hodnoty k existujucej premennej
+ * @param stmt ukazovatel na uzol priradenia
+ * @param scope aktualny lokalny rozsah
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_assign(AstStmt *stmt, SymTable *scope);
 
 /**
- * @brief Checks the condition and bodies in a conditional branch (if-else)
- * @param stmt pointer to the conditional node
- * @param scope current local scope
- * @param expected_return_type expected return type of the current function
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontoroluje podmienku a tela v podmienkovej vetve (if-else)
+ * @param stmt ukazovatel na uzol podmienky
+ * @param scope aktualny lokalny rozsah
+ * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_if(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 
 /**
- * @brief Checks the condition and body of a loop (while-do)
- * @param stmt Pointer to the loop node
- * @param scope current local scope
- * @param expected_return_type expected return type of the current function
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontoroluje podmienku a tela v cyklovej vetve (while-do)
+ * @param stmt ukazovatel na uzol cyklicky
+ * @param scope aktualny lokalny rozsah
+ * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_while(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 
 /**
- * @brief Checks the return statement and its return value against the function signature
- * @param stmt pointer on the return statement node
- * @param scopel current local scope
- * @param expected_return_type expected return type of the current function
- * @return int Returns 0, when everything is OK or returns 1, if the program ends with and error
+ * @brief Skontroluje return statement a jeho vracany hodnotu proti podpisu funkcie
+ * @param stmt ukazovatel na uzol return statement
+ * @param scope aktualny lokalny rozsah
+ * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 
 /**
- * @brief Checks operand types in an expression and evaluates its resulting type
- * @param expr Pointer to the expression node (from precedence analysis)
- * @param scope Current local scope
- * @return DataType returns the calculated data type of the expression (TYPE_INT, TYPE_DOUBLE, TYPE_STRING)
+ * @brief Skontoroluje typy operandov v vyraze a vyhodnoti jeho vysledny typ
+ * @param expr Ukazovatel na uzol vyrazu (z prednosti analyzy)
+ * @param scope Aktualny lokalny rozsah
+ * @return AstType vrati vypocitany datovy typ vyrazu (TYPE_INT, TYPE_DOUBLE, TYPE_STRING)
  */
 AstType semantic_check_expr(AstExpr *expr, SymTable *scope);
 
 /**
- * @brief Checks a function call (existence, number, and types of arguments)
- * @param call Pointer to the function call node
- * @param scope Current local scope
- * @return DataType Returns the return type of the called function
+ * @brief Skontroluje volanie funkcii (deklarované , cislo, a typy argumentov)
+ * @param call ukazovatel na uzol volania funkcie
+ * @param scope aktualny lokalny rozsah
+ * @return AstType vrati typ volanej funkcie
  */
 AstType semantic_check_call(AstExpr *call, SymTable *scope);
 
+/**
+ * @brief Skontroluje cyklus for: typy hranic, kroku a straze a telo cyklu v novom rozsahu
+ * @param stmt prikaz for (zaciatok, koniec, krok, straze a telo)
+ * @param scope aktualny lokalny rozsah
+ * @param expected_return_type navratovy typ funkcie, v ktorej cyklus lezi
+ * @return 0 ak je cyklus v poriadku, inak kod semantickej chyby
+ */
 int semantic_check_for(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
+
+/**
+ * @brief Skontroluje pristup k clenu vyrazu
+ * @param expr vyraz typu clen
+ * @param scope aktualny lokalny rozsah
+ * @return AstType typ clena, pri chybe AST_TYPE_NONE (kod chyby je zapisany interne)
+ */
 AstType semantic_check_member(AstExpr *expr, SymTable *scope);
 
 /**
  * @brief Skontroluje unarny vyraz (unarne + a -)
  * @param expr Vyraz s unarnym operatorom
- * @param scope Aktualny rozsah platnosti
+ * @param scope Aktualny lokalny rozsah
  * @return Typ operandu (operator typ nemeni), alebo AST_TYPE_NONE pri chybe
  */
 AstType semantic_check_unary(AstExpr *expr, SymTable *scope);
+
+/**
+ * @brief Skontroluje binarny vyraz a typy jeho operandov
+ * @param expr Binarny vyraz
+ * @param scope Aktualny lokalny rozsah
+ * @return Typ vysledku binarneho vyrazu
+ */
+AstType semantic_check_binary(AstExpr *expr, SymTable *scope);

@@ -28,6 +28,7 @@ typedef struct {
     AstFunc *decl;
     bool body_checked;
     bool body_in_progress;
+    int param_list_count;
 } SymbolData;
 
 typedef struct SymTable SymTable;

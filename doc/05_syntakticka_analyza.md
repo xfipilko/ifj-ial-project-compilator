@@ -20,6 +20,10 @@ Jedine miesto, ktore nieje LL(1), je rozlisenie priradenia `id = <expr>` od vyra
 
 ## Napojenie na precedenčnú analýzu
 
+Pri neterminali `<expr>` odovzda rekurzivny zostup ukazovatel na `current` funkcii `parse_expression`. Ta postavi podstrom `AstExpr` a v `current` necha prvy token, ktory uz do vyrazu nepatri. Volania funkcii a pristup k clemom (`FUNEXP`, `VALMEM`, `EXKTW`) riesi priamo `expr_parser`. Vdaka tomu nevznikaju konflikty na pravej strane priradenia v LL gramatike.
+
+Pri `if`-vyrazoch (`CONTROL`) sa oba analyzatory volaju navzdajom. Ked `expr_parser` narazi na mieste operandu na `if`, zavola `parse_if_exrp` z `parser.h`. Ten s lokalnou strukturou `Parser` spracuje podmienku aj obe povinne vervy do uzla `AST_EXPR_IF` a vrati riadenie aj nasledujuce token spat. Ak posledna vetva skonci odsadenym blokom (`TOKEN_BLOCK_END`), nasleduje za nou `eol`. Parser si preto pamata posledny spotrebovany token v `last_consumed` aby vedel riadok ukoncit aj bez `eol`.
+
 ## Vnútorná reprezentácia (AST) a riešenie chýb
 
 ## Zapracovanie rozšírení

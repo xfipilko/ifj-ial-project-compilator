@@ -17,8 +17,10 @@ input-files:
   - 06_ll_gramatika.md
   - 07_ll_tabulka.md
   - 08_precedencna_analyza.md
-  - 09_popis_modulov.md
-  - 10_citacie.md
+  - 09_tabulka_symbolov_a_semantika.md
+  - 10_generovanie_kodu.md
+  - 11_popis_modulov.md
+  - 12_citacie.md
 
 number-sections: true
 

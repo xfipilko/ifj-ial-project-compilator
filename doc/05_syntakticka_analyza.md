@@ -14,6 +14,10 @@ Kazdemu neterminalu zodpoveda jedna staticka funkcia (napr. `parse_def`, `parse_
 
 ## Riešenie odsadenia, koncov riadkov a výhľadu
 
+**Parser** spracuje priamo so syntaktickymi tokenmi `eol`, `indent` a `dedent` (`TOKEN_EOL`, `TOKEN_BLOCK_BEG`, `TOKEN_BLOCK_END`), ktore generuje lexikalny analyzator (kapitola lexikalna analyza). Vdaka tomu zostava LL gramatika bezkontextova a bloky sa spracuvaju ako zatvorky bez pocitania medzier.
+
+Jedine miesto, ktore nieje LL(1), je rozlisenie priradenia `id = <expr>` od vyrazu zacinajuceho identifikatorom. Vyriesili sme ho nahladom 
+
 ## Napojenie na precedenčnú analýzu
 
 ## Vnútorná reprezentácia (AST) a riešenie chýb

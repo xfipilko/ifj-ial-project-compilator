@@ -1,5 +1,5 @@
 /**
- * Projekt: Prekladac jazyka IFJ26
+ * Projekt: Prekladac jazyka IFJ26
  * Subor: sematic.h
  * Autor: Dominik Tatarko xtatard00
 */
@@ -24,7 +24,7 @@
 int semantic_analyze(AstProgram *program, SymTable *global_table);
 
 /**
- * @brief rekurzivní dispetcher pre individualne uzly z AST stromu
+ * @brief rekurzivni dispetcher pre individualne uzly z AST stromu
  * @param stmt ukazovatel na aktualny uzol AST, ktory bude kontrolovany
  * @param scope actualany rozsah platnosti (tabulka symbolov)
  * @param expected_return_type ocakvany vrateny typ z aktualnej funkcie
@@ -33,7 +33,7 @@ int semantic_analyze(AstProgram *program, SymTable *global_table);
 int semantic_check_node(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
 
 /**
- * @brief Skontoroluje celu strukturu programu a prítomnosť funkcie @main
+ * @brief Skontoroluje celu strukturu programu a pritomnost funkcie @main
  * @param program ukazovatel na koren AST programu
  * @param scope globalny rozsah platnosti (tabulka symbolov)
  * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
@@ -68,7 +68,7 @@ int semantic_check_assign(AstStmt *stmt, SymTable *scope);
  * @brief Skontoroluje podmienku a tela v podmienkovej vetve (if-else)
  * @param stmt ukazovatel na uzol podmienky
  * @param scope aktualny lokalny rozsah
- * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @param expected_return_type ocakavany navratovy typ aktualnej funkcie
  * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_if(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
@@ -77,7 +77,7 @@ int semantic_check_if(AstStmt *stmt, SymTable *scope, AstType expected_return_ty
  * @brief Skontoroluje podmienku a tela v cyklovej vetve (while-do)
  * @param stmt ukazovatel na uzol cyklicky
  * @param scope aktualny lokalny rozsah
- * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @param expected_return_type ocakavany navratovy typ aktualnej funkcie
  * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_while(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
@@ -86,7 +86,7 @@ int semantic_check_while(AstStmt *stmt, SymTable *scope, AstType expected_return
  * @brief Skontroluje return statement a jeho vracany hodnotu proti podpisu funkcie
  * @param stmt ukazovatel na uzol return statement
  * @param scope aktualny lokalny rozsah
- * @param expected_return_type očakávaný návratový typ aktuálnej funkcie
+ * @param expected_return_type ocakavany navratovy typ aktualnej funkcie
  * @return int vrati 0, ked vsetko je ok alebo returns 1, ak program konci s chybou
  */
 int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_return_type);
@@ -100,7 +100,7 @@ int semantic_check_return(AstStmt *stmt, SymTable *scope, AstType expected_retur
 AstType semantic_check_expr(AstExpr *expr, SymTable *scope);
 
 /**
- * @brief Skontroluje volanie funkcii (deklarované , cislo, a typy argumentov)
+ * @brief Skontroluje volanie funkcii (deklarovane , cislo, a typy argumentov)
  * @param call ukazovatel na uzol volania funkcie
  * @param scope aktualny lokalny rozsah
  * @return AstType vrati typ volanej funkcie

@@ -1,5 +1,5 @@
 /**
- * Projekt: Prekladac jazyka IFJ26
+ * Projekt: Prekladac jazyka IFJ26
  * Subor: symtable.c
  * Autor: Dominik Tatarko xtatard00
  * Popis: Sprava tabulky symbolov a vnorenej hierarchie rozsahov platnosti.

@@ -1,4 +1,4 @@
-<!-- Autor: Filip Bambura, Marek Lupták -->
+<!-- Autor: Aleš Gruber, Dominik Tatarko -->
 
 # Architektúra prekladača
 

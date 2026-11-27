@@ -1,0 +1,42 @@
+// kod: 0
+// spec: 1.1 Desatinny literal
+// popis: rozne tvary desatinnych literalov
+import ifj26.*
+
+@main def run(): Unit =
+  val v0 = 1.5
+  print(v0)
+  print("\n")
+  val v1 = .5
+  print(v1)
+  print("\n")
+  val v2 = 5.0
+  print(v2)
+  print("\n")
+  val v3 = 1e3
+  print(v3)
+  print("\n")
+  val v4 = 2.5e-2
+  print(v4)
+  print("\n")
+  val v5 = 1E2
+  print(v5)
+  print("\n")
+  val v6 = 1.5e+1
+  print(v6)
+  print("\n")
+  val v7 = 1.5d
+  print(v7)
+  print("\n")
+  val v8 = 2.0D
+  print(v8)
+  print("\n")
+  val v9 = 1_0.2_5
+  print(v9)
+  print("\n")
+  val v10 = 1.0e10
+  print(v10)
+  print("\n")
+  val v11 = 0.0
+  print(v11)
+  print("\n")

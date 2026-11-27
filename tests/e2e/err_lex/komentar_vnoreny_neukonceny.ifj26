@@ -1,0 +1,8 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: vnoreny komentar, vonkajsi nie je ukonceny
+import ifj26.*
+
+/* a /* b */ c
+@main def run(): Unit =
+  print("ok")

@@ -1,0 +1,13 @@
+// kod: 2
+// spec: 2.4 Podmieneny prikaz
+// popis: dve nepodmienene vetvy else za jednym if
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x < 5 then
+    print("a")
+  else
+    print("b")
+  else
+    print("c")

@@ -1,0 +1,12 @@
+// kod: 0
+// spec: 5.2 BOOLTHEN
+// popis: zkraceny if bez vetvy else
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 5
+  if x > 3 then
+    print("big ")
+  if x > 10 then
+    print("huge ")
+  print("end\n")

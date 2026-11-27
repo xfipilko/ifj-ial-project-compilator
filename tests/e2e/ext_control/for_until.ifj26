@@ -1,0 +1,8 @@
+// kod: 0
+// spec: 5.3 CONTROL
+// popis: for cez exkluzivny rozsah s jednoriadkovym telom
+import ifj26.*
+
+@main def run(): Unit =
+  for i <- 0 until 3 do print(i)
+  print("\n")

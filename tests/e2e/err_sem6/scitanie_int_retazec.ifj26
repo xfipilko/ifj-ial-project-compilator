@@ -1,0 +1,7 @@
+// kod: 6
+// spec: 3 Vyrazy
+// popis: Int + String
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1 + "a"

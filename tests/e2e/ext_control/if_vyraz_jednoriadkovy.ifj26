@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 5.3 CONTROL
+// popis: if ako vyraz na jednom riadku
+import ifj26.*
+
+@main def run(): Unit =
+  var x = -5
+  val absolute = if x < 0 then 0 - x else x
+  print(absolute)
+  print("\n")
+  x = 7
+  val a2 = if x < 0 then 0 - x else x
+  print(a2)
+  print("\n")

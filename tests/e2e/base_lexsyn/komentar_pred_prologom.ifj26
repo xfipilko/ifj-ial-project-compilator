@@ -1,0 +1,18 @@
+// kod: 0
+// spec: 1.1 Komentare, 2 Struktura programu
+// popis: riadkovy komentar, blokovy komentar a prazdne riadky pred prologom
+
+// uvodny riadkovy komentar pred prologom
+
+/* jednoriadkovy blokovy komentar pred prologom */
+
+/* viacriadkovy
+   /* vnoreny blokovy */
+   komentar pred prologom */
+
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 42
+  print(x)
+  print("\n")

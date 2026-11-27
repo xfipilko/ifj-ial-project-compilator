@@ -1,0 +1,18 @@
+// kod: 0
+// spec: 5.1 FUNEXP
+// popis: argumenty sa vyhodnocuju zlava doprava
+import ifj26.*
+
+def f(n: Int): Int =
+  print("[")
+  print(n)
+  print("]")
+  n
+
+def pair(a: Int, b: Int): Int = a * 10 + b
+
+@main def run(): Unit =
+  val r = pair(f(1), f(2))
+  print("=")
+  print(r)
+  print("\n")

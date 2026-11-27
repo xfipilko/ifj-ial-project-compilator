@@ -1,0 +1,12 @@
+// kod: 0
+// spec: 5.6 INTERPOLATEDS
+// popis: Int, String, Double (%.2f) a Unit v retazci
+import ifj26.*
+
+@main def run(): Unit =
+  val i = 7
+  val d = 2.5
+  val s = "str"
+  val u = ()
+  print(s"i=$i d=$d s=$s u=$u")
+  print("\n")

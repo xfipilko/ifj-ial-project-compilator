@@ -1,0 +1,17 @@
+// kod: 0
+// spec: 5.2 BOOLTHEN
+// popis: vnoreny if bez else vnutri if s else (else patri vonkajsiemu if podla odsadenia)
+import ifj26.*
+
+def test(a: Boolean, b: Boolean): Unit =
+  if a then
+    if b then
+      print("inner-then\n")
+  else
+    print("outer-else\n")
+
+@main def run(): Unit =
+  test(false, true)
+  test(true, true)
+  test(true, false)
+  print("done\n")

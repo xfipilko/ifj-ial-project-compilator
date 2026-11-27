@@ -1,0 +1,10 @@
+// kod: 6 10
+// spec: 2.3 Navratova hodnota, pravidlo 1 (samostatny return)
+// popis: samostatny return je povoleny len vo funkcii s Unit
+import ifj26.*
+
+def f(): Int =
+  return
+
+@main def run(): Unit =
+  print("ok")

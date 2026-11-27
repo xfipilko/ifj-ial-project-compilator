@@ -1,0 +1,8 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: retazec zacina troma uvodzovkami a nie je ukonceny
+import ifj26.*
+
+@main def run(): Unit =
+  val x = """abc
+  def

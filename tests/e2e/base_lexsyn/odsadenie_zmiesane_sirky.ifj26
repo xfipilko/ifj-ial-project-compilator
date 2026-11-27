@@ -1,0 +1,21 @@
+// kod: 0
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: kazdy blok ma vlastnu sirku odsadenia
+import ifj26.*
+
+def a(): Int =
+  val x = 1
+  x
+
+def b(): Int =
+   val y = 2
+   y
+
+@main def run(): Unit =
+    val p = a()
+    val q = b()
+    if p < q then
+          print("lt")
+    else
+          print("ge")
+    print("\n")

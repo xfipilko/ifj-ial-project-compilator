@@ -1,0 +1,11 @@
+// kod: 7
+// spec: 2.2 Premenne
+// popis: val zapisovane vo vnorenom bloku
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x < 2 then
+    x = 2
+  else
+    ()

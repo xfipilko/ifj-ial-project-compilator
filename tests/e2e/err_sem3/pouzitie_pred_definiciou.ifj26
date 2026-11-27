@@ -1,0 +1,8 @@
+// kod: 3
+// spec: 2.2 Premenne a rozsahy
+// popis: pouzitie premennej pred jej definiciou
+import ifj26.*
+
+@main def run(): Unit =
+  print(a)
+  val a = 1

@@ -1,0 +1,27 @@
+// kod: 0
+// spec: 3 Vyrazy
+// popis: aritmetika nad Double, vypis cez %a
+import ifj26.*
+
+@main def run(): Unit =
+  val v0 = 1.5 + 2.25
+  print(v0)
+  print("\n")
+  val v1 = 1.0 / 3.0
+  print(v1)
+  print("\n")
+  val v2 = 2.5 * 4.0
+  print(v2)
+  print("\n")
+  val v3 = 10.0 - 0.1
+  print(v3)
+  print("\n")
+  val v4 = 7.0 / 2.0
+  print(v4)
+  print("\n")
+  val v5 = 0.1 + 0.2
+  print(v5)
+  print("\n")
+  val v6 = 1.5 * 1.5 * 1.5
+  print(v6)
+  print("\n")

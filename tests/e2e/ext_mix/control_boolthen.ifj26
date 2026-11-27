@@ -1,0 +1,13 @@
+// kod: 0
+// spec: 5 kombinacia rozsireni CONTROL + BOOLTHEN
+// popis: straz for s && nad Boolean
+import ifj26.*
+
+@main def run(): Unit =
+  for
+    i <- 1 to 30
+    if i / 3 * 3 == i && i / 5 * 5 == i
+  do
+    print(i)
+    print(" ")
+  print("\n")

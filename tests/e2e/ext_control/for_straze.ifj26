@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 5.3 CONTROL
+// popis: viacriadkovy for s dvoma strazami
+import ifj26.*
+
+@main def run(): Unit =
+  val limit = 10
+  for
+    i <- 0 until limit
+    if i != 3
+    if i < 8
+  do
+    print(i)
+  print("\n")

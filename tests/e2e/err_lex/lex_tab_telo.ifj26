@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.2 Odsadenie, tabulator na zaciatku riadku je lexikalna chyba
+// popis: telo funkcie odsadene tabulatorom
+import ifj26.*
+
+@main def run(): Unit =
+	print("ok")

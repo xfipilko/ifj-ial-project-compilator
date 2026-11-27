@@ -1,0 +1,21 @@
+// kod: 0
+// spec: 2.4 if, 2.5 while
+// popis: FizzBuzz 1 az 15
+import ifj26.*
+
+@main def run(): Unit =
+  var n = 1
+  while n < 16 do
+    if n / 15 * 15 == n then
+      print("FizzBuzz")
+    else
+      if n / 3 * 3 == n then
+        print("Fizz")
+      else
+        if n / 5 * 5 == n then
+          print("Buzz")
+        else
+          print(n)
+    print(" ")
+    n = n + 1
+  print("\n")

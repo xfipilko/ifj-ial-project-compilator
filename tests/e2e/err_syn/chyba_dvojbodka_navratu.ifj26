@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 2 Struktura programu
+// popis: navratovy typ bez dvojbodky
+import ifj26.*
+
+def f() Int = 5
+
+@main def run(): Unit =
+  print("ok")

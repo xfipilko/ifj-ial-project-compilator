@@ -1,0 +1,9 @@
+// kod: 5
+// spec: 5.10 PARAMLISTS
+// popis: volanie s mensim poctom zoznamov
+import ifj26.*
+
+def add(a: Int)(b: Int)(c: Int): Int = a + b + c
+
+@main def run(): Unit =
+  val r = add(1)(2)

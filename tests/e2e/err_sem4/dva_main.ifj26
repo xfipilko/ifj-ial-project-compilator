@@ -1,0 +1,10 @@
+// kod: 4
+// spec: 2 Struktura programu
+// popis: dve funkcie @main s rovnakym nazvom
+import ifj26.*
+
+@main def run(): Unit =
+  print("a")
+
+@main def run(): Unit =
+  print("b")

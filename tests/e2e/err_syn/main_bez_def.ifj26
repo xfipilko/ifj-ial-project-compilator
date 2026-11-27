@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 2 Struktura programu
+// popis: za @main nenasleduje def
+import ifj26.*
+
+@main
+val x = 1

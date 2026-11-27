@@ -1,0 +1,11 @@
+// kod: 0
+// beh: 57
+// spec: 3 Vyrazy
+// popis: celociselne delenie nulou konci chybou interpretu 57
+import ifj26.*
+
+@main def run(): Unit =
+  print("before\n")
+  val z = 0
+  val r = 5 / z
+  print(r)

@@ -1,0 +1,8 @@
+// kod: 6
+// spec: 2.2 Premenne
+// popis: Int premenna dostane String
+import ifj26.*
+
+@main def run(): Unit =
+  var x = 1
+  x = "a"

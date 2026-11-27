@@ -1,0 +1,37 @@
+// kod: 0
+// spec: 5.10 PARAMLISTS, 1.2 Odsadenie, konce prikazov a ciarky
+// popis: viacriadkove definicie a volania s viacerymi zoznamami a koncovou ciarkou
+import ifj26.*
+
+def calc(
+    a: Int,
+    b: Int,
+  )(
+    c: Int,
+    d: Int,
+  ): Int =
+  (a + b) * (c + d)
+
+def shift(
+    base: Int,
+  )(
+    delta: Int,
+  ): Int = base + delta
+
+@main def run(): Unit =
+  val r = calc(
+      1,
+      2,
+    )(
+      3,
+      4,
+    )
+  val s = shift(
+      r,
+    )(
+      5,
+    )
+  print(r)
+  print(" ")
+  print(s)
+  print("\n")

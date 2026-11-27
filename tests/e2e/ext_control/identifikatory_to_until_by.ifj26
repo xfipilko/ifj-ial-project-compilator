@@ -1,0 +1,18 @@
+// kod: 0
+// spec: 5.3 CONTROL, forum diskusia 19
+// popis: slova to, until a by nie su klucove slova a mozno ich pouzit ako identifikatory
+import ifj26.*
+
+def sum3(to: Int, until: Int, by: Int): Int = to + until + by
+
+@main def run(): Unit =
+  val until = 1
+  val to = 5
+  val by = 2
+  for i <- until to to by by do
+    print(i)
+    print(" ")
+  print("|")
+  val s = sum3(until, to, 0)
+  print(s)
+  print("\n")

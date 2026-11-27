@@ -14,7 +14,9 @@
 
 ## Testovanie
 
-Prikaz `make test` spusta script `tests/run_tests.sh`nad testovacou sadou v `tests/inputs`. 
+Prikaz `make test` spusta script `tests/run_tests.sh`nad nad 71 testovacimi vstupmi v `tests/inputs` rozdelynimi podla ocakavenheho vysledku (`00_valid`, `01_lexical`, `02_syntax`, `03_semantic`, `04_codegen`, `05_expr`, `06_extensions`). S parametrom `--valgrind` (alebo premennou `VALGRIND=1`) prebenhnu tie iste testy cez nastroj `valgrind` pre kontrolu unikov pamate.
+
+
 
 ## Formátovanie kódu
 

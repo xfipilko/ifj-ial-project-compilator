@@ -1,0 +1,7 @@
+// kod: 6
+// spec: 5.2 BOOLTHEN
+// popis: operand ! musi byt typu Boolean
+import ifj26.*
+
+@main def run(): Unit =
+  val b = !1

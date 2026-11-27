@@ -1,0 +1,30 @@
+// kod: 0
+// spec: 3 Vyrazy
+// popis: priorita a asociativita + - * /
+import ifj26.*
+
+@main def run(): Unit =
+  val v0 = 2 + 3 * 4
+  print(v0)
+  print("\n")
+  val v1 = (2 + 3) * 4
+  print(v1)
+  print("\n")
+  val v2 = 10 - 4 - 3
+  print(v2)
+  print("\n")
+  val v3 = 100 / 10 / 5
+  print(v3)
+  print("\n")
+  val v4 = 2 * 3 + 4 * 5
+  print(v4)
+  print("\n")
+  val v5 = 1 + 2 * 3 - 4 / 2 + 5 * (6 - 4)
+  print(v5)
+  print("\n")
+  val v6 = 8 / 2 * 3
+  print(v6)
+  print("\n")
+  val v7 = 20 - 3 * 2 - 1
+  print(v7)
+  print("\n")

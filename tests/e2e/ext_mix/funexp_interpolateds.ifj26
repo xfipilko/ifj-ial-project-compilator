@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 5 kombinacia rozsireni FUNEXP + INTERPOLATEDS
+// popis: volania vo vnutri ${}
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+
+@main def run(): Unit =
+  print(s"${sq(3)} and ${toStr(2.5)}")
+  print("\n")

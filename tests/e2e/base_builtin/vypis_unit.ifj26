@@ -1,0 +1,11 @@
+// kod: 0
+// spec: 4 print
+// popis: print(()) vypise ()
+import ifj26.*
+
+@main def run(): Unit =
+  print(())
+  print("\n")
+  val u = ()
+  print(u)
+  print("\n")

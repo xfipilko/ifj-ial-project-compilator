@@ -1,0 +1,12 @@
+// kod: 0
+// spec: 2.5 while
+// popis: podmienka je od zaciatku nepravdiva
+import ifj26.*
+
+@main def run(): Unit =
+  var i = 5
+  while i < 3 do
+    print("x")
+    i = i + 1
+  print("done")
+  print("\n")

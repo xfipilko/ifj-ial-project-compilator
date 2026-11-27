@@ -1,0 +1,8 @@
+// kod: 0
+// spec: 1.2 Bodkociarka
+// popis: viac prikazov na jednom riadku
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 1; val b = 2
+  print(a); print(b); print("\n")

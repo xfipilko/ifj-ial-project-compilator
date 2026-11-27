@@ -1,0 +1,9 @@
+// kod: 6
+// spec: 2.3 Definicie a volanie funkcii
+// popis: funkcia Int vracia String
+import ifj26.*
+
+def f(): Int = "a"
+
+@main def run(): Unit =
+  print("ok")

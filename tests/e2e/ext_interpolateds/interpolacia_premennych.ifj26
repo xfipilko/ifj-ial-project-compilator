@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 5.6 INTERPOLATEDS
+// popis: $id v retazci
+import ifj26.*
+
+@main def run(): Unit =
+  val name = "IFJ"
+  val year = 26
+  print(s"hello $name $year")
+  print("\n")

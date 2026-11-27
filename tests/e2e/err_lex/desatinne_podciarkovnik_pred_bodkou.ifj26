@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.1 Desatinny literal
+// popis: podciarkovnik tesne pred desatinnou bodkou (nie je medzi dvoma cislicami)
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1_.5

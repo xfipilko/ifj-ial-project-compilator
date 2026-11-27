@@ -1,0 +1,8 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: blokovy komentar neukonceny na konci suboru (bez LF)
+import ifj26.*
+
+@main def run(): Unit =
+  print("a")
+/* abc

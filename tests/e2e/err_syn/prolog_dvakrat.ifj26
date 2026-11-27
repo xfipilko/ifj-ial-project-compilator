@@ -1,0 +1,8 @@
+// kod: 2
+// spec: 2 Struktura programu
+// popis: prolog sa nesmie opakovat
+import ifj26.*
+import ifj26.*
+
+@main def run(): Unit =
+  print("ok")

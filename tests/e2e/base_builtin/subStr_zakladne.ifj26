@@ -1,0 +1,30 @@
+// kod: 0
+// spec: 4 Vestavane funkcie subStr
+// popis: podretazce vratane prazdneho a celeho
+import ifj26.*
+
+@main def run(): Unit =
+  val v0 = subStr("hello", 1, 3)
+  print("[")
+  print(v0)
+  print("]\n")
+  val v1 = subStr("hello", 0, 5)
+  print("[")
+  print(v1)
+  print("]\n")
+  val v2 = subStr("hello", 0, 1)
+  print("[")
+  print(v2)
+  print("]\n")
+  val v3 = subStr("hello", 4, 5)
+  print("[")
+  print(v3)
+  print("]\n")
+  val v4 = subStr("hello", 2, 2)
+  print("[")
+  print(v4)
+  print("]\n")
+  val v5 = subStr("hello world", 6, 11)
+  print("[")
+  print(v5)
+  print("]\n")

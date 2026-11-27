@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 4 Vestavane funkcie readLine
+// popis: readLine vracia riadok vratane LF
+import ifj26.*
+
+@main def run(): Unit =
+  val a = readLine()
+  val b = readLine()
+  print(a)
+  print(b)

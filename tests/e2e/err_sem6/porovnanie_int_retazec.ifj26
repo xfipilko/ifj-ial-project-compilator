@@ -1,0 +1,10 @@
+// kod: 6
+// spec: 3 Vyrazy
+// popis: 1 < "a"
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 < "a" then
+    print("a")
+  else
+    print("b")

@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 5.4 VALMEM
+// popis: za bodkou musi nasledovat identifikator clena
+import ifj26.*
+
+@main def run(): Unit =
+  val x = "abc".

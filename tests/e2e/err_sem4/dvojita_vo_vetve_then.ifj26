@@ -1,0 +1,11 @@
+// kod: 4
+// spec: 2.2 Premenne a rozsahy
+// popis: redefinicia vo vetve then
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 < 2 then
+    val t = 1
+    val t = 2
+  else
+    ()

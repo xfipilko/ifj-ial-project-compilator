@@ -1,0 +1,7 @@
+// kod: 3
+// spec: 2.2 Premenne a rozsahy
+// popis: pouzitie nedefinovanej premennej vo vyraze
+import ifj26.*
+
+@main def run(): Unit =
+  val x = y + 1

@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 1.1 Viacriadkovy retazcovy literal
+// popis: priklad zo specifikacie, escape sa nevyhodnocuju
+import ifj26.*
+
+@main def run(): Unit =
+  val x = """A
+hoj s\nvete
+"""
+  print(x)

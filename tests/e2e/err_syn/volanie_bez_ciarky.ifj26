@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 2.3 Volanie funkcii
+// popis: argumenty bez ciarky
+import ifj26.*
+
+def f(a: Int, b: Int): Int = a
+
+@main def run(): Unit =
+  val x = f(1 2)

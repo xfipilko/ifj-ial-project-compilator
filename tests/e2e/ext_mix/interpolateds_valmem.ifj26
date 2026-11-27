@@ -1,0 +1,9 @@
+// kod: 0
+// spec: 5 kombinacia rozsireni INTERPOLATEDS + VALMEM
+// popis: clen v ${} interpolacie
+import ifj26.*
+
+@main def run(): Unit =
+  val s = "hello"
+  print(s"len=${s.length}")
+  print("\n")

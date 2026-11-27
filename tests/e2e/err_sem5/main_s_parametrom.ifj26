@@ -1,0 +1,7 @@
+// kod: 5
+// spec: 2 Struktura programu
+// popis: funkcia @main nesmie mat parameter
+import ifj26.*
+
+@main def run(a: Int): Unit =
+  print("ok")

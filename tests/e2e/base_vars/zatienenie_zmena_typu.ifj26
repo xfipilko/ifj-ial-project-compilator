@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 2.2 Zatienenie
+// popis: zatienenie premennej inym typom
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x == 1 then
+    val x = "text"
+    print(x)
+  else
+    ()
+  print(x)
+  print("\n")

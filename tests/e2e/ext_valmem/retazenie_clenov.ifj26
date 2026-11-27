@@ -1,0 +1,26 @@
+// kod: 0
+// spec: 5.4 VALMEM
+// popis: retazenie clenov
+import ifj26.*
+
+@main def run(): Unit =
+  val d = 3.7
+  val n = -3.2
+  val k = 12345
+  val x = 9.9
+  val p = 3.14159
+  val a = d.floor.toInt
+  val b = n.floor.toInt
+  val c = k.toString.length
+  val e = x.toInt.toString
+  val f = p.toString.length
+  print(a)
+  print(" ")
+  print(b)
+  print(" ")
+  print(c)
+  print(" ")
+  print(e)
+  print(" ")
+  print(f)
+  print("\n")

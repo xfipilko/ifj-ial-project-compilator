@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: koncova ciarka v argumentoch bez konca riadku
+import ifj26.*
+
+def f(a: Int, b: Int): Int = a
+
+@main def run(): Unit =
+  val x = f(1, 2,)

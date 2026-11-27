@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: podciarkovnik na konci celeho cisla
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1_

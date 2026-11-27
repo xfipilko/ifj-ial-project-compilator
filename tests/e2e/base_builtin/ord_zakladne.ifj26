@@ -1,0 +1,31 @@
+// kod: 0
+// spec: 4 Vestavane funkcie ord
+// popis: ordinalne hodnoty a hodnota -1 mimo rozsah
+import ifj26.*
+
+@main def run(): Unit =
+  val n = -1
+  val v0 = ord("A", 0)
+  print(v0)
+  print("\n")
+  val v1 = ord("abc", 2)
+  print(v1)
+  print("\n")
+  val v2 = ord("abc", 3)
+  print(v2)
+  print("\n")
+  val v3 = ord("", 0)
+  print(v3)
+  print("\n")
+  val v4 = ord("abc", n)
+  print(v4)
+  print("\n")
+  val v5 = ord("a b", 1)
+  print(v5)
+  print("\n")
+  val v6 = ord("\n", 0)
+  print(v6)
+  print("\n")
+  val v7 = ord("#", 0)
+  print(v7)
+  print("\n")

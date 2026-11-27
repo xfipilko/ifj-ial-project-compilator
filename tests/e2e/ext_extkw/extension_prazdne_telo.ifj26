@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 5.9 EXTKW
+// popis: blok extension musi obsahovat aspon jednu definiciu metody def
+import ifj26.*
+
+extension (v: Int)
+
+@main def run(): Unit =
+  print("ok")

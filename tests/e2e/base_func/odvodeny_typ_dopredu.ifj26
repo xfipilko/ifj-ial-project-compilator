@@ -1,0 +1,12 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: odvodenie typu zavisi od funkcie definovanej nizsie
+import ifj26.*
+
+def wrap(n: Int) = twice(n)
+def twice(n: Int) = n * 2
+
+@main def run(): Unit =
+  val a = wrap(5)
+  print(a)
+  print("\n")

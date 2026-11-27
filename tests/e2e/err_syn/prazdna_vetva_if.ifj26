@@ -1,0 +1,10 @@
+// kod: 2
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: prazdna vetva then
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x < 3 then
+  else
+    print("a")

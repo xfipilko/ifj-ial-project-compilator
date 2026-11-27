@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 1 Popis jazyka, 2 Struktura programu
+// popis: nazov balika v prologu musi byt presne ifj26 (case-sensitive)
+import IFJ26.*
+
+@main def run(): Unit =
+  print("ok")

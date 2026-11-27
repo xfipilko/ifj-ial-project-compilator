@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 3 Vyrazy
+// popis: ciarka v obycajnych zatvorkach mimo volania funkcie (n-tice nie su podporovane)
+import ifj26.*
+
+@main def run(): Unit =
+  val x = (1, 2)

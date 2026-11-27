@@ -1,0 +1,9 @@
+// kod: 5
+// spec: 5.1 FUNEXP
+// popis: nespravny pocet argumentov pri volani funkcie uprostred vyrazu
+import ifj26.*
+
+def add(a: Int, b: Int): Int = a + b
+
+@main def run(): Unit =
+  val r = 10 + add(1) * 2

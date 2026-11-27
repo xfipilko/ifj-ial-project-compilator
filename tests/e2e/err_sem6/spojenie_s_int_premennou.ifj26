@@ -1,0 +1,8 @@
+// kod: 6
+// spec: 3 Vyrazy
+// popis: retazec + Int premenna bez toStr
+import ifj26.*
+
+@main def run(): Unit =
+  val n = 5
+  val s = "a" + n

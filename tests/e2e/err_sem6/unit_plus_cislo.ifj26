@@ -1,0 +1,7 @@
+// kod: 6
+// spec: forum 13. 10. (Unit)
+// popis: val a = () + 42 je syntakticky platne, semanticky nie
+import ifj26.*
+
+@main def run(): Unit =
+  val a = () + 42

@@ -1,0 +1,33 @@
+// kod: 0
+// spec: 5.2 BOOLTHEN
+// popis: && je silnejsi nez ||, relacne operatory silnejsie nez &&
+import ifj26.*
+
+@main def run(): Unit =
+  val a = true || false && false
+  val b = (true || false) && false
+  val c = 1 < 2 && 3 < 2 || 5 == 5
+  val d = !false && !true
+  val e = 1 + 2 < 4 && 2 * 3 == 6
+  val f = !(1 < 2) || 2 < 3
+  val g = false && false || true
+  val h = true || true && false
+  val i = (3 > 2) == (1 < 2)
+  print(a)
+  print(" ")
+  print(b)
+  print(" ")
+  print(c)
+  print(" ")
+  print(d)
+  print(" ")
+  print(e)
+  print(" ")
+  print(f)
+  print(" ")
+  print(g)
+  print(" ")
+  print(h)
+  print(" ")
+  print(i)
+  print("\n")

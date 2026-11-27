@@ -1,0 +1,7 @@
+// kod: 6
+// spec: 2 Struktura programu
+// popis: @main musi vracat Unit
+import ifj26.*
+
+@main def run(): Int =
+  5

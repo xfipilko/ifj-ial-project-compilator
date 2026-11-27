@@ -1,0 +1,21 @@
+// kod: 0
+// spec: 5.4 VALMEM, forum diskusia 5
+// popis: volanie clenov priamo na literaloch bez zatvoriek (vratane 3.toString)
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 3.toString
+  val b = 2.75.floor
+  val c = 2.75.toInt
+  val d = ().toString
+  val e = "abc".toString.length
+  print(a)
+  print(" ")
+  print(b)
+  print(" ")
+  print(c)
+  print(" ")
+  print(d)
+  print(" ")
+  print(e)
+  print("\n")

@@ -1,0 +1,7 @@
+// kod: 3
+// spec: 5.6 INTERPOLATEDS, 6 Kody chyb
+// popis: pouzitie nedefinovanej premennej v $id je chyba 3
+import ifj26.*
+
+@main def run(): Unit =
+  print(s"value is $missing")

@@ -1,0 +1,11 @@
+// kod: 3
+// spec: 2.4 Podmieneny prikaz
+// popis: premenna definovana vo vetve then nie je viditelna vo vetve else
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 < 2 then
+    val t = 5
+    print(t)
+  else
+    print(t)

@@ -14,7 +14,7 @@
 
 ## Testovanie
 
-Prikaz `make test` spusta script `tests/run_tests.sh`nad testovacou sadou v `tests/inputs`. Vstupy
+Prikaz `make test` spusta script `tests/run_tests.sh`nad testovacou sadou v `tests/inputs`. 
 
 ## Formátovanie kódu
 

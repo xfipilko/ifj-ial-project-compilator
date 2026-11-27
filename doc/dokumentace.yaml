@@ -29,4 +29,7 @@ variables:
   fontsize: 11pt
   mainfont: DejaVu Serif
   monofont: DejaVu Sans Mono
-  header-includes: \usepackage{pdflscape}
+  header-includes:
+    - \usepackage{pdflscape}
+    - \newcommand{\blandscape}{\begin{landscape}}
+    - \newcommand{\elandscape}{\end{landscape}}

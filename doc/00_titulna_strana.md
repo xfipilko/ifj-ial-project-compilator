@@ -2,16 +2,16 @@
 
 # Prekladač jazyka IFJ26 {-}
 
-**Tím:** TODO
+IFJ/IAL 2026/2027, FIT VUT v Brně
 
 **Varianta:** TRP-izp
 
 | Meno a priezvisko | Login | VUT ID | Body |
 | :--- | :--- | :--- | :-: |
-| **Marek Lupták** (vedúci) | **xluptam00** | **TODO** | **TODO %** |
-| Filip Bambura | xbambuf00 | TODO | TODO % |
-| Dominik Tatarko | TODO | TODO | TODO % |
-| Aleš Gruber | TODO | TODO | TODO % |
+| **Marek Lupták** (vedúci) | **xluptam00** | **282231** | **30 %** |
+| Filip Bambura | xbambuf00 | 282232 | 26 % |
+| Dominik Tatarko | xtatard00 | 282008 | 21 % |
+| Aleš Gruber | xgrubea00 | 282379 | 23 % |
 
 **Implementované rozšírenia:** `FUNEXP`, `BOOLTHEN`, `CONTROL`, `VALMEM`, `INTERPOLATEDS`, `EXTKW`, `PARAMLISTS`
 

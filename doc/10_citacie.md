@@ -10,7 +10,7 @@
 
 **[4]** BURGETOVÁ, Ivana a HRANICKÝ, Radek. *Algoritmy (IAL): 6. přednáška -- Vyhledávací tabulky III* [online]. Brno: FIT VUT v Brně, 2026 [cit. 2026-11-27]. *(Tabuľka s rozptýlenými položkami s implicitným zreťazením.)*
 
-**[5]** ONDRYÁŠ, Ondřej. *Jednorádková těla v rozšíření CONTROL* [online]. Diskusní fórum předmětu IFJ, Moodle FIT VUT v Brně, 7. 11. 2026 [cit. 2026-11-27].
+**[5]** ONDRYÁŠ, Ondřej. Odpověď 4.1. In: *Jednorádková těla v rozšíření CONTROL* [online]. Diskusní fórum předmětu IFJ, Moodle FIT VUT v Brně, 7. 11. 2026 [cit. 2026-11-27].
 
 **[6]** BERNSTEIN, Daniel J. djb2. In: YIGIT, Ozan. *Hash Functions* [online]. York University [cit. 2026-11-27]. Dostupné z: <http://www.cse.yorku.ca/~oz/hash.html> *(Hašovacia funkcia použitá v `hashtable.c`.)*
 
@@ -18,7 +18,7 @@
 
 ## Využitie nástrojov umelej inteligencie
 
-Pri vývoji a príprave dokumentácie boli čiastočne využité nástroje umelej inteligencie. Presný rozsah pomoci a použité prompty sú uvedené priamo v komentároch jednotlivých zdrojových súborov.
+Pri vývoji a príprave dokumentácie boli čiastočne využité nástroje umelej inteligencie. Pri úpravách kódu a dokumentácie je presný rozsah pomoci a použité prompty uvedený priamo v komentároch jednotlivých súborov. Analýza zadania, ladenie a inline návrhy nástroja GitHub Copilot sa neviažu na konkrétny súbor, preto v komentároch uvedené nie sú.
 
 | Nástroj / model | Použitie | Súbory |
 | :--- | :--- | :--- |

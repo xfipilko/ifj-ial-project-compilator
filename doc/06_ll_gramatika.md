@@ -139,7 +139,7 @@ Začiatočným neterminálom gramatiky je `<program>`. Prázdny reťazec sa zna�
 
 ## Množiny `Empty`, `First`, `Follow` a `Predict`
 
-Množiny sú zostrojené podľa algoritmov z prednášok:
+Množiny sú zostrojené podľa algoritmov z prednášok [3]:
 
 * $\text{Empty}(X) = \{\varepsilon\}$, ak $X \Rightarrow^* \varepsilon$, inak $\emptyset$.
 * $\text{First}(X)$ je množina terminálov, ktorými môže začínať reťazec odvodený z $X$.
@@ -312,7 +312,7 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 -->
 <!-- 62, 63, 64 su podobne 32, 33, 34 -->
 
-Pravidlo 56 nahrádza pravidlo 42 z rozšírenia `BOOLTHEN`. Jednoriadkové vetvy a telo cyklu končia neterminálom `<line_rest>`, pretože bodkočiarka za jednoriadkovou vetvou ukončuje celý príkaz `if` (resp. `for`). Jednoriadková vetva aj jednoriadkové telo cyklu (`<inline_stmt>`) sa spracúvajú ako príkaz na začiatku riadku, preto rovnako ako `<simple_stmt>` nesmú začínať operátorom `-` ani `+`. Za `return` je unárny operátor povolený.
+Pravidlo 56 nahrádza pravidlo 42 z rozšírenia `BOOLTHEN`. Jednoriadkové vetvy a telo cyklu končia neterminálom `<line_rest>`, pretože bodkočiarka za jednoriadkovou vetvou ukončuje celý príkaz `if` (resp. `for`) [5]. Jednoriadková vetva aj jednoriadkové telo cyklu (`<inline_stmt>`) sa spracúvajú ako príkaz na začiatku riadku, preto rovnako ako `<simple_stmt>` nesmú začínať operátorom `-` ani `+`. Za `return` je unárny operátor povolený.
 
 | Č. | Pravidlo | Význam |
 | :-: | :--- | :--- |

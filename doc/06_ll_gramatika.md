@@ -312,7 +312,7 @@ klíčovým slovem else, byla by to syntaktická chyba, protože patřiný if u�
 -->
 <!-- 62, 63, 64 su podobne 32, 33, 34 -->
 
-Pravidlo 56 nahrádza pravidlo 42 z rozšírenia `BOOLTHEN`. Jednoriadkové vetvy a telo cyklu končia neterminálom `<line_rest>`, pretože bodkočiarka za jednoriadkovou vetvou ukončuje celý príkaz `if` (resp. `for`).
+Pravidlo 56 nahrádza pravidlo 42 z rozšírenia `BOOLTHEN`. Jednoriadkové vetvy a telo cyklu končia neterminálom `<line_rest>`, pretože bodkočiarka za jednoriadkovou vetvou ukončuje celý príkaz `if` (resp. `for`). Jednoriadková vetva aj jednoriadkové telo cyklu (`<inline_stmt>`) sa spracúvajú ako príkaz na začiatku riadku, preto rovnako ako `<simple_stmt>` nesmú začínať operátorom `-` ani `+`. Za `return` je unárny operátor povolený.
 
 | Č. | Pravidlo | Význam |
 | :-: | :--- | :--- |
@@ -350,12 +350,12 @@ Kontextové slová `to`, `until` a `by` nie sú vyhradené kľúčové slová. P
 Množiny $\text{Predict}$:
 
 * $\text{Predict}(56) = \{ \text{if} \}$, $\text{Predict}(57) = \{ \text{eol} \}$
-* $\text{Predict}(58) = \text{First}(\langle\text{inline\_stmt}\rangle) = \{ \text{return},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$
+* $\text{Predict}(58) = \text{First}(\langle\text{inline\_stmt}\rangle) = \{ \text{return},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$
 * $\text{Predict}(59) = \{ \text{else} \}$, $\text{Predict}(60) = \{ \text{;},\allowbreak \text{eol} \}$
 * $\text{Predict}(61) = \text{First}(\langle\text{inline\_stmt}\rangle)$ (rovnako ako pri pravidle 58)
 * $\text{Predict}(62) = \{ \text{return} \}$
 * $\text{Predict}(63) = \{ \text{id} \}$ *(ak nasleduje `=`)*
-* $\text{Predict}(64) = \{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$ *(pri `id` ak nenasleduje `=`)*
+* $\text{Predict}(64) = \{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$ *(pri `id` ak nenasleduje `=`)*
 * $\text{Predict}(65) = \text{Predict}(66) = \{ \text{for} \}$
 * $\text{Predict}(67) = \{ \text{id} \}$, $\text{Predict}(68) = \{ \text{eol} \}$, $\text{Predict}(69) = \{ \text{id} \}$
 * $\text{Predict}(70) = \{ \text{to} \}$, $\text{Predict}(71) = \{ \text{until} \}$, $\text{Predict}(72) = \{ \text{by} \}$

@@ -18,7 +18,7 @@
 
 * Celý prekladač vrátane behu vygenerovaného kódu overuje **end-to-end** sada v `tests/e2e` (210 testov v 24 kategóriách pre základ jazyka, chybové stavy aj rozšírenia) spúšťaná skriptom `tests/run_e2e.sh`. Pri chybových testoch kontroluje návratový kód prekladača z hlavičky testu, pri bezchybných spustí vygenerovaný **IFJcode26** v interprete `ic26int` a porovná výstup s očakávaným súborom `.output`.
 
-* Samotný test `tests/ast_test.c` vytvorí AST so všetkými typmi uzlov, vypíše ho a uvoľní.
+* Jednotkový test `tests/ast_test.c` vytvorí AST so všetkými typmi uzlov, vypíše ho a uvoľní.
 
 * Na odhalenie chýb pred finálnym odovzdaním sme využili obe pokusné odovzdania (20. 11. 2026 a 25. 11. 2026).
 
@@ -26,6 +26,6 @@
 
 * Kód formátujeme nástrojom `clang-format` podľa `.clang-format` v koreni repozitára (štýl LLVM, odsadenie 4 medzery, najviac 110 znakov na riadok).
 
-* Identifikátory a chybové hlásenia píšeme po anglicky, komentáre prevažne po slovensky a funkcie v súboroch dokumentujeme v štýle Doxygen (`@brief`, `@param`, `@return`).
+* Identifikátory a chybové hlásenia píšeme po anglicky, komentáre prevažne po slovensky a funkcie v súboroch dokumentujeme v štýle Doxygen (`@param`, `@return`).
 
 * Projekt prekladáme s prepínačmi `-Wall -Wextra -std=c11 -pedantic` s cieľom preložiť ho bez varovaní.

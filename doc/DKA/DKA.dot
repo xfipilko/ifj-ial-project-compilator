@@ -1,0 +1,254 @@
+/**
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: DKA.dot
+ * Autor: Luptak Marek xluptam00
+ * Popis: Diagram konecneho automatu (DKA) pre lexikalnu analyzu jazyka IFJ26.
+ */
+
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+*/
+
+digraph DKA {
+    // Cast 1: Operatory, interpunkcia, specialne tokeny, identifikatory a komentare
+    // Vacsi font a ciste rozlozenie vetvy START -> / (retazce a cisla su v DKA_additional.dot)
+    rankdir=TB;
+    splines=true;
+    nodesep=0.22;
+    ranksep=0.58;
+    margin=0.16;
+    bgcolor="white";
+    fontname="Helvetica";
+
+    node [
+        shape=ellipse,
+        fontname="Helvetica",
+        fontsize=11.5,
+        style=filled,
+        color="#1E293B",
+        fontcolor="#1E293B",
+        penwidth=1.2,
+        margin="0.09,0.05"
+    ];
+    edge [
+        fontname="Helvetica",
+        fontsize=10,
+        color="#1E293B",
+        fontcolor="#1E293B",
+        arrowsize=0.80,
+        penwidth=1.1
+    ];
+
+    // =========================================================================
+    // 1. POCIATOCNY STAV
+    // =========================================================================
+    __init [shape=point, width=0.01, style=invis];
+    START [
+        label="STATE_START",
+        fillcolor="#CBD5E1",
+        fontname="Helvetica-Bold",
+        fontsize=13.5,
+        margin="0.50,0.50",
+        peripheries=1,
+        penwidth=1.5
+    ];
+
+    // =========================================================================
+    // 2. OPERATORY A INTERPUNKCIA
+    // =========================================================================
+    // 2a. Nekoncove stavy (&, | )
+    node [
+        shape=circle, fillcolor="#FDE68A", fontname="Helvetica-Bold", fontsize=13.5,
+        peripheries=1, penwidth=1.2, width=0.46, fixedsize=true, margin="0.01,0.01"
+    ];
+    STATE_AND [label="&"];
+    STATE_OR  [label="|"];
+
+    // 2b. Koncove stavy
+    node [
+        shape=circle, fillcolor="#FDE68A", fontname="Helvetica-Bold", fontsize=13.5,
+        peripheries=2, penwidth=1.7, width=0.50, fixedsize=true, margin="0.01,0.01"
+    ];
+    TOK_PLUS           [label="+"];
+    TOK_MINUS          [label="-"];
+    TOK_MUL            [label="*"];
+    TOK_LPAREN         [label="("];
+    TOK_RPAREN         [label=")"];
+    TOK_COLON          [label=":"];
+    TOK_COMMA          [label=","];
+    TOK_SEMICOLON      [label=";"];
+    STATE_SLASH        [label="/"];
+
+    STATE_ASSIGN       [label="="];
+    TOK_EQ             [label="=="];
+    STATE_EXCLAMATION  [label="!"];
+    TOK_NEQ            [label="!="];
+    STATE_LESS_THAN    [label="<"];
+    TOK_LTE            [label="<="];
+    TOK_LARROW         [label="<-"];
+    STATE_GREATER_THAN [label=">"];
+    TOK_GTE            [label=">="];
+    TOK_AND            [label="&&"];
+    TOK_OR             [label="||"];
+
+    // =========================================================================
+    // 3. SPECIALNE TOKENY: @main, EOL, EOF, INDENT, } (fialove)
+    // =========================================================================
+    node [
+        shape=ellipse, fillcolor="#DDD6FE", fontname="Helvetica-Bold", fontsize=11.5,
+        fixedsize=false, margin="0.09,0.05"
+    ];
+    STATE_AT     [label="@", fontsize=12.5, shape=circle, width=0.46, fixedsize=true, peripheries=1, penwidth=1.2];
+    TOK_AT_MAIN  [label="@main", peripheries=2, penwidth=1.7];
+    TOK_EOL      [label="EOL", peripheries=2, penwidth=1.7];
+    TOK_EOF      [label="EOF", peripheries=2, penwidth=1.7];
+    TOK_RBRACE   [label="}\n(${...})", fontname="Helvetica", peripheries=2, penwidth=1.6, style="filled", fontsize=9.5];
+    STATE_INDENT [label="INDENT\n(stack)", fontname="Helvetica", peripheries=1, penwidth=1.2, fontsize=10];
+    TOK_BLOCK    [label="BLOCK_BEG /\nBLOCK_END", fontname="Helvetica-Bold", peripheries=2, penwidth=1.6, fontsize=9.5];
+
+    // =========================================================================
+    // 4. IDENTIFIKATORY A _ (zelene)
+    // =========================================================================
+    node [
+        shape=ellipse, fillcolor="#BBF7D0", fontname="Helvetica-Bold", fontsize=11.5,
+        peripheries=2, penwidth=1.7, fixedsize=false, margin="0.11,0.06"
+    ];
+    TOK_UNDERSCORE   [label="_", fontsize=13.5, shape=circle, width=0.46, fixedsize=true, margin="0.01,0.01"];
+    TOK_ID_S         [label="s", fontsize=13, shape=circle, width=0.46, fixedsize=true, margin="0.01,0.01"];
+    STATE_IDENTIFIER [label="ID/ KW"];
+    TOK_INTERP       [label="s\"...\" / s\"\"\"...\"\"\"\n(++INTERPOLATEDS)", fontname="Helvetica", style="filled", fontsize=10];
+
+    // =========================================================================
+    // 5. KOMENTARE (sive)
+    // =========================================================================
+    node [
+        shape=ellipse, fillcolor="#E2E8F0", fontname="Helvetica-Bold", fontsize=11,
+        peripheries=1, penwidth=1.2, fixedsize=false, margin="0.12,0.07"
+    ];
+    STATE_LINE_COMMENT           [label="//..."];
+    STATE_BLOCK_COMMENT          [label="/*...\n(level)"];
+    STATE_BLOCK_COMMENT_END      [label="/*...*"];
+    STATE_BLOCK_COMMENT_AFTER_NL [label="/*...*/\n(po \\n)"];
+
+    // =========================================================================
+    // HORNY OBLUK: OPERATORY, INTERPUNKCIA A SPECIALNE TOKENY
+    // =========================================================================
+    TOK_OR      -> STATE_OR           [dir=back, label=" |"];
+    TOK_AND     -> STATE_AND          [dir=back, label=" &"];
+    TOK_NEQ     -> STATE_EXCLAMATION  [dir=back, label=" ="];
+    TOK_EQ      -> STATE_ASSIGN       [dir=back, label=" ="];
+    TOK_LTE     -> STATE_LESS_THAN    [dir=back, label=" ="];
+    TOK_LARROW  -> STATE_LESS_THAN    [dir=back, label=" -"];
+    TOK_GTE     -> STATE_GREATER_THAN [dir=back, label=" ="];
+    TOK_AT_MAIN -> STATE_AT           [dir=back, label=" \"main\""];
+    TOK_BLOCK   -> STATE_INDENT       [dir=back, label=" indent ≠ top"];
+
+    STATE_OR           -> START [dir=back, label=" |"];
+    STATE_AND          -> START [dir=back, label=" &"];
+    TOK_SEMICOLON      -> START [dir=back, label=" ;"];
+    TOK_COMMA          -> START [dir=back, label=" ,"];
+    TOK_COLON          -> START [dir=back, label=" :"];
+    TOK_MUL            -> START [dir=back, label=" *"];
+    TOK_MINUS          -> START [dir=back, label=" -"];
+    TOK_PLUS           -> START [dir=back, label=" +"];
+    STATE_EXCLAMATION  -> START [dir=back, label=" !"];
+    STATE_ASSIGN       -> START [dir=back, label=" ="];
+    STATE_LESS_THAN    -> START [dir=back, label=" <"];
+    STATE_GREATER_THAN -> START [dir=back, label=" >"];
+    TOK_LPAREN         -> START [dir=back, label=" ("];
+    TOK_RPAREN         -> START [dir=back, label=" )"];
+    STATE_AT           -> START [dir=back, label=" @"];
+    TOK_EOL            -> START [dir=back, label=" '\\n'\n(need_eol)"];
+    TOK_EOF            -> START [dir=back, label=" EOF"];
+    TOK_RBRACE         -> START [dir=back, label=" }"];
+    STATE_INDENT:sw    -> START:ne [dir=back, label=" '\\n'\n(!need_eol)"];
+
+    // Dva obluky nad START
+    { rank=same; TOK_OR; TOK_AND; TOK_NEQ; TOK_EQ; TOK_LTE; TOK_LARROW; TOK_GTE; TOK_AT_MAIN; TOK_BLOCK; }
+    { rank=same; STATE_OR; STATE_AND; TOK_SEMICOLON; TOK_COMMA; TOK_COLON; TOK_MUL; TOK_MINUS; TOK_PLUS; STATE_EXCLAMATION; STATE_ASSIGN; STATE_LESS_THAN; STATE_GREATER_THAN; TOK_LPAREN; TOK_RPAREN; STATE_AT; TOK_EOL; TOK_EOF; TOK_RBRACE; STATE_INDENT; }
+
+    // poradie zlava doprava v hornom rade
+    STATE_OR -> STATE_AND -> TOK_SEMICOLON -> TOK_COMMA -> TOK_COLON -> TOK_MUL -> TOK_MINUS -> TOK_PLUS -> STATE_EXCLAMATION -> STATE_ASSIGN -> STATE_LESS_THAN -> STATE_GREATER_THAN -> TOK_LPAREN -> TOK_RPAREN -> STATE_AT -> TOK_EOL -> TOK_EOF -> TOK_RBRACE -> STATE_INDENT [style=invis];
+
+    // Vstupna sipka + slucka whitespace + navrat z INDENT
+    { rank=same; __init; START; }
+    __init -> START:w [penwidth=3.0, arrowsize=1.05, minlen=2];
+    START:w -> START:w [headlabel="' ', '\\t', '\\r'", labelangle=220, labeldistance=3.0];
+    STATE_INDENT -> STATE_INDENT [label=" ' ', '\\r', '\\n'"];
+    STATE_INDENT:s -> START:e    [label=" indent = top", constraint=true];
+
+    // =========================================================================
+    // LAVA STRANA POD START: IDENTIFIKATORY, _ A s"..."
+    // =========================================================================
+    subgraph cluster_ids {
+        style=invis;
+
+        TOK_ID_S         -> TOK_INTERP       [label=" \""];
+        TOK_ID_S         -> STATE_IDENTIFIER [label=" a-z ∨ A-Z ∨ 0-9 ∨ _"];
+        TOK_UNDERSCORE   -> STATE_IDENTIFIER [label=" a-z ∨ A-Z ∨ 0-9 ∨ _"];
+        STATE_IDENTIFIER -> STATE_IDENTIFIER [label=" a-z ∨ A-Z ∨ 0-9 ∨ _"];
+
+        { rank=same; TOK_ID_S; TOK_UNDERSCORE; }
+        TOK_ID_S -> TOK_UNDERSCORE [style=invis];
+    }
+
+    START:sw -> TOK_ID_S         [label=" s", constraint=true];
+    START:sw -> TOK_UNDERSCORE   [label=" _", constraint=true];
+    START:sw -> STATE_IDENTIFIER [label=" (a-z ∨ A-Z) \\ {s}", constraint=true];
+
+    // =========================================================================
+    // PRAVA STRANA POD START: LOMKA A KOMENTARE
+    // =========================================================================
+    subgraph cluster_comments {
+        style=invis;
+
+        STATE_SLASH -> STATE_LINE_COMMENT  [label=" /"];
+        STATE_SLASH -> STATE_BLOCK_COMMENT [label=" *"];
+
+        // Riadkovy komentar
+        STATE_LINE_COMMENT -> STATE_LINE_COMMENT [label=" ≠ '\\n', EOF"];
+
+        // Blokovy komentar
+        // Lava strana = vnutorne navraty (/, //, !=); prava strana = navraty do START
+
+        STATE_BLOCK_COMMENT -> STATE_BLOCK_COMMENT     [label=" ≠ '*', EOF\n(/* ⇒ level++)"];
+        STATE_BLOCK_COMMENT -> STATE_BLOCK_COMMENT_END [label=" *"];
+        STATE_BLOCK_COMMENT -> STATE_BLOCK_COMMENT_END [label=" ≠ '*', '/', EOF\n(/ : level > 0)", dir=back];
+
+        STATE_BLOCK_COMMENT_END -> STATE_BLOCK_COMMENT_END      [label=" *"];
+        STATE_BLOCK_COMMENT_END -> STATE_BLOCK_COMMENT_AFTER_NL [label=" / (viacriadk.,\nlevel = 0)"];
+
+        // Koniec viacriadkoveho blokoveho komentara
+        STATE_BLOCK_COMMENT_AFTER_NL -> STATE_BLOCK_COMMENT_AFTER_NL [label="\n\n ' ', '\\t', '\\r'"];
+        STATE_BLOCK_COMMENT:w -> STATE_BLOCK_COMMENT_AFTER_NL:nw    [label=" /*", dir=back];
+        STATE_LINE_COMMENT:s   -> STATE_BLOCK_COMMENT_AFTER_NL:w     [label=" //", dir=back];
+
+        // Udrzi //... vlavo a /... vpravo
+
+        { rank=same; STATE_LINE_COMMENT; STATE_BLOCK_COMMENT; }
+        STATE_LINE_COMMENT -> STATE_BLOCK_COMMENT [style=invis, minlen=3];
+    }
+
+    // //... vlavo od /, navrat '\n' ide rovno hore
+
+    START:s  -> STATE_LINE_COMMENT:n         [label=" '\\n'", dir=back, minlen=2];
+    START:se -> STATE_SLASH:n                [label=" /"];
+    START:e -> STATE_BLOCK_COMMENT_END:e    [label=" / (1-riadk.,\nlevel = 0)", dir=back, constraint=true];
+    START:e  -> STATE_BLOCK_COMMENT_AFTER_NL:e [label=" '\\n'", dir=back, constraint=false];
+
+    // Strucny slovny popis odchylok od cisteho DKA na spodnom okraji
+    labelloc="b";
+    labeljust="l";
+    label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" BGCOLOR="#F8FAFC" COLOR="#94A3B8">
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9.5" COLOR="#1E293B"><B>Odchýlky od čistého DKA:</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• INDENT:</B> rieši blokové odsadenie na začiatku riadku — pri zanorení do bloku vydá začiatok bloku, pri vynorení postupne uzavrie opustené bloky; vnútri zátvoriek sa konce riadkov potláčajú.</FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• INTERPOLATEDS:</B> pri interpolovanom reťazci využíva frontu tokenov, pretože jeden reťazec sa rozkladá na postupnosť viacerých tokenov (text, zreťazenie a vložený výraz); znak } ukončuje vložený výraz.</FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• Ostatné:</B> hĺbku vnorených blokových komentárov sleduje počítadlo; kľúčové slová sa od identifikátorov rozlišujú až po načítaní celého slova; za @main nesmie nasledovať písmeno, číslica ani _.</FONT></TD></TR>
+        </TABLE>
+    >;
+}

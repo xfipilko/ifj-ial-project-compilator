@@ -1,0 +1,9 @@
+// kod: 6
+// spec: 2.3 Definicie a volanie funkcii
+// popis: dopredne volanie funkcie s odvodenym typom String do Int premennej
+import ifj26.*
+
+@main def run(): Unit =
+  val x: Int = neskor()
+
+def neskor() = "text"

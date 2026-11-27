@@ -64,7 +64,8 @@ typedef enum {
     AST_EXPR_CALL,   // f(arg1, arg2)
     AST_EXPR_MEMBER, // pristup cez bodku, objekt.clen (rozsirenie)
     AST_EXPR_BOOL,   // literal true alebo false (BOOLTHEN)
-    AST_EXPR_IF      // if ako vyraz (CONTROL)
+    AST_EXPR_IF,     // if ako vyraz (CONTROL)
+    AST_EXPR_INTERP  // interpolovany retazec s"..." (INTERPOLATEDS)
 } AstExprKind;
 
 typedef struct AstExpr AstExpr;
@@ -72,8 +73,9 @@ typedef struct AstStmt AstStmt;
 
 struct AstExpr {
     AstExprKind kind;
-    int line;     // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
-    AstType type; // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
+    int line;       // riadok v zdrojaku, pouziva sa v chybovych hlaseniach
+    AstType type;   // vyplni semanticka analyza, dovtedy AST_TYPE_NONE
+    int list_index; // pri argumente volania: poradie zoznamu argumentov, v ktorom je (od 0), PARAMLISTS
     union {
         int int_val;
         double double_val;
@@ -90,13 +92,17 @@ struct AstExpr {
         } binary;
         struct {
             char *name;
-            AstExpr *args;
-        } call; // args: prvy argument, ostatne cez next
+            AstExpr *args;      // prvy argument, ostatne cez next (vsetky zoznamy za sebou)
+            int arg_list_count; // pocet zoznamov argumentov: 1 bezne volanie f(a), viac PARAMLISTS f(a)(b)
+        } call;
         struct {
             AstExpr *object;
             char *member_name;
-        } member;      // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
-        bool bool_val; // AST_EXPR_BOOLm true alebo false
+            AstExpr *args;      // argumenty volania metody x.plus(1), NULL ak nie su (EXTKW)
+            int arg_list_count; // pocet zoznamov argumentov: 0 bez zatvoriek (x.length), 1 x.plus(1)
+        } member;               // AST_EXPR_MEMBER, objekt je vyraz pred bodkou
+        bool bool_val;          // AST_EXPR_BOOLm true alebo false
+        AstExpr *interp_parts;  // AST_EXPR_INTERP: casti retazca za sebou cez next (literaly aj vyrazy)
         struct {
             AstExpr *cond; // podmienka
             AstStmt *then_block;
@@ -178,8 +184,16 @@ typedef struct AstFunc {
     struct AstFunc *next;
 } AstFunc;
 
+typedef struct AstExtension {
+    AstParam *receiver; // prijemca metod, napr. (value: Int), presne jeden typovany parameter
+    AstFunc *methods;   // prva metoda bloku extension, ostatne cez next
+    int line;
+    struct AstExtension *next;
+} AstExtension; // jeden blok extension (EXTKW)
+
 typedef struct {
-    AstFunc *functions; // prva funkcia, ostatne cez next
+    AstFunc *functions;       // prva funkcia, ostatne cez next
+    AstExtension *extensions; // prvy blok extension, ostatne cez next, NULL ak ziadny nie je (EXTKW)
 } AstProgram;
 
 // ---------- Funkcie ----------
@@ -192,6 +206,9 @@ AstStmt *ast_stmt_new(AstStmtKind kind, int line);
 
 /// Uvolni cely strom vratane vsetkych retazcov
 void ast_program_free(AstProgram *program);
+
+/// Uvolni jeden vyraz vratane celeho podstromu (nasledujuci uzol v zozname cez next sa neuvolni)
+void ast_expr_free(AstExpr *expr);
 
 /// Vypise strom na stderr v citatelnej podobe (na ladenie)
 void ast_print(const AstProgram *program);
@@ -216,6 +233,13 @@ AstProgram *ast_program_new(void);
  * @return Ukazovatel na alokovany uzol AstFunc
  */
 AstFunc *ast_func_new(const char *name, int line);
+
+/**
+ * @brief Alokuje a inicializuje novy blok extension
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExtension
+ */
+AstExtension *ast_extension_new(int line);
 
 /**
  * @brief Alokuje a inicializuje novy uzol parametra

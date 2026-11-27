@@ -1,0 +1,13 @@
+// kod: 0
+// spec: 1.1 Blokovy komentar
+// popis: blokove komentare: inline, vnorene, viacriadkove
+import ifj26.*
+/* viacriadkovy
+   komentar pred funkciou */
+@main def run(): Unit =
+  val x = /* inline */ 5
+  /* a /* nested */ still comment */
+  /* multi
+     line */
+  print(x)
+  print("\n")

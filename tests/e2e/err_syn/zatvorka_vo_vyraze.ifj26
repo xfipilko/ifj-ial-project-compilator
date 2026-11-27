@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 3 Vyrazy
+// popis: neuzavreta zatvorka vo vyraze
+import ifj26.*
+
+@main def run(): Unit =
+  val x = (1 + 2

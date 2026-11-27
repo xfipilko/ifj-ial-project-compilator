@@ -1,0 +1,12 @@
+// kod: 6
+// spec: 2.2 Premenne a rozsahy
+// popis: zatienenie Int premennej retazcom v podbloku a scitanie s Int
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x < 2 then
+    val x = "text"
+    val y = x + 1
+  else
+    ()

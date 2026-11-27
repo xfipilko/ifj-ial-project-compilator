@@ -1,0 +1,18 @@
+// kod: 0
+// spec: 4 Vestavane funkcie readInt
+// popis: kladne, zaporne a +cislo
+import ifj26.*
+
+@main def run(): Unit =
+  val a = readInt()
+  val b = readInt()
+  val c = readInt()
+  val d = readInt()
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")
+  print(d)
+  print("\n")

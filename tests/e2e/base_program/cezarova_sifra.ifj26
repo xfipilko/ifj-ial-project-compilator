@@ -1,0 +1,67 @@
+// kod: 0
+// spec: 2.3 Funkcie, 2.5 while, 4 readInt readLine ord chr subStr
+// popis: Cezarova sifra pre pismena A-Z a a-z s overenim desifrovania spat
+import ifj26.*
+
+def mod26(x: Int): Int =
+  val q = x / 26
+  var r = x - q * 26
+  if r < 0 then
+    r = r + 26
+  else
+    ()
+  r
+
+def shiftChar(text: String, idx: Int, shift: Int): String =
+  val c = ord(text, idx)
+  if c >= 65 then
+    if c <= 90 then
+      val offset = c - 65 + shift
+      val m = mod26(offset)
+      val code = 65 + m
+      return chr(code)
+    else
+      if c >= 97 then
+        if c <= 122 then
+          val offset = c - 97 + shift
+          val m = mod26(offset)
+          val code = 97 + m
+          return chr(code)
+        else
+          val next = idx + 1
+          return subStr(text, idx, next)
+      else
+        val next = idx + 1
+        return subStr(text, idx, next)
+  else
+    val next = idx + 1
+    return subStr(text, idx, next)
+
+def caesar(text: String, shift: Int): String =
+  val n = strLength(text)
+  var i = 0
+  var res = ""
+  while i < n do
+    val piece = shiftChar(text, i, shift)
+    res = res + piece
+    i = i + 1
+  res
+
+@main def run(): Unit =
+  val rawShift = readInt()
+  val encShift = mod26(rawShift)
+  val negShift = 0 - encShift
+  val decShift = mod26(negShift)
+  var line = readLine()
+  while line != "" do
+    val enc = caesar(line, encShift)
+    val dec = caesar(enc, decShift)
+    print("ENC:")
+    print(enc)
+    print("DEC:")
+    print(dec)
+    if dec == line then
+      print("OK\n")
+    else
+      print("FAIL\n")
+    line = readLine()

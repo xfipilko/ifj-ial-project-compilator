@@ -1,0 +1,10 @@
+// kod: 0
+// beh: 57
+// spec: 6 Prehlad chybovych navratovych kodov
+// popis: celociselne delenie literalom 0 sa neosetruje pri preklade, konci chybou 57
+import ifj26.*
+
+@main def run(): Unit =
+  print("before\n")
+  val r = 5 / 0
+  print(r)

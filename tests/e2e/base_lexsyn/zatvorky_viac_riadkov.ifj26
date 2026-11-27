@@ -1,0 +1,11 @@
+// kod: 0
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: vyraz v zatvorkach na viacerych riadkoch
+import ifj26.*
+
+@main def run(): Unit =
+  val x = (1 +
+    2 +
+    3)
+  print(x)
+  print("\n")

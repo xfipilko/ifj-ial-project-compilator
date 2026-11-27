@@ -1,0 +1,12 @@
+// kod: 6 10
+// spec: 2.3 Navratova hodnota, pravidlo 1 (samostatny return)
+// popis: samostatny return v tele while vo funkcii s navratovym typom Int
+import ifj26.*
+
+def f(a: Int): Int =
+  while a < 5 do
+    return
+  1
+
+@main def run(): Unit =
+  print("ok")

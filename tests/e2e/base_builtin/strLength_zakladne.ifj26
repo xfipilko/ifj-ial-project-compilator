@@ -1,0 +1,27 @@
+// kod: 0
+// spec: 4 Vestavane funkcie strLength
+// popis: dlzky retazcov vratane escape sekvencii
+import ifj26.*
+
+@main def run(): Unit =
+  val a = strLength("")
+  val b = strLength("a")
+  val c = strLength("hello world")
+  val d = strLength("a\nb")
+  val e = strLength("tab\there")
+  val f = strLength("back\\slash")
+  val g = strLength("say \"x\"")
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")
+  print(d)
+  print("\n")
+  print(e)
+  print("\n")
+  print(f)
+  print("\n")
+  print(g)
+  print("\n")

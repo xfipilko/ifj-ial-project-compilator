@@ -1,0 +1,18 @@
+// kod: 0
+// spec: 5.1 FUNEXP
+// popis: volania vnorene do argumentov
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+def add(a: Int, b: Int): Int = a + b
+
+@main def run(): Unit =
+  val r = sq(sq(2))
+  val s = add(sq(2), sq(3))
+  val t = add(add(1, 2), add(3, 4))
+  print(r)
+  print(" ")
+  print(s)
+  print(" ")
+  print(t)
+  print("\n")

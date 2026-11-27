@@ -1,0 +1,16 @@
+// kod: 0
+// spec: 5.10 PARAMLISTS
+// popis: funkcia bez zoznamu parametrov vo vyraze aj ako argument
+import ifj26.*
+
+def answer: Int = 42
+
+@main def run(): Unit =
+  val x = answer
+  val y = answer + 1
+  print(x)
+  print(" ")
+  print(y)
+  print(" ")
+  print(answer)
+  print("\n")

@@ -1,0 +1,11 @@
+// kod: 4
+// spec: 2.3 Definicie a volanie funkcii
+// popis: pretazenie funkcie nie je podporovane
+import ifj26.*
+
+def f(a: Int): Int = a
+
+def f(a: String): String = a
+
+@main def run(): Unit =
+  print("ok")

@@ -1,0 +1,15 @@
+// kod: 0
+// spec: 2.4 if
+// popis: if vnoreny vo vetve else
+import ifj26.*
+
+@main def run(): Unit =
+  val n = 15
+  if n < 10 then
+    print("small")
+  else
+    if n < 20 then
+      print("medium")
+    else
+      print("large")
+  print("\n")

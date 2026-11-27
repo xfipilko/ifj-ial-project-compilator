@@ -1,0 +1,11 @@
+// kod: 0
+// beh: 40
+// spec: 4 Vestavane funkcie, 6 Prehlad kodov (beh. chyba 40)
+// popis: subStr: start < 0
+import ifj26.*
+
+@main def run(): Unit =
+  print("before\n")
+  val s = -1
+  val r = subStr("abc", s, 2)
+  print(r)

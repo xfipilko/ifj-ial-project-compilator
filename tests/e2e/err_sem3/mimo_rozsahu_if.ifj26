@@ -1,0 +1,11 @@
+// kod: 3
+// spec: 2.2 Premenne a rozsahy
+// popis: premenna z vetvy then pouzita za if
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 < 2 then
+    val t = 5
+  else
+    ()
+  print(t)

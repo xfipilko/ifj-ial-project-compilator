@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 3 Vyrazy
+// popis: nadbytocna uzatvaracia zatvorka
+import ifj26.*
+
+@main def run(): Unit =
+  print("a"))

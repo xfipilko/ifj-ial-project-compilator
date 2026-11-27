@@ -1,0 +1,8 @@
+// kod: 4
+// spec: 2.2 Premenne a rozsahy
+// popis: val a potom var rovnakeho mena
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 1
+  var a = 2

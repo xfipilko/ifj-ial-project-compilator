@@ -1,0 +1,11 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: volanie funkcie definovanej az za volajucou
+import ifj26.*
+
+@main def run(): Unit =
+  val r = later(4)
+  print(r)
+  print("\n")
+
+def later(n: Int): Int = n * n

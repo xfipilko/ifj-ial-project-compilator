@@ -1,0 +1,56 @@
+/**
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: prec_table.dot
+ * Autor: Luptak Marek xluptam00
+ * Popis: Precedencna tabulka (12x12) pre syntakticku analyzu vyrazov jazyka IFJ26.
+ */
+
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: pomoc so sablonou HTML tabulky v Graphvize a kontrola zhody policok s expr_parser.c.
+ */
+
+digraph PrecedencnaTabulka {
+    graph [pad="0.1", margin="0"];
+    node [shape=plaintext, fontname="DejaVu Sans Mono", fontsize=10];
+
+    tbl [label=<
+        <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#333333">
+            <TR>
+                <TD BGCOLOR="#E6EEF8" WIDTH="52"><B> </B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>.id</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="44"><B>u+/-!</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>* /</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>+ -</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>rel</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>eq</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>&amp;&amp;</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>||</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>(</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>)</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>i</B></TD>
+                <TD BGCOLOR="#E6EEF8" WIDTH="36"><B>$</B></TD>
+            </TR>
+
+            <!--                                                            .id            u+/-!          * /            + -            rel            eq             &&             ||             (              )              i              $            -->
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>.id</B></TD>          <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>u+/-!</B></TD>        <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>* /</B></TD>          <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>+ -</B></TD>          <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>rel</B></TD>          <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>eq</B></TD>           <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>&amp;&amp;</B></TD>   <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>||</B></TD>           <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD>  <TD>&lt;</TD>  <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>(</B></TD>            <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>=</TD>     <TD>&lt;</TD>  <TD></TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>)</B></TD>            <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>i</B></TD>            <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD>  <TD></TD>      <TD>&gt;</TD></TR>
+            <TR><TD BGCOLOR="#E6EEF8" ALIGN="LEFT"><B>$</B></TD>            <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD>&lt;</TD>  <TD></TD>      <TD>&lt;</TD>  <TD></TD></TR>
+        </TABLE>
+    >];
+}

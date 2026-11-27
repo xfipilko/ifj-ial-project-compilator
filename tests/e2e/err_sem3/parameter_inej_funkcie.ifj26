@@ -1,0 +1,9 @@
+// kod: 3
+// spec: 2.2 Premenne a rozsahy
+// popis: parameter inej funkcie
+import ifj26.*
+
+def f(a: Int): Int = a
+
+@main def run(): Unit =
+  print(a)

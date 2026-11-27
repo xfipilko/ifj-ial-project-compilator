@@ -1,0 +1,15 @@
+// kod: 0
+// spec: 1.1 Celociselny literal
+// popis: podciarkovniky medzi cislicami
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 1_000_000
+  val b = 1_0
+  val c = 12_34_56
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")

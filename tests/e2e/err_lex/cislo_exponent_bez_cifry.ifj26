@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: exponent bez cifier
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1e

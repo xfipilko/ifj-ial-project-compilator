@@ -17,12 +17,74 @@
  * Prompt: *bez promptu
  */
 
+/**
+ * AI pomoc: Doplnanie kodu v subore
+ * Nastroj/Model: Github Copilot Inline Suggestions
+ * Prompt: *bez promptu
+ */
+
 #include "ast.h"
 #include "error.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// AI pomoc: Doplnenie deklaracii (hlaviciek) vsetkych static funkcii na zaciatok
+// suboru, rozdelenych na sekcie.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz to iste v ast.c, sekcie budu uvolnenie pamate a ladiaci vypis"
+// Pokracovanie od: AI pomoc: Rozdelenie deklaracii static funkcii na tematicke
+// sekcie (len deklaracie, nie tela funkcii) v parser.c.
+//
+
+// AI pomoc: Nadpisy sekcii pri telach funkcii zmenene na trojriadkovy banner so
+// znakmi =, zmazanie starych
+// oddelovacov v strede suboru.
+// Nastroj/Model: Claude Sonnet 5.5 - Claude Code
+// Prompt: "teraz sprav to iste pre ast"
+// Pokracovanie od: AI pomoc: Zmena nadpisov sekcii pri telach funkcii na
+// trojriadkovy banner so znakmi = v parser.c
+//
+
+//
+//
+//
+//
+
+// =============================================================================
+// PREHLAD STATICKYCH FUNKCII
+// =============================================================================
+
+// ---------- Uvolnenie pamate ----------
+
+static void free_expr(AstExpr *expr);
+static void free_expr_list(AstExpr *expr);
+static void free_stmt(AstStmt *stmt);
+static void free_stmt_list(AstStmt *stmt);
+static void free_params(AstParam *param);
+static void free_func(AstFunc *func);
+
+// ---------- Ladiaci vypis ----------
+
+static void print_indent(int depth);
+static const char *type_to_string(AstType type);
+static const char *op_to_string(AstOp op);
+static void print_expr(const AstExpr *expr, int depth);
+static void print_while(const AstStmt *stmt, int depth);
+static void print_if(const AstStmt *stmt, int depth);
+static void print_for(const AstStmt *stmt, int depth);
+static void print_stmt_list(const AstStmt *stmt, int depth);
+static void print_param_lists(const AstFunc *func);
+
+//
+//
+//
+//
+
+// =============================================================================
+// VYTVARANIE UZLOV
+// =============================================================================
 
 /**
  * @brief Alokuje a inicializuje novy uzol vyrazu
@@ -38,6 +100,11 @@ AstExpr *ast_expr_new(AstExprKind kind, int line) {
     expr->kind = kind;
     expr->line = line;
     expr->type = AST_TYPE_NONE;
+
+    if (kind == AST_EXPR_CALL) {
+        expr->as.call.arg_list_count = 1; // bezne volanie f(a) ma jeden zoznam argumentov
+    }
+
     return expr;
 }
 
@@ -106,6 +173,20 @@ AstFunc *ast_func_new(const char *name, int line) {
 }
 
 /**
+ * @brief Alokuje a inicializuje novy blok extension
+ * @param line Cislo riadku v zdrojovom kode
+ * @return Ukazovatel na alokovany uzol AstExtension
+ */
+AstExtension *ast_extension_new(int line) {
+    AstExtension *ext = calloc(1, sizeof(AstExtension));
+    if (ext == NULL) {
+        error_exit(ERR_INTERNAL, "Memory allocation failed");
+    }
+    ext->line = line;
+    return ext;
+}
+
+/**
  * @brief Alokuje a inicializuje novy uzol parametra
  * @param name Nazov parametra
  * @param type Datovy typ parametra
@@ -121,14 +202,14 @@ AstParam *ast_param_new(const char *name, AstType type) {
     return param;
 }
 
-// ---------- Pomocne funkcie na uvolnenie pamate ----------
+//
+//
+//
+//
 
-static void free_expr(AstExpr *expr);
-static void free_expr_list(AstExpr *expr);
-static void free_stmt(AstStmt *stmt);
-static void free_stmt_list(AstStmt *stmt);
-static void free_params(AstParam *param);
-static void free_func(AstFunc *func);
+// =============================================================================
+// UVOLNENIE PAMATE
+// =============================================================================
 
 /**
  * @brief Uvolni jeden uzol vyrazu a jeho podstromy
@@ -167,6 +248,11 @@ static void free_expr(AstExpr *expr) {
         // pristup k clenu (object.member): objekt + nazov clena
         free_expr(expr->as.member.object);
         free(expr->as.member.member_name);
+        free_expr_list(expr->as.member.args); // argumenty metody (EXTKW)
+        break;
+    case AST_EXPR_INTERP:
+        // interpolovany retazec: zoznam casti (literaly aj vyrazy)
+        free_expr_list(expr->as.interp_parts);
         break;
     case AST_EXPR_IF:
         // if ako vyraz: podmienka + obe vetvy (kazda je zoznam prikazov)
@@ -196,6 +282,12 @@ static void free_expr_list(AstExpr *expr) {
         expr = next;
     }
 }
+
+/**
+ * @brief Uvolni jeden vyraz vratane celeho podstromu, volaju ho aj ine moduly (napr. expr_parser pri chybe)
+ * @param expr Koren vyrazu na uvolnenie, NULL sa ignoruje
+ */
+void ast_expr_free(AstExpr *expr) { free_expr(expr); }
 
 /**
  * @brief Uvolni jeden uzol prikazu a jeho vnorene casti
@@ -305,17 +397,32 @@ void ast_program_free(AstProgram *program) {
         free_func(func);
         func = next;
     }
+
+    AstExtension *ext = program->extensions;
+    while (ext != NULL) {
+        AstExtension *next_ext = ext->next;
+        free_params(ext->receiver); // prijemca je jeden AstParam
+        AstFunc *method = ext->methods;
+        while (method != NULL) {
+            AstFunc *next_method = method->next;
+            free_func(method);
+            method = next_method;
+        }
+        free(ext);
+        ext = next_ext;
+    }
+
     free(program);
 }
 
-// ---------- Pomocne funkcie na ladiaci vypis ----------
+//
+//
+//
+//
 
-static void print_indent(int depth);
-static const char *type_to_string(AstType type);
-static const char *op_to_string(AstOp op);
-static void print_expr(const AstExpr *expr, int depth);
-static void print_stmt_list(const AstStmt *stmt, int depth);
-static void print_param_lists(const AstFunc *func);
+// =============================================================================
+// LADIACI VYPIS
+// =============================================================================
 
 /**
  * @brief Vypise medzery na odsadenie stromu
@@ -438,6 +545,15 @@ static void print_expr(const AstExpr *expr, int depth) {
         fprintf(stderr, "Member %s (line %d)\n",
                 expr->as.member.member_name ? expr->as.member.member_name : "", expr->line);
         print_expr(expr->as.member.object, depth + 1);
+        for (const AstExpr *arg = expr->as.member.args; arg != NULL; arg = arg->next) {
+            print_expr(arg, depth + 1);
+        }
+        break;
+    case AST_EXPR_INTERP:
+        fprintf(stderr, "Interp (line %d)\n", expr->line);
+        for (const AstExpr *part = expr->as.interp_parts; part != NULL; part = part->next) {
+            print_expr(part, depth + 1);
+        }
         break;
     case AST_EXPR_BOOL:
         fprintf(stderr, "Bool %s (line %d)\n", expr->as.bool_val ? "true" : "false", expr->line);
@@ -454,9 +570,6 @@ static void print_expr(const AstExpr *expr, int depth) {
         break;
     }
 }
-
-// ================================ PRINT STMT LIST ================================
-// =================================================================================
 
 /**
  * @brief Vypise prikaz while
@@ -593,9 +706,6 @@ static void print_stmt_list(const AstStmt *stmt, int depth) {
     }
 }
 
-// =================================================================================
-// ================================ PRINT STMT LIST ================================
-
 /**
  * @brief Vypise zoznamy parametrov funkcie, kazdy zoznam v zatvorkach, aj prazdny
  * @param func Funkcia, ktorej zoznamy sa vypisu
@@ -642,5 +752,17 @@ void ast_print(const AstProgram *program) {
         print_param_lists(func);
         fprintf(stderr, " returns: %s\n", type_to_string(func->ret_type));
         print_stmt_list(func->body, 2);
+    }
+    for (const AstExtension *ext = program->extensions; ext != NULL; ext = ext->next) {
+        print_indent(1);
+        fprintf(stderr, "Extension (%s: %s) (line %d)\n", ext->receiver->name ? ext->receiver->name : "",
+                type_to_string(ext->receiver->type), ext->line);
+        for (const AstFunc *method = ext->methods; method != NULL; method = method->next) {
+            print_indent(2);
+            fprintf(stderr, "Method %s (line %d) params: ", method->name ? method->name : "", method->line);
+            print_param_lists(method);
+            fprintf(stderr, " returns: %s\n", type_to_string(method->ret_type));
+            print_stmt_list(method->body, 3);
+        }
     }
 }

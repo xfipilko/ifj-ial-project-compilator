@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 5 kombinacia rozsireni FUNEXP + CONTROL
+// popis: volania v if vyraze a v rozsahu cyklu for
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+
+@main def run(): Unit =
+  val v = if sq(2) > 3 then sq(2) else 0
+  print(v)
+  print(" ")
+  for i <- 1 to sq(2) do
+    print(i)
+  print("\n")

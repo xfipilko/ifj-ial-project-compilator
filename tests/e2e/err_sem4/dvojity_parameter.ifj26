@@ -1,0 +1,9 @@
+// kod: 4
+// spec: 2.3 Definicie a volanie funkcii
+// popis: dva parametre s rovnakym menom
+import ifj26.*
+
+def f(a: Int, a: Int): Int = a
+
+@main def run(): Unit =
+  print("ok")

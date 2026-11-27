@@ -1,0 +1,9 @@
+// kod: 5
+// spec: 2.3 Definicie a volanie funkcii
+// popis: rekurzivne volanie funkcie s nespravnym poctom argumentov
+import ifj26.*
+
+def f(n: Int): Int = f()
+
+@main def run(): Unit =
+  print("ok")

@@ -11,6 +11,15 @@
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * AI bolo vyuzite pri hladani a oprave chyb v generovani kodu pre rozsirenia
+ * a pri doplneni a uprave Doxygen komentarov (@brief, @param, @return).
+ * Navrh riesenia, implementacia a testovanie boli vykonane samostatne.
+ * Model: Claude Opus 5.5 - Claude Code
+ * Pouzity prompt: "Skontroluj generovanie kodu pre rozsirenia a najdi chyby, ktore sposobuju
+ * zly vystup v interpreteri." a "Skontroluj Doxygen komentare a dopln chybajuce @param."
+ */
+
 static unsigned long label_counter = 0;       // pocita pocet if/while v celom programe
 static bool current_function_is_unit = false; // true ak je aktualna funkcia typu unit, false inak
 static unsigned long for_id_counter = 0;      // unikatne ID pre kazdy for cyklus v ramci funkcie

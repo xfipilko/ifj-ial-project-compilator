@@ -15,3 +15,7 @@
 **[6]** BERNSTEIN, Daniel J. djb2. In: YIGIT, Ozan. *Hash Functions* [online]. York University [cit. 2026-11-27]. Dostupné z: <http://www.cse.yorku.ca/~oz/hash.html> *(Hašovacia funkcia použitá v `hashtable.c`.)*
 
 **[7]** *Understanding this hash function* [online]. Reddit, r/C_Programming [cit. 2026-11-27]. Dostupné z: <https://www.reddit.com/r/C_Programming/comments/2syijd/understanding_this_hash_function/> *(Vysvetlenie princípu hašovacej funkcie djb2.)*
+
+## Využitie nástrojov AI
+
+Pri vývoji a úprave dokumentácie boli využité **AI** nástroje. Presný rozsah pomoci a použité prompty sú uvedené priamo v komentároch jednotlivých zdrojových súborov.

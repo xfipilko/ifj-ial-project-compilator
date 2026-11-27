@@ -6,6 +6,22 @@
  *        ++CONTROL, ++VALMEM, ++PARAMLISTS, ++EXTKW (++INTERPOLATEDS rozklada uz scanner)
  */
 
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: debugging, kontrola okrajovych pripadov a konzultacia drobnych uprav (rozne prompty).
+ *
+ * - Nastroj/model: Gemini 4 Hydrogen
+ *   Ucel: Konzultacia ohladom implementacie precedencnej tabulky a spracovani vyrazov.
+ *   Priklad promptu: Implementoval som precedencnu tabulku na riadkoch 73-86, skontroluj moju implementaciu a
+ *   navrhni pripadne zmeny.
+ */
+
 #include "expr_parser.h"
 #include "parser.h" // ++CONTROL: spatne volanie parse_if_expr pre if-vyrazy
 #include <stdbool.h>
@@ -139,7 +155,7 @@ static bool is_expr_end(TokenType type) {
     }
 }
 //==================================================
-// Implementacia precedencnej syntaktickej analyzy vyrazu
+// Mapovanie jednotlivych typov tokenov na PSA symboly
 //==================================================
 
 /**
@@ -255,7 +271,7 @@ typedef struct {
     PsaSymbol symbol; /* platne pre STACK_TERM */
     AstOp op;         /* platne pre operatory (unarne aj binarne) */
     int line;         /* cislo riadku tokenu */
-    AstExpr *expr;    /* platne pre STACK_NONTERM (a docasne pre PSA_ID) */
+    AstExpr *expr;    /* platne pre STACK_NONTERM (a docasne pre PSA_ID a PSA_MEMBER) */
 } PsaItem;
 
 typedef struct {
@@ -289,7 +305,7 @@ static void stack_free_with_ast(PsaStack *stack) {
     stack_free(stack);
 }
 
-// Inicializuje zasobnik s prazdnou polozkou
+// Inicializuje prazdny zasobnik s pociatocnou kapacitou
 static void stack_init(PsaStack *stack) {
     stack->items = malloc(PSA_STACK_INIT_CAP * sizeof(PsaItem));
     if (stack->items == NULL) {
@@ -543,7 +559,7 @@ static AstExpr *parse_function_call(Token *current_token, PsaStack *stack) {
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
 // ++FUNEXP, ++CONTROL, ++VALMEM, ++EXTKW, ++PARAMLISTS:
-// Touto funkciou nemusi hlavny loop riesit rozdiel medzi 55, foo(5,5), if..., x.plus(5) ani '('
+// Touto funkciou nemusi hlavny cyklus riesit rozdiel medzi 55, foo(5,5), if..., x.plus(5) ani '('
 static PsaItem read_shift_item(Token *current_token, PsaSymbol input_sym, PsaStack *stack) {
 
     // Pripravi cistu polozku typu STACK_TERM pre dany PSA symbol a riadok
@@ -687,7 +703,7 @@ static void reduce_handle(PsaStack *stack) {
 }
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// Implementacia precedencnej syntaktickej analyzy vyrazu (Hlavny PSA loop)
+// Implementacia precedencnej syntaktickej analyzy vyrazu (hlavny cyklus PSA)
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 AstExpr *parse_expression(Token *current_token) {
 
@@ -738,7 +754,7 @@ AstExpr *parse_expression(Token *current_token) {
         PrecRelation rel = prec_table[top_term][input_sym];
 
         if (rel == PREC_ERR) {
-            // Zakazana kombinacia v tabulke (napr. prazdny vyraz, "a < b < c", "a b") -> chyba 2
+            // Zakazana kombinacia v tabulke (napr. prazdny vyraz, "a < b < c", "1 + * 2") -> chyba 2
             stack_free_with_ast(&stack);
             error_exit(ERR_SYNTAX, "Invalid or empty expression");
 

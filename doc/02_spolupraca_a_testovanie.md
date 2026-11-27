@@ -4,7 +4,13 @@
 
 ## Spolupráca a code review
 
-Kod sme verzovali na GitHube, kde sme sa snazili aby kazda mala uloha svlastnu vetvu s prefixom (`feature/`, `fix/`, `doc/`).
+* Kod sme verzovali na GitHube, kde sme sa snazili aby kazda mala uloha svlastnu vetvu s prefixom (`feature/`, `fix/`, `doc/`).
+
+* Ako prve sme navrhli a zlucili rozhrania modulov (`ast.h`, `scanner.h`, `symtable.h` a dalsie v PR #1 az #4), aby mohol kazdy pracovat na svojej casti nezavisle.
+
+* Zmeny do main isli vzdy cer PR metodou *squash and merge*, takze v `main ostal za kazdym PR jeden commit pre lepsiu prehladnost.
+
+* Dohodli sme sa, ze kazdy PR pred zlucenim skontroluje a schvalia aspon dvaja dalsi sclenovia timu. Zaroven sme mali po celu dobu projektu zapnutu ochranu vetvy `main` na GitHube.
 
 TODO
 

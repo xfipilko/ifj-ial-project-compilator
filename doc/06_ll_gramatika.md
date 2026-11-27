@@ -149,9 +149,9 @@ Množiny sú zostrojené podľa algoritmov z prednášok:
 Pre neterminál `<expr>` platí:
 
 * $\text{Empty}(\langle\text{expr}\rangle) = \emptyset$
-* $\text{First}(\langle\text{expr}\rangle) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+} \}$
+* $\text{First}(\langle\text{expr}\rangle) = \{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+} \}$
 
-Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať operátorom**. Na začiatku riadku príkazu (`<stmt_line>`, `<simple_stmt>`) sú preto unárne operátory `-` a `+` zakázané a samostatný výraz na začiatku riadku môže začínať len tokenmi $\{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$.
+Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať operátorom**. Na začiatku riadku príkazu (`<stmt_line>`, `<simple_stmt>`) sú preto unárne operátory `-` a `+` zakázané a samostatný výraz na začiatku riadku môže začínať len tokenmi $\{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$.
 
 \blandscape
 
@@ -160,17 +160,17 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 | Neterminál $A$ | $\text{Empty}(A)$ | $\text{First}(A)$ | $\text{Follow}(A)$ |
 | :------------ | :--------: | :------------------------------ | :--------------------------------------------------------- |
 | `<program>` | $\emptyset$ | $\{ \text{import} \}$ | $\{ \$ \}$ |
-| `<prolog>` | $\emptyset$ | $\{ \text{import} \}$ | $\{ \text{@main},\allowbreak \text{def}, \$ \}$ |
+| `<prolog>` | $\emptyset$ | $\{ \text{import} \}$ | $\{ \text{@main},\allowbreak \text{def},\allowbreak \$ \}$ |
 | `<top_list>` | $\{\varepsilon\}$ | $\{ \text{@main},\allowbreak \text{def} \}$ | $\{ \$ \}$ |
-| `<def>` | $\emptyset$ | $\{ \text{@main},\allowbreak \text{def} \}$ | $\{ \text{@main},\allowbreak \text{def}, \$ \}$ |
+| `<def>` | $\emptyset$ | $\{ \text{@main},\allowbreak \text{def} \}$ | $\{ \text{@main},\allowbreak \text{def},\allowbreak \$ \}$ |
 | `<opt_eol>` | $\{\varepsilon\}$ | $\{ \text{eol} \}$ | $\{ \text{def} \}$ |
 | `<params>` | $\{\varepsilon\}$ | $\{ \text{id} \}$ | $\{ \text{)} \}$ |
 | `<params_next>` | $\{\varepsilon\}$ | $\{ \text{,} \}$ | $\{ \text{)} \}$ |
 | `<param>` | $\emptyset$ | $\{ \text{id} \}$ | $\{ \text{,},\allowbreak \text{)} \}$ |
 | `<type>` | $\emptyset$ | $\{ \text{Int},\allowbreak \text{Double},\allowbreak \text{String},\allowbreak \text{Unit} \}$ | $\{ \text{,},\allowbreak \text{)},\allowbreak \text{=} \}$ |
 | `<ret_type>` | $\{\varepsilon\}$ | $\{ \text{:} \}$ | $\{ \text{=} \}$ |
-| `<func_body>` | $\emptyset$ | $\{ \text{eol},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+} \}$ | $\{ \text{@main},\allowbreak \text{def}, \$ \}$ |
-| `<block>` | $\emptyset$ | $\{ \text{indent} \}$ | $\{ \text{@main},\allowbreak \text{def}, \$, \text{else},\allowbreak \text{dedent},\allowbreak \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ |
+| `<func_body>` | $\emptyset$ | $\{ \text{eol},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+} \}$ | $\{ \text{@main},\allowbreak \text{def},\allowbreak \$ \}$ |
+| `<block>` | $\emptyset$ | $\{ \text{indent} \}$ | $\{ \text{@main},\allowbreak \text{def},\allowbreak \$, \text{else},\allowbreak \text{dedent},\allowbreak \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ |
 | `<stmt_lines>` | $\{\varepsilon\}$ | $\{ \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ | $\{ \text{dedent} \}$ |
 | `<stmt_line>` | $\emptyset$ | $\{ \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ | $\{ \text{dedent},\allowbreak \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ |
 | `<line_rest>` | $\emptyset$ | $\{ \text{;},\allowbreak \text{eol} \}$ | $\text{Follow}(\langle\text{stmt\_line}\rangle)$ |
@@ -186,7 +186,7 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 | :-: | :------------------------------------------ | :---------------------------------------------------- |
 | 1 | `<program> → <prolog> <top_list>` | $\{ \text{import} \}$ |
 | 2 | `<prolog> → import id . * eol` | $\{ \text{import} \}$ |
-| 3 | `<top_list> → <def> <top_list>` | $\{ \text{@main}, \text{def} \}$ |
+| 3 | `<top_list> → <def> <top_list>` | $\{ \text{@main},\allowbreak \text{def} \}$ |
 | 4 | `<top_list> → ε` | $\{ \$ \}$ |
 | 5 | `<def> → @main <opt_eol> def …` | $\{ \text{@main} \}$ |
 | 6 | `<def> → def id ( <params> ) …` | $\{ \text{def} \}$ |
@@ -204,11 +204,11 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 | 18 | `<ret_type> → : <type>` | $\{ \text{:} \}$ |
 | 19 | `<ret_type> → ε` | $\{ \text{=} \}$ |
 | 20 | `<func_body> → eol <block>` | $\{ \text{eol} \}$ |
-| 21 | `<func_body> → <expr> eol` | $\{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+} \}$ |
+| 21 | `<func_body> → <expr> eol` | $\{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+} \}$ |
 | 22 | `<block> → indent <stmt_line> <stmt_lines> dedent` | $\{ \text{indent} \}$ |
-| 23 | `<stmt_lines> → <stmt_line> <stmt_lines>` | $\{ \text{val}, \text{var}, \text{return}, \text{if}, \text{while}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$ |
+| 23 | `<stmt_lines> → <stmt_line> <stmt_lines>` | $\{ \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ |
 | 24 | `<stmt_lines> → ε` | $\{ \text{dedent} \}$ |
-| 25 | `<stmt_line> → <simple_stmt> <line_rest>` | $\{ \text{val}, \text{var}, \text{return}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$ |
+| 25 | `<stmt_line> → <simple_stmt> <line_rest>` | $\{ \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ |
 | 26 | `<stmt_line> → <if_stmt>` | $\{ \text{if} \}$ |
 | 27 | `<stmt_line> → <while_stmt>` | $\{ \text{while} \}$ |
 | 28 | `<line_rest> → ; <stmt_line>` | $\{ \text{;} \}$ |
@@ -217,11 +217,11 @@ Podľa špecifikácie (sekcia 1.2) však **logický riadok nemôže začínať o
 | 31 | `<simple_stmt> → var id <opt_type> = <expr>` | $\{ \text{var} \}$ |
 | 32 | `<simple_stmt> → return <ret_value>` | $\{ \text{return} \}$ |
 | 33 | `<simple_stmt> → id = <expr>` | $\{ \text{id} \}$ *(ak nasleduje `=`)* |
-| 34 | `<simple_stmt> → <expr>` | $\{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$ *(pri `id` ak nenasleduje `=`)* |
+| 34 | `<simple_stmt> → <expr>` | $\{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$ *(pri `id` ak nenasleduje `=`)* |
 | 35 | `<opt_type> → : <type>` | $\{ \text{:} \}$ |
 | 36 | `<opt_type> → ε` | $\{ \text{=} \}$ |
-| 37 | `<ret_value> → <expr>` | $\{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+} \}$ |
-| 38 | `<ret_value> → ε` | $\{ \text{;}, \text{eol} \}$ |
+| 37 | `<ret_value> → <expr>` | $\{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+} \}$ |
+| 38 | `<ret_value> → ε` | $\{ \text{;},\allowbreak \text{eol} \}$ |
 | 39 | `<if_stmt> → if <expr> then eol <block> else eol <block>` | $\{ \text{if} \}$ |
 | 40 | `<while_stmt> → while <expr> do eol <block>` | $\{ \text{while} \}$ |
 
@@ -264,7 +264,7 @@ Pravidlo 42 nahrádza základné pravidlo 39 (umožňuje `if` bez `else` a reťa
 Množiny $\text{Predict}$ pre nové pravidlá:
 
 * $\text{Predict}(43) = \{ \text{else} \}$
-* $\text{Predict}(44) = \text{Follow}(\langle\text{if\_stmt}\rangle) = \{ \text{dedent}, \text{val}, \text{var}, \text{return}, \text{if}, \text{while}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(} \}$
+* $\text{Predict}(44) = \text{Follow}(\langle\text{if\_stmt}\rangle) = \{ \text{dedent},\allowbreak \text{val},\allowbreak \text{var},\allowbreak \text{return},\allowbreak \text{if},\allowbreak \text{while},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(} \}$
 * $\text{Predict}(45) = \{ \text{eol} \}$, $\text{Predict}(46) = \{ \text{if} \}$
 
 ### Rozšírenie `PARAMLISTS`
@@ -281,7 +281,7 @@ Pravidlá 47 a 48 nahrádzajú pravidlá 5 a 6 zo základnej gramatiky (umožňu
 Množiny $\text{Predict}$:
 
 * $\text{Predict}(49) = \{ \text{(} \}$
-* $\text{Predict}(50) = \text{Follow}(\langle\text{param\_lists}\rangle) = \{ \text{:}, \text{=} \}$
+* $\text{Predict}(50) = \text{Follow}(\langle\text{param\_lists}\rangle) = \{ \text{:},\allowbreak \text{=} \}$
 
 ### Rozšírenie `EXTKW`
 
@@ -350,21 +350,21 @@ Kontextové slová `to`, `until` a `by` nie sú vyhradené kľúčové slová. P
 Množiny $\text{Predict}$:
 
 * $\text{Predict}(56) = \{ \text{if} \}$, $\text{Predict}(57) = \{ \text{eol} \}$
-* $\text{Predict}(58) = \text{First}(\langle\text{inline\_stmt}\rangle) = \{ \text{return}, \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!} \}$
-* $\text{Predict}(59) = \{ \text{else} \}$, $\text{Predict}(60) = \{ \text{;}, \text{eol} \}$
+* $\text{Predict}(58) = \text{First}(\langle\text{inline\_stmt}\rangle) = \{ \text{return},\allowbreak \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$
+* $\text{Predict}(59) = \{ \text{else} \}$, $\text{Predict}(60) = \{ \text{;},\allowbreak \text{eol} \}$
 * $\text{Predict}(61) = \text{First}(\langle\text{inline\_stmt}\rangle)$ (rovnako ako pri pravidle 58)
 * $\text{Predict}(62) = \{ \text{return} \}$
 * $\text{Predict}(63) = \{ \text{id} \}$ *(ak nasleduje `=`)*
-* $\text{Predict}(64) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!} \}$ *(pri `id` ak nenasleduje `=`)*
+* $\text{Predict}(64) = \{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!} \}$ *(pri `id` ak nenasleduje `=`)*
 * $\text{Predict}(65) = \text{Predict}(66) = \{ \text{for} \}$
 * $\text{Predict}(67) = \{ \text{id} \}$, $\text{Predict}(68) = \{ \text{eol} \}$, $\text{Predict}(69) = \{ \text{id} \}$
 * $\text{Predict}(70) = \{ \text{to} \}$, $\text{Predict}(71) = \{ \text{until} \}$, $\text{Predict}(72) = \{ \text{by} \}$
-* $\text{Predict}(73) = \text{Follow}(\langle\text{opt\_step}\rangle) = \{ \text{if}, \text{do}, \text{eol} \}$
+* $\text{Predict}(73) = \text{Follow}(\langle\text{opt\_step}\rangle) = \{ \text{if},\allowbreak \text{do},\allowbreak \text{eol} \}$
 * $\text{Predict}(74) = \{ \text{if} \}$, $\text{Predict}(75) = \{ \text{do} \}$
 * $\text{Predict}(76) = \{ \text{if} \}$, $\text{Predict}(77) = \{ \text{dedent} \}$
 * $\text{Predict}(78) = \{ \text{eol} \}$, $\text{Predict}(79) = \text{First}(\langle\text{inline\_stmt}\rangle)$
 * $\text{Predict}(80) = \{ \text{if} \}$, $\text{Predict}(81) = \{ \text{eol} \}$
-* $\text{Predict}(82) = \text{First}(\langle\text{expr}\rangle) = \{ \text{id}, \text{int\_lit}, \text{double\_lit}, \text{str\_lit}, \text{(}, \text{-}, \text{+}, \text{true}, \text{false}, \text{!}, \text{if} \}$
+* $\text{Predict}(82) = \text{First}(\langle\text{expr}\rangle) = \{ \text{id},\allowbreak \text{int\_lit},\allowbreak \text{double\_lit},\allowbreak \text{str\_lit},\allowbreak \text{(},\allowbreak \text{-},\allowbreak \text{+},\allowbreak \text{true},\allowbreak \text{false},\allowbreak \text{!},\allowbreak \text{if} \}$
 * $\text{Predict}(83) = \text{Follow}(\langle\text{stmt\_line}\rangle)$ (začiatky príkazov a `dedent`)
 
 Pri rozšírení `CONTROL` sa množina $\text{Predict}(38)$ rozšíri o `else`, pretože po `return` v jednoriadkovej vetve môže ešte nasledovať `else`.

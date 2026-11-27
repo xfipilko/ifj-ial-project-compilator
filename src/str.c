@@ -1,22 +1,34 @@
 /**
- * Projekt: Prekladač jazyka IFJ26
- * Súbor: str.c
- * Autor: Lupták Marek xluptam00
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: str.c
+ * Autor: Luptak Marek xluptam00
+ * Popis: Implementacia dynamickeho retazca pre bufferovanie lexemov v skeneri
  */
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
-// Deklaracie a importy
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: debugging, kontrola okrajovych pripadov a konzultacia drobnych uprav (rozne prompty).
+ */
+
 #include "str.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
+// Konstanty pre dynamicky retazec
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 #define STR_INIT_CAPACITY 8
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
 // Inicializuje dynamicky string
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 bool str_init(DynamicString *string) {
     if (string == NULL) {
         return false;
@@ -34,10 +46,10 @@ bool str_init(DynamicString *string) {
 
     return true;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
 // Uplne uvolni string aj alokovane miesto
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 void str_free(DynamicString *string) {
     if (string == NULL) {
         return;
@@ -53,10 +65,10 @@ void str_free(DynamicString *string) {
 
     return;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
 // Uvolni string ale ponecha alokaciu miesta v pamati
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 void str_clear(DynamicString *string) {
     if (string == NULL || string->data == NULL) {
         return;
@@ -65,10 +77,10 @@ void str_clear(DynamicString *string) {
     string->length = 0;
     string->data[0] = '\0';
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
 // Pridava jeden char do string, ak pretecie zdvojnasobi svoj rozmer (aj alokuje)
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 bool str_add_char(DynamicString *string, char character) {
     if (string == NULL || string->data == NULL) {
         return false;
@@ -90,14 +102,14 @@ bool str_add_char(DynamicString *string, char character) {
     string->data[string->length] = '\0';
     return true;
 }
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
 // Porovna obsah dynamickeho retazca s konstantnym retazcom pomocou strcmp zo string.h
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 int str_cmp_kw(DynamicString *string, const char *keyword) {
     if (string == NULL || string->data == NULL || keyword == NULL) {
         return -1;
     }
     return strcmp(string->data, keyword);
 }
-////////////////////////////////////////////////////////////////////////////////////////////////////
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

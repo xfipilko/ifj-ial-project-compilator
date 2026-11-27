@@ -1,7 +1,19 @@
 /**
- * Projekt: Prekladač jazyka IFJ26
- * Súbor: str.h
- * Autor: Lupták Marek xluptam00
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: str.h
+ * Autor: Luptak Marek xluptam00
+ * Popis: Rozhranie dynamickeho retazca (DynamicString) pre skener
+ */
+
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: debugging, kontrola okrajovych pripadov a konzultacia drobnych uprav (rozne prompty).
  */
 
 #pragma once
@@ -9,14 +21,21 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// Struktura dynamickeho retazca
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
 /**
- * Struct defining Dynamic string
+ * Struct Dynamic string
  */
 typedef struct {
     char *data;
     size_t length;
     size_t capacity;
 } DynamicString;
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+
+// Funkcie pre pracu s dynamickym retazcom
+//>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
 /**
  * Inicializuje dynamicky retazec na pociatocnu kapacitu.
@@ -54,3 +73,4 @@ int str_cmp_kw(DynamicString *string, const char *keyword);
  * @param string Ukazovatel na retazec.
  */
 void str_free(DynamicString *string);
+//<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

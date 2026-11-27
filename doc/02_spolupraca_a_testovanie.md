@@ -16,7 +16,8 @@
 
 Prikaz `make test` spusta script `tests/run_tests.sh`nad nad 71 testovacimi vstupmi v `tests/inputs` rozdelynimi podla ocakavenheho vysledku (`00_valid`, `01_lexical`, `02_syntax`, `03_semantic`, `04_codegen`, `05_expr`, `06_extensions`). S parametrom `--valgrind` (alebo premennou `VALGRIND=1`) prebenhnu tie iste testy cez nastroj `valgrind` pre kontrolu unikov pamate.
 
-
+* Cely prekladac vratene behu vygenerovaneho kodu overuje **end-to-end** sada v `tests/e2e` (210 testov v 24 kategoriach pre zaklad jazyka, chybove stavy aj rozsirenia) spustana skriptom `tests/run_e2e.sh`. Pri chybovych testoch kontroluje navratovy kod prekladaca z hlavicky testu, pri bezhycnych spusti vygenerovany **IFJcode26** v interprete `ic26int` a porovna vystup[ s ocakavanym suborom `.output`.
+]
 
 ## Formátovanie kódu
 

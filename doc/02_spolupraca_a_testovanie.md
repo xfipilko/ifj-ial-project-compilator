@@ -12,11 +12,9 @@
 
 * Dohodli sme sa, ze kazdy PR pred zlucenim skontroluje a schvalia aspon dvaja dalsi sclenovia timu. Zaroven sme mali po celu dobu projektu zapnutu ochranu vetvy `main` na GitHube.
 
-TODO
-
 ## Testovanie
 
-TODO
+Prikaz `make test` spusta script `tests/run_tests.sh`nad testovacou sadou v `tests/inputs`. Vstupy
 
 ## Formátovanie kódu
 

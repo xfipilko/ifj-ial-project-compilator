@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 2.2 Premenne a rozsahy platnosti, 3 Vyrazy
+// popis: priradenie nie je vyraz, retazenie x = y = 1 nie je povolene
+import ifj26.*
+
+@main def run(): Unit =
+  var x = 0
+  var y = 0
+  x = y = 1

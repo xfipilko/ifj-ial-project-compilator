@@ -1,0 +1,26 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: rekurzivny faktorial
+import ifj26.*
+
+def fact(n: Int): Int =
+  if n < 2 then
+    return 1
+  else
+    val m = n - 1
+    val r = fact(m)
+    return n * r
+
+@main def run(): Unit =
+  val a = fact(0)
+  val b = fact(5)
+  val c = fact(10)
+  val d = fact(12)
+  print(a)
+  print(" ")
+  print(b)
+  print(" ")
+  print(c)
+  print(" ")
+  print(d)
+  print("\n")

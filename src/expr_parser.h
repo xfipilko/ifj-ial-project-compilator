@@ -1,7 +1,8 @@
 /**
- * Projekt: Prekladač jazyka IFJ26
- * Súbor: expr_parser.h
- * Autor: Lupták Marek xluptam00
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: expr_parser.h
+ * Autor: Luptak Marek xluptam00
+ * Popis: Rozhranie precedencneho parsera vyrazov (PSA) a stavba AST podstromov vyrazov
  */
 
 #pragma once
@@ -11,14 +12,21 @@
 #include "scanner.h"
 
 /**
- * Spracuje matematický, relačný alebo logický výraz pomocou precedenčnej analýzy
- * a vytvorí jeho syntaktický strom.
+ * @brief Spracuje vyraz pomocou precedencnej syntaktickej analyzy a vytvori jeho AST podstrom.
  *
- * @param current_token Ukazovateľ na token.
- *                      Vstup: Prvý token výrazu.
- *                      Výstup: Token, na ktorom sa výraz ukončil (napr. TOKEN_KW_THEN,
- *                              TOKEN_KW_DO, TOKEN_EOL), aby hlavný parser vedel pokračovať.
- * @return Koreň stromu výrazu (uvoľňuje sa spolu s celým stromom programu).
- *         Pri chybe sa prekladač ukončí cez error_exit, takže vrátený ukazovateľ je vždy platný.
+ * Podporovane rozsirenia:
+ * - ++FUNEXP: volania funkcii f(a, b) vramci vyrazu
+ * - ++PARAMLISTS: viacnasobne zoznamy argumentov f(a)(b) (0-zoznamove volania riesi AST_EXPR_ID v semantike)
+ * - ++VALMEM: pristup k clenom hodnot vyraz.id s najvyssou prioritou a lavou asociativitou
+ * - ++EXTKW: volania rozsirujucich metod obj.metoda(a)(b)
+ * - ++BOOLTHEN: literaly true/false, unarne ! a logicke binarne &&, ||
+ * - ++CONTROL: if-vyrazy rekurzivne cez parse_if_expr a ukoncenie na to/until/by/if ci za BLOCK_END
+ * - ++INTERPOLATEDS: interpolovane retazce s"..." rozklada uz scanner na '+' a volania toStr(...)
+ *
+ * @param current_token Ukazovatel na aktualny token.
+ *                      Vstup: prvy token vyrazu.
+ *                      Vystup: ukoncovaci token vyrazu (napr. TOKEN_KW_THEN, TOKEN_KW_DO,
+ *                              TOKEN_EOL, to/until/by, if alebo zaciatok dalsieho prikazu za BLOCK_END).
+ * @return Koren podstromu vyrazu (uvolnuje sa spolu s AST programu). Pri chybe ukonci preklad cez error_exit.
  */
 AstExpr *parse_expression(Token *current_token);

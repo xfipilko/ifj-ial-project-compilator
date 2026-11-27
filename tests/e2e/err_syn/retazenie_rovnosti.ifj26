@@ -1,0 +1,10 @@
+// kod: 2 6
+// spec: 3 Vyrazy
+// popis: retazenie == nie je povolene
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 == 1 == 1 then
+    print("a")
+  else
+    print("b")

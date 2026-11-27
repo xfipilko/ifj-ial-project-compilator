@@ -1,0 +1,16 @@
+// kod: 0
+// spec: 5.4 VALMEM, 3 Operatory
+// popis: bodkova notacia ma vyssiu prioritu ako unarne minus (-x.floor vs (-x).floor)
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 3.2
+  val a = -x.floor
+  val b = (-x).floor
+  val c = -x.toInt
+  print(a)
+  print(" ")
+  print(b)
+  print(" ")
+  print(c)
+  print("\n")

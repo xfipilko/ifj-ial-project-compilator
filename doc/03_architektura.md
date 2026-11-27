@@ -2,7 +2,15 @@
 
 # Architektúra prekladača
 
+<<<<<<< HEAD
 Prekladač jazyka IFJ26 je navrhnutý ako viacpriechodový konzolový filter. Číta zdrojový kód zo štandardného vstupu (`stdin`) a generuje cieľový medzikód IFJcode26 na štandardný výstup (`stdout`). Syntaktická analýza zostaví abstraktný syntaktický strom (AST), ktorý následne prechádza sémantická analýza a generátor kódu. Kód sa generuje až po úspešnej sémantickej kontrole celého programu, preto sa pri chybe na `stdout` nevypíše nič.
+=======
+`\begin{landscape}`{=latex}
+
+![Bloková schéma prekladača](img/architektura.pdf){ width=100% }
+
+`\end{landscape}`{=latex}
+>>>>>>> origin/main
 
 V prípade ľubovoľnej chyby počas prekladu sa vykonávanie okamžite preruší volaním funkcie `error_exit(ErrorCode)`. Tá vypíše chybové hlásenie na štandardný chybový výstup (`stderr`) a ukončí proces s príslušným návratovým kódom (1–7, 10, 99).
 

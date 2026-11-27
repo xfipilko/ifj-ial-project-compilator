@@ -1,0 +1,12 @@
+// kod: 1 2
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: dedent vo vnorenom bloku if na uroven (4 medzery), ktora nie je na zasobniku (2, 6)
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1
+  if x < 2 then
+      print("a")
+    print("b")
+  else
+    print("c")

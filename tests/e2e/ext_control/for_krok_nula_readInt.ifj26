@@ -1,0 +1,12 @@
+// kod: 0
+// beh: 40
+// spec: 5.3 CONTROL, 6 Kody chyb
+// popis: nulovy krok cyklu for nacitany cez readInt ukonci program s chybou 40
+import ifj26.*
+
+@main def run(): Unit =
+  val s = readInt()
+  print("before\n")
+  for i <- 1 to 5 by s do
+    print(i)
+  print("after\n")

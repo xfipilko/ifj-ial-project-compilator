@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: neplatna escape sekvencia \x
+import ifj26.*
+
+@main def run(): Unit =
+  print("a\x41b")

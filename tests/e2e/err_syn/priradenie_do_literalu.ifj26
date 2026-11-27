@@ -1,0 +1,8 @@
+// kod: 2
+// spec: 2.2 Premenne
+// popis: lava strana priradenia je literal
+import ifj26.*
+
+@main def run(): Unit =
+  var x = 1
+  5 = x

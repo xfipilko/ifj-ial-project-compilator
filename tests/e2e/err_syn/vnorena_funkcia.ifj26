@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 2 Struktura programu
+// popis: funkcia definovana vnutri inej funkcie
+import ifj26.*
+
+@main def run(): Unit =
+  def g(): Unit =
+    print("a")
+  g()

@@ -1,0 +1,21 @@
+// kod: 0
+// spec: 4 Vestavane funkcie readDouble
+// popis: rozne zapisy desatinnych cisel
+import ifj26.*
+
+@main def run(): Unit =
+  val a = readDouble()
+  val b = readDouble()
+  val c = readDouble()
+  val d = readDouble()
+  val e = readDouble()
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")
+  print(d)
+  print("\n")
+  print(e)
+  print("\n")

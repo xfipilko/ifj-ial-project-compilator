@@ -1,0 +1,12 @@
+// kod: 7
+// spec: 2.3 Definicie a volanie funkcii
+// popis: priradenie do parametra v cykle
+import ifj26.*
+
+def f(n: Int): Int =
+  while n < 10 do
+    n = n + 1
+  n
+
+@main def run(): Unit =
+  print("ok")

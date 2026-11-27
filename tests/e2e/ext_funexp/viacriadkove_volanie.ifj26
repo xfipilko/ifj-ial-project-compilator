@@ -1,0 +1,16 @@
+// kod: 0
+// spec: 5.1 FUNEXP, 1.2 Odsazeni a konce radku
+// popis: viacriadkove volanie funkcie s vyrazmi a koncovou ciarkou pred novym riadkom
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+def sum3(a: Int, b: Int, c: Int): Int = a + b + c
+
+@main def run(): Unit =
+  val r = sum3(
+      1 + 2,
+      sq(3),
+      3 + 4,
+    )
+  print(r)
+  print("\n")

@@ -1,0 +1,11 @@
+// kod: 0
+// beh: 57
+// spec: 3 Vyrazy, 7.4.3 DIV
+// popis: desatinne delenie premennou s hodnotou 0.0 konci chybou interpretu 57
+import ifj26.*
+
+@main def run(): Unit =
+  print("before\n")
+  val z = 0.0
+  val r = 5.0 / z
+  print(r)

@@ -1,0 +1,12 @@
+// kod: 6
+// spec: 2.3 Definicie a volanie funkcii
+// popis: telo koncice cyklom ma vysledok Unit, nie Int
+import ifj26.*
+
+def f(): Int =
+  var i = 0
+  while i < 3 do
+    i = i + 1
+
+@main def run(): Unit =
+  print("ok")

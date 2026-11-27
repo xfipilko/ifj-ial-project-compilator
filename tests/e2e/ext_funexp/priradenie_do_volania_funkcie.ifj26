@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 5.1 FUNEXP, 2.2 Prikazy
+// popis: volanie funkcie nemoze stat na lavej strane priradenia
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+
+@main def run(): Unit =
+  sq(3) = 9

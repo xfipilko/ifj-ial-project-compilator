@@ -1,0 +1,23 @@
+// kod: 0
+// spec: 4 print, 7.4.4 WRITE
+// popis: print(Double) pouziva format %a
+import ifj26.*
+
+@main def run(): Unit =
+  print(1.5)
+  print("\n")
+  print(2.0)
+  print("\n")
+  print(0.5)
+  print("\n")
+  print(100.0)
+  print("\n")
+  print(0.1)
+  print("\n")
+  print(0.0)
+  print("\n")
+  print(3.14159)
+  print("\n")
+  val n = -2.5
+  print(n)
+  print("\n")

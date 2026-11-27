@@ -1,0 +1,11 @@
+// kod: 2
+// spec: 1.2 Odsadenie, 2.4 Podmieneny prikaz, demo cvicenie slide 33
+// popis: koniec riadku medzi podmienkou a klucovym slovom then
+import ifj26.*
+
+@main def run(): Unit =
+  if 1 < 2
+    then
+    print("a")
+  else
+    print("b")

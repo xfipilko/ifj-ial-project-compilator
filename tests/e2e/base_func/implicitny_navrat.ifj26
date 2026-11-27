@@ -1,0 +1,13 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: vysledok bloku je jeho posledny vyraz
+import ifj26.*
+
+def sq(n: Int): Int =
+  val r = n * n
+  r
+
+@main def run(): Unit =
+  val a = sq(7)
+  print(a)
+  print("\n")

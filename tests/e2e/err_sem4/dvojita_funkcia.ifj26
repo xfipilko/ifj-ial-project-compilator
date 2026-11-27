@@ -1,0 +1,13 @@
+// kod: 4
+// spec: 2.3 Definicie a volanie funkcii
+// popis: dve definicie funkcie f
+import ifj26.*
+
+def f(): Unit =
+  print("a")
+
+def f(): Unit =
+  print("b")
+
+@main def run(): Unit =
+  print("ok")

@@ -24,4 +24,10 @@ Na odhalenie chyb pred finalnym odovzdanim sme vyzuli obe pokusne odovzdania (20
 
 ## Formátovanie kódu
 
+* Kod formatuje nastrojom `clang-format` podla `.clang-export` v koreni repozitara (styl LLVM, odsadenie 4 medzery, najviac 110 znakov na riadok).
+
+* Identifikatory a chybove hlasenia piseme po anglicky, komentare prevazne po slovensky a funkcie v suboroch dokumentujeme v style Doxygen (@brief, @param, @return).
+
+* Projekt prekladam s prepinacmi `-Wall -Wextra -std=c11 -pedantic` s cielom prelozit ho bez varovani.
+
 TODO

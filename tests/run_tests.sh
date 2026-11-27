@@ -1,18 +1,26 @@
 #!/bin/bash
 
-# Projekt: Prekladač jazyka IFJ26
-# Súbor: run_tests.sh
-# Autor: Lupták Marek xluptam00
+# Projekt: Prekladac jazyka IFJ26
+# Subor: run_tests.sh
+# Autor: Luptak Marek xluptam00
+# Popis: Automatizovany end-to-end testovaci skript pre prekladac ifj26 (s volitelnym valgrindom)
+#
+# Vyuzitie AI nastrojov:
+# - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+#   Ucel: predovsetkym In-line suggestions pri pisani skriptu a uprave komentarov
+#         (bez explicitnych promptov / rozne kratke prompty).
+# - Nastroj/model: Gemini 3.8 Flash
+#   Ucel: debugging bash podmienok, mapovania navratovych kodov a integracie valgrindu (rozne prompty).
 
 # Definicia farieb pre prehladnejsi vystup
+#>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 GREEN='\033[0;32m'
 RED='\033[0;31m'
-NC='\033[0m' # No Color
+NC='\033[0m' # Reset farby
+#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-# =====================================================================================================
-# Kontrola, ci je nainstalovany valgrind, ak je zadany parameter --valgrind alebo premenna VALGRIND=1
-# =====================================================================================================
-
+# Spracovanie argumentov a kontrola dostupnosti valgrindu a binarky
+#>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 USE_VALGRIND=0
 if [ "$#" -gt 1 ]; then
   echo -e "${RED}[ERROR]${NC} Prilis vela argumentov. Pouzitie: $0 [--valgrind]" >&2
@@ -28,6 +36,8 @@ elif [ "${VALGRIND:-0}" = "1" ]; then
   USE_VALGRIND=1
 fi
 
+#==================================================
+# Overenie pritomnosti valgrindu a vytvorenie docasneho logu
 VALGRIND_LOG=""
 if [ "$USE_VALGRIND" -eq 1 ]; then
   if ! command -v valgrind >/dev/null 2>&1; then
@@ -38,25 +48,26 @@ if [ "$USE_VALGRIND" -eq 1 ]; then
   trap 'rm -f "$VALGRIND_LOG"' EXIT
 fi
 
+#==================================================
+# Kontrola existencie spustitelneho prekladaca
 if [ ! -x "./ifj26" ]; then
   echo -e "${RED}[ERROR]${NC} Spustitelny subor ./ifj26 neexistuje." >&2
   exit 1
 fi
+#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-# ====================================================================================================
-# Pre kazdy testovaci subor v adresari tests/inputs, spusti kompilator ifj26 a skontroluj navratovy kod
-# ====================================================================================================
-
+# Spustenie testov z adresara tests/inputs a kontrola navratovych kodov
+#>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 PASSED=0
 TOTAL=0
 
-# Pre kazdy testovaci subor v adresari tests/inputs, spusti kompilator ifj26 a skontroluj navratovy kod
 for file in tests/inputs/*/*.ifj26; do
-  # Skontroluj, ci subor existuje, ci je regularny subor a zvys pocet testov
+  # Skontroluje, ci ide o regularny subor a zvysi celkovy pocet testov
   [ -f "$file" ] || continue
   TOTAL=$((TOTAL + 1))
 
-  # Prikaz case urci ocakavany navratovy kod podla nazvu suboru
+  #==================================================
+  # Urcenie ocakavaneho navratoveho kodu podla nazvu a kategorie suboru
   case "$file" in
   *00_valid*) EXPECTED=0 ;;
   *01_lexical/valid_*) EXPECTED=0 ;;
@@ -75,7 +86,8 @@ for file in tests/inputs/*/*.ifj26; do
   *) EXPECTED=0 ;;
   esac
 
-  # Spusti kompilator ifj26 a zachyt navratovy kod (volitelne pod valgrindom)
+  #==================================================
+  # Spustenie prekladaca ifj26 a zachytenie navratoveho kodu (volitelne pod valgrindom)
   if [ "$USE_VALGRIND" -eq 1 ]; then
     valgrind --quiet --leak-check=full --errors-for-leak-kinds=definite,indirect,possible \
       --error-exitcode=199 --log-file="$VALGRIND_LOG" ./ifj26 <"$file" >/dev/null 2>&1
@@ -85,23 +97,23 @@ for file in tests/inputs/*/*.ifj26; do
     ACTUAL=$?
   fi
 
-  # Porovna skutocny navratovy kod s ocekavanym a vypis vysledok
+  #==================================================
+  # Porovnanie skutocneho navratoveho kodu s ocakavanym a vypis vysledku
   if [ "$ACTUAL" -eq "$EXPECTED" ]; then
-    # Vypis uspesnu spravu zelenou farbou
     echo -e "${GREEN}[PASS]${NC} $file (kod $ACTUAL)"
     PASSED=$((PASSED + 1))
   else
-    # Vypise chybovu spravu cervenou farbou
     echo -e "${RED}[FAIL]${NC} $file (Ocakavany: $EXPECTED, Skutocny: $ACTUAL)"
     if [ "$USE_VALGRIND" -eq 1 ] && [ "$ACTUAL" -eq 199 ] && [ -s "$VALGRIND_LOG" ]; then
       cat "$VALGRIND_LOG" >&2
     fi
   fi
 done
+#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-# =====================================================================================================
 # Finalne zhrnutie vysledkov testov
-# =====================================================================================================
+#>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 echo "----------------------------------------"
 echo "Vysledok: $PASSED / $TOTAL testov preslo."
 [ "$PASSED" -eq "$TOTAL" ] && exit 0 || exit 1
+#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<

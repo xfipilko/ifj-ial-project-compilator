@@ -2,7 +2,7 @@
 
 # Prekladač jazyka IFJ26 {-}
 
-**Tím:** TODO
+IFJ/IAL 2026/2027, FIT VUT v Brně
 
 **Varianta:** TRP-izp
 
@@ -10,8 +10,8 @@
 | :--- | :--- | :--- | :-: |
 | **Marek Lupták** (vedúci) | **xluptam00** | **TODO** | **TODO %** |
 | Filip Bambura | xbambuf00 | TODO | TODO % |
-| Dominik Tatarko | TODO | TODO | TODO % |
-| Aleš Gruber | TODO | TODO | TODO % |
+| Dominik Tatarko | xtatard00 | TODO | TODO % |
+| Aleš Gruber | xgrubea00 | TODO | TODO % |
 
 **Implementované rozšírenia:** `FUNEXP`, `BOOLTHEN`, `CONTROL`, `VALMEM`, `INTERPOLATEDS`, `EXTKW`, `PARAMLISTS`
 

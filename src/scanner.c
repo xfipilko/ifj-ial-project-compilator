@@ -6,6 +6,24 @@
  *        ++VALMEM, ++INTERPOLATEDS, ++EXTKW, ++PARAMLISTS
  */
 
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroje/modely: Gemini 3.8 Flash, Gemini 4 Hydrogen
+ *   Ucel: debugging, kontrola okrajovych pripadov, refaktorizacia pomocnych funkcii a uprava komentarov
+ *         (rozne prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: vygenerovanie prazdnej kostry switch(state) podla mnou definovaneho enum ScannerState.
+ *   Prompt: "Podla tohto mojho enum ScannerState vygeneruj cisto prazdnu C kostru proste switch (state)
+ *            so vsetkymi stavmi case nasledovne: (len prazdne case STAV: return ERR_OK kompletne bez
+ *            implementacie logiky)."
+ */
+
 #include "scanner.h"
 #include "error.h"
 #include "str.h"
@@ -30,14 +48,14 @@ static bool has_peeked_token = false;
 // Indentovanie a dedentovanie pre bloky
 #define MAX_INDENT_LEVELS 128
 
-static int indent_stack[MAX_INDENT_LEVELS];
-static int indent_top = 0;
-static int dedent_count = 0;
-static int paren_level = 0;
-static bool indent_await = true;
-static bool need_eol = false;
-static DynamicString token_buffer;
-static bool buffer_initialized = false;
+static int indent_stack[MAX_INDENT_LEVELS]; // Zasobnik pre udrzanie hladin odsadenia
+static int indent_top = 0;                  // Index vrcholu zasobnika odsadenia
+static int dedent_count = 0;                // Pocet cakajucich dedent tokenov, ktore sa maju emitovat
+static int paren_level = 0;      // Pocet otvorenych zatvoriek '(' pre kontrolu dedentovania vnutri zatvoriek
+static bool indent_await = true; // Priznak ci sa ma kontrolovat odsadenie na zaciatku riadku
+static bool need_eol = false; // Priznak ci sa ma emitovat EOL token na konci riadku (true, dalsi token EOL)
+static DynamicString token_buffer;      // Dynamicky retazec pre bufferovanie lexemov
+static bool buffer_initialized = false; // Priznak ci bol token_buffer inicializovany
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
 // Premenne pre interpolovane retazce (++INTERPOLATEDS)
@@ -46,10 +64,10 @@ static bool buffer_initialized = false;
 #define MAX_INTERP_DEPTH 16
 
 typedef struct {
-    bool is_multiline;    // Priznak pre viacriadkovy s"""..."""
-    bool in_expr;         // Priznak ci citame vyraz vnutri ${...}
-    bool expr_has_tokens; // Priznak ci bol vo vyraze ${...} aspon jeden token
-    int saved_paren;      // Ulozena uroven zatvoriek pred vstupom do ${...}
+    bool is_multiline;     // Priznak pre viacriadkovy s"""..."""
+    bool in_expr;          // Priznak ci citame vyraz vnutri ${...}
+    bool expr_has_tokens;  // Priznak ci bol vo vyraze ${...} aspon jeden token
+    int saved_paren_level; // Ulozena uroven zatvoriek pred vstupom do ${...}
 } InterpState;
 
 static Token pending_tokens[MAX_PENDING_TOKENS];
@@ -151,11 +169,11 @@ typedef enum {
     STATE_MULTILINE_STRING,
     STATE_MULTILINE_QUOTE_1,
     STATE_MULTILINE_QUOTE_2,
-    STATE_ASSIGN,       // '=' -> '='
+    STATE_ASSIGN,       // '=' -> '=='
     STATE_EXCLAMATION,  // '!' -> '!=' alebo '!' (++BOOLTHEN)
     STATE_LESS_THAN,    // '<' -> '<=' alebo '<-' (++CONTROL)
-    STATE_GREATER_THAN, // '>' -> '='
-    STATE_SLASH,        // '/' -> '/' / '*'
+    STATE_GREATER_THAN, // '>' -> '>='
+    STATE_SLASH,        // '/' -> '//' / '/*'
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
     STATE_BLOCK_COMMENT_END,
@@ -183,7 +201,7 @@ static int scanner_fail(int err_code, const char *reason) {
 }
 
 // Pomocna funkcia na priradenie retazca z token_buffer do tokenu a nastavenie typu
-static int assign_str_token(Token *token, TokenType type) {
+static int token_set_str(Token *token, TokenType type) {
     token->type = type;
     token->value.str_val = (char *)malloc((token_buffer.length + 1) * sizeof(char));
     if (token->value.str_val == NULL) {
@@ -194,10 +212,11 @@ static int assign_str_token(Token *token, TokenType type) {
 }
 
 // Pomocna funkcia na priradenie double hodnoty z token_buffer do tokenu a nastavenie typu
-static int assign_double_token(Token *token) {
+static int token_set_double(Token *token) {
     errno = 0;
     double value = strtod(token_buffer.data, NULL);
-    // Vyuziva kniznice math.h a errno.h na kontrolu preteceni a podteceni pri prevode stringu na double
+
+    // Vyuziva kniznice math.h a errno.h na kontrolu preteceni pri prevode stringu na double
     if (errno == ERANGE && (value == HUGE_VAL || value == -HUGE_VAL)) {
         return scanner_fail(ERR_LEX, "double_overflow");
     }
@@ -231,7 +250,7 @@ static int finish_double_with_suffix(Token *token) {
         return scanner_fail(ERR_LEX, "double_bad_suffix");
     }
     ungetc(next, source_file);
-    return assign_double_token(token);
+    return token_set_double(token);
 }
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
@@ -299,7 +318,7 @@ static TokenType get_keyword_type(DynamicString *str) {
 // Pomocne funkcie pre interpolovane retazce (++INTERPOLATEDS)
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 
-// Vlozi jednoduchy token (napr. +, (, )) do frontu cakajucich tokenov
+// Vlozi jednoduchy token do fronty cakajucich tokenov
 static int enqueue_simple_token(TokenType type) {
     // Kontrola kapacity frontu
     if (pending_count >= MAX_PENDING_TOKENS) {
@@ -358,7 +377,7 @@ static int scan_interp_segment(void) {
     while (1) {
         int ch = fgetc(source_file);
 
-        // Neocekavany koniec suboru vnutri neukonceneho retazca je lexikalna chyba
+        // Neocakavany koniec suboru vnutri neukonceneho retazca je lexikalna chyba
         if (ch == EOF) {
             return scanner_fail(ERR_LEX, "interp_unclosed_eof");
         }
@@ -455,7 +474,7 @@ static int scan_interp_segment(void) {
         if (ch == '$') {
             int next = fgetc(source_file);
 
-            // Dvojica $$ vlozi jeden doslovny znak '$' do retazca
+            // Dvojica $$ vlozi jeden znak '$' do retazca
             if (next == '$') {
                 APPEND_CHAR('$');
                 continue;
@@ -477,7 +496,7 @@ static int scan_interp_segment(void) {
                 }
                 interp_stack[interp_top].in_expr = true;
                 interp_stack[interp_top].expr_has_tokens = false;
-                interp_stack[interp_top].saved_paren = paren_level;
+                interp_stack[interp_top].saved_paren_level = paren_level;
                 return ERR_OK;
             }
             // 2. Interpolovana premenna $id (musi zacinat pismenom alebo podtrzitkom)
@@ -528,7 +547,7 @@ static int scan_interp_segment(void) {
 }
 //<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
-// Funkcia na ziskanie dalsieho tokenu zo zdrojoveho suboru
+// Funkcia na ziskanie dalsieho tokenu zo zdrojoveho suboru (HLAVNY DKA STAVOVY AUTOMAT SKENERA)
 //>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 int scanner_get_next_token(Token *token) {
     // Kontrola vstupnych parametrov
@@ -563,7 +582,6 @@ int scanner_get_next_token(Token *token) {
         token->type = TOKEN_BLOCK_END;
         token->line = current_line;
         token->value.str_val = NULL;
-        // Prida priznak newline_before pre EOL tokeny, aby parser vedel, ze pred nim bol EOL
         token->newline_before = false;
         dedent_count--;
         return ERR_OK;
@@ -577,15 +595,17 @@ int scanner_get_next_token(Token *token) {
         buffer_initialized = true;
     }
 
-    // Vycisti buffer a inicializuje token na prvy riadok
+    // Vycisti buffer
     str_clear(&token_buffer);
     token->value.str_val = NULL;
-    // Prida priznak pre /n
+
+    // Zmeni priznak pre \n na false
     token->newline_before = false;
 
     //==================================================
-    // Skenerovy stavovy automat
+    // Skenerovy stavovy automat DKA
     //==================================================
+    // Prazdna kostra case vetiev vygenerovana cez Gemini 3.8 Flash (vid hlavicka suboru), logika dopisana
 
     ScannerState state = (indent_await && paren_level == 0 && interp_top < 0) ? STATE_INDENT : STATE_START;
     bool in_indent = (state == STATE_INDENT);
@@ -594,7 +614,7 @@ int scanner_get_next_token(Token *token) {
     int comment_level = 0;      // Pocitadlo pre vnorenie blokovych komentarov
     int spaces = 0;             // Pocitadlo medzier na zaciatku riadku pre indentovanie
     bool has_tab = false;       // Flag pre kontrolu tabulatorov na zaciatku riadku
-    bool spaces_locked = false; // Pocitadlo uzamknutych medzier na zaciatku riadku (po zisteni tabulatoru)
+    bool spaces_locked = false; // Priznak uzamknutych medzier na po blokovych komentaroch
 
     token->line = current_line;
 
@@ -624,7 +644,7 @@ int scanner_get_next_token(Token *token) {
             if (lexeme == '\r') {
                 break;
             }
-            // Pri konci riadku vynuluje spaces a spaces_locked a inkrementuje current_line
+            // Pri konci riadku vynuluje spaces a spaces_locked a has_tab + inkrementuje current_line
             if (lexeme == '\n') {
                 current_line++;
                 spaces = 0;
@@ -715,7 +735,7 @@ int scanner_get_next_token(Token *token) {
             //==================================================
 
             //==================================================
-            // 1. Preskakovanie medzier a CR
+            // 1. Preskakovanie medzier a CR a \t
             if (lexeme == ' ' || lexeme == '\r' || lexeme == '\t') {
                 continue;
             }
@@ -727,6 +747,7 @@ int scanner_get_next_token(Token *token) {
                 spaces = 0;
                 has_tab = false;
                 spaces_locked = false;
+
                 // ++INTERPOLATEDS: Vnutri ${...}: v s"..." je LF chyba, v s"""...""" je biely znak
                 if (interp_top >= 0) {
                     if (!interp_stack[interp_top].is_multiline) {
@@ -784,7 +805,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            // 3. Jednoznakove operatory a interpunkcia (+ - * ( ) : , ; .)
+            // 3. Jednoznakove operatory a interpunkcia (+ - * ( ) : , ; )
             if (lexeme == '+') {
                 token->type = TOKEN_PLUS;
                 return ERR_OK;
@@ -825,7 +846,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             //==================================================
-            // 4. Prechody do stavov zlozenych operatorov (!=, ==, <=, >=)
+            // 4. Prechody do stavov zlozenych operatorov (!=, ==, <=, >=, ! ++BOOLTHEN, <- ++CONTROL, /)
             if (lexeme == '=') {
                 state = STATE_ASSIGN;
                 break;
@@ -909,7 +930,7 @@ int scanner_get_next_token(Token *token) {
                     }
                 }
                 // Obnovi uroven zatvoriek a uzavrie volanie toStr((vyraz)) +
-                paren_level = interp_stack[interp_top].saved_paren;
+                paren_level = interp_stack[interp_top].saved_paren_level;
                 if (enqueue_simple_token(TOKEN_RPAREN) != ERR_OK ||
                     enqueue_simple_token(TOKEN_RPAREN) != ERR_OK ||
                     enqueue_simple_token(TOKEN_PLUS) != ERR_OK) {
@@ -983,7 +1004,7 @@ int scanner_get_next_token(Token *token) {
                 interp_stack[interp_top].is_multiline = is_multi;
                 interp_stack[interp_top].in_expr = false;
                 interp_stack[interp_top].expr_has_tokens = false;
-                interp_stack[interp_top].saved_paren = paren_level;
+                interp_stack[interp_top].saved_paren_level = paren_level;
 
                 // Obali cely rozlozeny retazec do '(' ... ')' a nacita prvy usek
                 if (enqueue_simple_token(TOKEN_LPAREN) != ERR_OK) {
@@ -1004,7 +1025,7 @@ int scanner_get_next_token(Token *token) {
             }
 
             // Ak nie je klucove slovo, ide o identifikator
-            return assign_str_token(token, TOKEN_IDENTIFIER);
+            return token_set_str(token, TOKEN_IDENTIFIER);
 
         //==================================================
         case STATE_AT: {
@@ -1075,7 +1096,8 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
 
-            // Cokolvek ine znamena koniec (maximal munch: pismeno za cislom sa vrati pre dalsi token)
+            // Cokolvek ine znamena koniec (maximal munch (zravy DKA): pismeno za cislom sa vrati pre dalsi
+            // token)
             ungetc(lexeme, source_file);
             token->type = TOKEN_INT_LIT;
             // Opravena syntax, prevod string to long
@@ -1122,7 +1144,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34)
             ungetc(lexeme, source_file);
-            return assign_double_token(token);
+            return token_set_double(token);
 
         //==================================================
         case STATE_DOUBLE_FRAC_UNDERSCORE:
@@ -1138,7 +1160,7 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_DOUBLE_EXP:
             //==================================================
-            //+/- oznacuju *10^x a *10^-x, musia nasledovat cislice (12.34e+ alebo 12.34e-)
+            // +/- oznacuju *10^x a *10^-x, musia nasledovat cislice (12.34e+ alebo 12.34e-)
             if (lexeme == '+' || lexeme == '-') {
                 APPEND_CHAR(lexeme);
                 state = STATE_DOUBLE_EXP_SIGN;
@@ -1155,7 +1177,7 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_DOUBLE_EXP_SIGN:
             //==================================================
-            //+/- musi nasledovat cislica, inak je to lexikalna chyba (12.34e+ alebo 12.34e-)
+            // +/- musi nasledovat cislica, inak je to lexikalna chyba (12.34e+ alebo 12.34e-)
             if (isdigit(lexeme)) {
                 APPEND_CHAR(lexeme);
                 state = STATE_DOUBLE_EXP_DIGITS;
@@ -1186,7 +1208,7 @@ int scanner_get_next_token(Token *token) {
             }
             // Medzera, interpunkcia alebo EOF ukoncuje desatinne cislo (12.34e5)
             ungetc(lexeme, source_file);
-            return assign_double_token(token);
+            return token_set_double(token);
 
         //==================================================
         case STATE_DOUBLE_EXP_UNDERSCORE:
@@ -1218,7 +1240,7 @@ int scanner_get_next_token(Token *token) {
             if (lexeme == '\n' || lexeme == EOF) {
                 return scanner_fail(ERR_LEX, "str_unclosed_start");
             }
-            // "string
+            // prvy bezny znak retazca
             APPEND_CHAR(lexeme);
             state = STATE_STRING_BODY;
             break;
@@ -1232,14 +1254,14 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
             ungetc(lexeme, source_file);
-            return assign_str_token(token, TOKEN_STRING_LIT);
+            return token_set_str(token, TOKEN_STRING_LIT);
 
         //==================================================
         case STATE_STRING_BODY:
             //==================================================
             if (lexeme == '"') {
                 // Ukoncenie bezneho retazca
-                return assign_str_token(token, TOKEN_STRING_LIT);
+                return token_set_str(token, TOKEN_STRING_LIT);
             }
             if (lexeme == '\\') {
                 state = STATE_STRING_ESCAPE;
@@ -1313,7 +1335,7 @@ int scanner_get_next_token(Token *token) {
         case STATE_MULTILINE_QUOTE_2:
             //==================================================
             if (lexeme == '"') { // Tretia koncova uvodzovka
-                return assign_str_token(token, TOKEN_STRING_LIT);
+                return token_set_str(token, TOKEN_STRING_LIT);
             }
             // dve uvodzovky vnutri textu
             APPEND_CHAR('"');
@@ -1344,7 +1366,7 @@ int scanner_get_next_token(Token *token) {
                 token->type = TOKEN_NEQ;
                 return ERR_OK;
             }
-            // ++BOOLTHEN: '!' bez '=' nie je lexikalna chyba, ale unarny operator NOT
+            // ++BOOLTHEN: '!' bez '=' uz nie je lexikalna chyba, ale unarny operator NOT
             ungetc(lexeme, source_file);
             token->type = TOKEN_NOT;
             return ERR_OK;
@@ -1420,7 +1442,7 @@ int scanner_get_next_token(Token *token) {
         //==================================================
         case STATE_BLOCK_COMMENT:
             //==================================================
-            // Ukoncenie bez vynorenia alebo dlasi riadok
+            // Ukoncenie bez vynorenia alebo dalsi riadok
             if (lexeme == EOF) {
                 return scanner_fail(ERR_LEX, "blk_comment_eof");
             }
@@ -1487,7 +1509,7 @@ int scanner_get_next_token(Token *token) {
                 break;
             }
 
-            // Ak lexema je LF, tak sa inkrementuje current_line a caka sa na dalsi znak
+            // Ak lexema je LF, vrati lexemu a meni stav na zaciatocne
             if (lexeme == '\n') {
                 ungetc(lexeme, source_file);
                 state = in_indent ? STATE_INDENT : STATE_START;
@@ -1516,7 +1538,7 @@ int scanner_get_next_token(Token *token) {
                 }
                 ungetc(next_lexeme, source_file);
             }
-            // Za blokovym komentarom nesmu byt na tom istom riadku ziadne dalsie tokeny
+            // Za viacriadkovym blokovym komentarom nesmu byt na tom istom riadku ziadne dalsie tokeny
             return scanner_fail(ERR_LEX, "token_after_blk_cmt");
 
         //==================================================
@@ -1559,7 +1581,7 @@ int scanner_peek_token(Token *token) {
         has_peeked_token = true;
     }
 
-    // Ak uz nieje prazdny tak ho skopiruje do 'token'
+    // Kopirovanie do 'token'
     *token = peeked_token;
 
     if ((peeked_token.type == TOKEN_IDENTIFIER || peeked_token.type == TOKEN_STRING_LIT) &&

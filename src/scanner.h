@@ -7,6 +7,17 @@
  *        ++EXTKW, ++PARAMLISTS
  */
 
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+ *
+ * - Nastroj/model: Gemini 3.8 Flash
+ *   Ucel: debugging, kontrola okrajovych pripadov a konzultacia drobnych uprav (rozne prompty).
+ */
+
 #pragma once
 
 #include <stdbool.h>

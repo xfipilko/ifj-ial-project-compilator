@@ -3,7 +3,7 @@
  * Subor: hashtable.c
  * Autor: Dominik Tatarko xtatard00
  * Popis: Implementacia hasovacej tabulky s otvorenym adresovanim.
-*/
+ */
 
 #include "hashtable.h"
 #include <stdbool.h>
@@ -22,24 +22,24 @@ static const size_t prime_sizes[] = {101, 211, 433, 887, 1753, 3511, 7057, 14081
  * @param str pointer na stringovy kluc
  * @param table_size velkost hash tabulky
  * @return vrati index v hash tabulke, kam sa ma item vlozit
-*/
+ */
 static int hash_function(const unsigned char *str, size_t table_size);
 
 /**
  * @brief rehashuje hash tabulku na vacsiu velkost
- * @param table pointer na hash tabulku  
-*/
+ * @param table pointer na hash tabulku
+ */
 static void HT_Rehash(Hash_Table *table);
 
 /**
  * @brief vymaze item z hash tabulky na danom index
  * @param table pointer na hash tabulku
- * @param index index itemu, ktory sa ma vymazat 
-*/
+ * @param index index itemu, ktory sa ma vymazat
+ */
 static void HT_DeleteAt(Hash_Table *table, size_t index);
 
 /**
- * @brief Stavy itemov v hash tabulke 
+ * @brief Stavy itemov v hash tabulke
  */
 typedef enum Item_State { EMPTY, TAKEN, DELETED } Item_State;
 
@@ -195,7 +195,7 @@ void HT_Dispose(Hash_Table *table) {
         return;
     }
 
-    //prejde cez vsetky itemy a uvolni ich pamat
+    // prejde cez vsetky itemy a uvolni ich pamat
     for (size_t i = 0; i < table->numOfPlaces; i++) {
         if (table->items[i].state == TAKEN) {
             HT_DeleteAt(table, i);
@@ -247,12 +247,13 @@ static void HT_Rehash(Hash_Table *table) {
     table->numOfPlaces = new_size;
     table->primeIndex++;
 
-    //uvolnenie starej tabulky, ale nie dat, ktore sa preniesli do novej tabulky
+    // uvolnenie starej tabulky, ale nie dat, ktore sa preniesli do novej tabulky
     free(old_items);
 }
 
 // hashovacia funkcia djb2 (Dan Bernstein)
-// hash funkciu som prevzal z https://www.reddit.com/r/C_Programming/comments/2syijd/understanding_this_hash_function/
+// hash funkciu som prevzal z
+// https://www.reddit.com/r/C_Programming/comments/2syijd/understanding_this_hash_function/
 static int hash_function(const unsigned char *str, size_t table_size) {
     unsigned long hash = 5381;
     int c;

@@ -2,7 +2,7 @@
  * Projekt: Prekladac jazyka IFJ26
  * Subor: symtable.h
  * Autor: Dominik Tatarko xtatard00
-*/
+ */
 
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
@@ -35,7 +35,6 @@ typedef struct {
 
 // Predcasna deklaracia struktury SymTable
 typedef struct SymTable SymTable;
-
 
 /* ----------- Funkcie --------------*/
 

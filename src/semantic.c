@@ -5,11 +5,21 @@
  * Popis: Semanticka analyza nad AST: registracia funkcii, kontrola prikazov, vyrazov a typov
  */
 
+/**
+ * AI pomoc: Poradca pri semantickej analyze. Zakladnu logiku (kontrola prikazov, vyrazov a typov)
+ * som pisal a odskusal sam, AI som pouzival na vysvetlenie postupu, kontrolu kodu a hladanie chyb.
+ * Vsetky rozsirenia (BOOLTHEN, CONTROL, VALMEM, PARAMLISTS, EXTKW) vznikli podla navrhu AI,
+ * ktory som upravil a otestoval. Rovnako pomohla s preusporiadanim suboru a s komentarmi.
+ * Nastroj/Model: Claude (Anthropic)
+ * Prompt: *viacero konverzacii: vysvetlenie funkcii, hladanie chyb (chyba 6 pri BOOLTHEN),
+ *         navrh rozsireni, doplnenie komentarov
+ */
+
 #include "semantic.h"
 #include "error.h"
-#include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 // ---------- Globalny stav analyzy ----------
 
@@ -17,8 +27,6 @@
 static int g_sem_err = 0;
 // navratovy typ funkcie, ktorej telo sa prave kontroluje (potrebuje ho if ako vyraz)
 static AstType g_fn_ret = AST_TYPE_NONE;
-
-
 
 /**
  * @brief Zapamata prvu chybu zistenu pri kontrole vyrazu
@@ -126,7 +134,6 @@ static AstType sem_builtin_member_type(AstType obj_type, const char *member_name
 
     return AST_TYPE_NONE;
 }
-
 
 // ---------- Pomocne funkcie nad blokmi ----------
 

@@ -3,7 +3,7 @@
  * Subor: symtable.c
  * Autor: Dominik Tatarko xtatard00
  * Popis: Sprava tabulky symbolov a vnorenej hierarchie rozsahov platnosti.
-*/
+ */
 
 #include "symtable.h"
 #include "hashtable.h"
@@ -24,7 +24,6 @@ SymTable *symtable_init(void) {
     if (table == NULL) {
         return NULL;
     }
-
 
     table->hashT = HT_Init();
     // overenie, ci sa podarilo inicializovat hash tabulku

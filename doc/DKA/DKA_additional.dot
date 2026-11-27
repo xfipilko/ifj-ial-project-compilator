@@ -1,0 +1,197 @@
+/**
+ * Projekt: Prekladac jazyka IFJ26
+ * Subor: DKA_additional.dot
+ * Autor: Luptak Marek xluptam00
+ * Popis: Diagram konecneho automatu (DKA) pre lexikalnu analyzu jazyka IFJ26.
+ */
+
+/*
+ * Vyuzitie AI nastrojov:
+ *
+ * - Nastroj/modely: GitHub Copilot Pro (rozne modely)
+ *   Ucel: predovsetkym In-line suggestions pri pisani kodu a pomoc s doplnenim/upravou komentarov
+ *         (bez explicitnych promptov / rozne kratke prompty).
+*/
+
+digraph DKA_additional {
+    // Horizontalny layout (na lezato pre 1 stranu A4) v style scanner_FA.pdf
+    // Obsahuje vetvy START -> ", START -> 0, START -> Int a START -> . podla src/scanner.c
+    rankdir=LR;
+    splines=true;
+    nodesep=0.32;
+    ranksep=0.68;
+    margin=0.16;
+    bgcolor="white";
+    fontname="Helvetica";
+
+    node [
+        shape=ellipse,
+        fontname="Helvetica",
+        fontsize=11.5,
+        style=filled,
+        color="#1E293B",
+        fontcolor="#1E293B",
+        penwidth=1.2,
+        margin="0.10,0.06"
+    ];
+    edge [
+        fontname="Helvetica",
+        fontsize=10,
+        color="#1E293B",
+        fontcolor="#1E293B",
+        arrowsize=0.80,
+        penwidth=1.1
+    ];
+
+    // =========================================================================
+    // 1. POCIATOCNY STAV
+    // =========================================================================
+    __init [shape=point, width=0.01, style=invis];
+    START [
+        label="STATE_START",
+        fillcolor="#CBD5E1",
+        fontname="Helvetica-Bold",
+        fontsize=13,
+        margin="0.28,0.16",
+        peripheries=1,
+        penwidth=1.5
+    ];
+    __init -> START [penwidth=2.8, arrowsize=1.05, minlen=1];
+
+    // =========================================================================
+    // 2. RETAZCE A VIACRIADKOVE RETAZCE (zelene)
+    // =========================================================================
+    subgraph cluster_strings {
+        style=invis;
+
+        // Koncove stavy retazcov
+        node [
+            shape=ellipse, fillcolor="#BBF7D0", fontname="Helvetica-Bold", fontsize=11.5,
+            peripheries=2, penwidth=1.7, fixedsize=false, margin="0.10,0.06"
+        ];
+        STATE_STRING_SECOND_QUOTE [label="\"\"\n(prázdny)", fontname="Helvetica-Bold", fontsize=10.5];
+        TOK_STRING                [label="String"];
+        TOK_ML_STRING             [label="Viacriadkový\nString"];
+
+        // Nekoncove medzistavy retazcov
+        node [
+            shape=ellipse, fillcolor="#BBF7D0", fontname="Helvetica", fontsize=11,
+            peripheries=1, penwidth=1.2, fixedsize=false, margin="0.09,0.05"
+        ];
+        STATE_STRING_START      [label="\"", fontname="Helvetica-Bold", fontsize=13, shape=circle, width=0.46, fixedsize=true, margin="0.01,0.01"];
+        STATE_STRING_BODY       [label="\"..."];
+        STATE_STRING_ESCAPE     [label="...\\"];
+        STATE_MULTILINE_STRING  [label="\"\"\"..."];
+        STATE_MULTILINE_QUOTE_1 [label="\"\"\"...\""];
+        STATE_MULTILINE_QUOTE_2 [label="\"\"\"...\"\""];
+
+        // Jednoriadkovy retazec
+        STATE_STRING_START  -> STATE_STRING_BODY         [label=" ≠ \", \\, '\\n', EOF"];
+        STATE_STRING_START  -> STATE_STRING_ESCAPE       [label=" \\"];
+        STATE_STRING_START  -> STATE_STRING_SECOND_QUOTE [label=" \""];
+
+        STATE_STRING_BODY   -> STATE_STRING_BODY         [label=" ≠ \", \\, '\\n', EOF"];
+        STATE_STRING_BODY   -> STATE_STRING_ESCAPE       [label=" \\"];
+        STATE_STRING_ESCAPE -> STATE_STRING_BODY         [label=" \\ ∨ \" ∨ n ∨ r ∨ t"];
+        STATE_STRING_BODY   -> TOK_STRING                [label=" \""];
+
+        // Viacriadkovy retazec """..."""
+        STATE_STRING_SECOND_QUOTE -> STATE_MULTILINE_STRING  [label=" \""];
+        STATE_MULTILINE_STRING    -> STATE_MULTILINE_STRING  [label=" ≠ \", EOF"];
+        STATE_MULTILINE_STRING    -> STATE_MULTILINE_QUOTE_1 [label=" \""];
+
+        STATE_MULTILINE_QUOTE_1   -> STATE_MULTILINE_QUOTE_2 [label=" \""];
+        STATE_MULTILINE_QUOTE_1   -> STATE_MULTILINE_STRING  [label=" ≠ \", EOF", constraint=false];
+
+        STATE_MULTILINE_QUOTE_2   -> TOK_ML_STRING           [label=" \""];
+        STATE_MULTILINE_QUOTE_2   -> STATE_MULTILINE_STRING  [label=" ≠ \", EOF", constraint=false];
+    }
+
+    // =========================================================================
+    // 3. CISELNE LITERALY A BODKA (modre + zlta bodka)
+    // =========================================================================
+    subgraph cluster_numbers {
+        style=invis;
+
+        // Bodka
+        TOK_DOT [
+            label=".", shape=circle, fillcolor="#FDE68A",
+            fontname="Helvetica-Bold", fontsize=14,
+            peripheries=2, penwidth=1.7, width=0.48, fixedsize=true, margin="0.01,0.01"
+        ];
+
+        // Koncove stavy cisel
+        node [
+            shape=ellipse, fillcolor="#BAE6FD", fontname="Helvetica-Bold", fontsize=11.5,
+            peripheries=2, penwidth=1.7, fixedsize=false, margin="0.10,0.06"
+        ];
+        TOK_ZERO                [label="0", fontsize=13, shape=circle, width=0.48, fixedsize=true, margin="0.01,0.01"];
+        STATE_INT               [label="Int"];
+        STATE_DOUBLE_FRAC       [label="Double"];
+        STATE_DOUBLE_EXP_DIGITS [label="Double\n(exp)"];
+        TOK_DOUBLE_SUFFIX       [label="Double\n(d / D)"];
+
+        // Nekoncove medzistavy cisel
+        node [
+            shape=ellipse, fillcolor="#BAE6FD", fontname="Helvetica", fontsize=11,
+            peripheries=1, penwidth=1.2, fixedsize=false, margin="0.08,0.05"
+        ];
+        STATE_INT_UNDERSCORE         [label="_", fontname="Helvetica-Bold", shape=circle, width=0.40, fixedsize=true, margin="0.01,0.01"];
+        STATE_INT_DOT                [label="Int."];
+        STATE_DOUBLE_FRAC_UNDERSCORE [label="_", fontname="Helvetica-Bold", shape=circle, width=0.40, fixedsize=true, margin="0.01,0.01"];
+        STATE_DOUBLE_EXP             [label="Exp\n(e / E)"];
+        STATE_DOUBLE_EXP_SIGN        [label="Exp\n(+ / -)"];
+        STATE_DOUBLE_EXP_UNDERSCORE  [label="_", fontname="Helvetica-Bold", shape=circle, width=0.40, fixedsize=true, margin="0.01,0.01"];
+
+        // Prechody pre 0, Int a .
+        TOK_DOT  -> STATE_DOUBLE_FRAC [label=" 0-9"];
+
+        TOK_ZERO -> STATE_INT_DOT     [label=" ."];
+        TOK_ZERO -> STATE_DOUBLE_EXP  [label=" e ∨ E"];
+
+        STATE_INT -> STATE_INT            [label=" 0-9"];
+        STATE_INT -> STATE_INT_UNDERSCORE [label=" _"];
+        STATE_INT -> STATE_INT_UNDERSCORE [label=" 0-9", dir=back];
+        STATE_INT -> STATE_INT_DOT        [label=" ."];
+        STATE_INT -> STATE_DOUBLE_EXP     [label=" e ∨ E"];
+
+        STATE_INT_DOT -> STATE_DOUBLE_FRAC [label=" 0-9"];
+
+        // Prechody pre Double
+        STATE_DOUBLE_FRAC -> STATE_DOUBLE_FRAC            [label=" 0-9"];
+        STATE_DOUBLE_FRAC -> STATE_DOUBLE_FRAC_UNDERSCORE [label=" _"];
+        STATE_DOUBLE_FRAC -> STATE_DOUBLE_FRAC_UNDERSCORE [label=" 0-9", dir=back];
+        STATE_DOUBLE_FRAC -> STATE_DOUBLE_EXP             [label=" e ∨ E"];
+        STATE_DOUBLE_FRAC -> TOK_DOUBLE_SUFFIX            [label=" d ∨ D"];
+
+        // Prechody pre Exponent a sufix d/D
+        STATE_DOUBLE_EXP      -> STATE_DOUBLE_EXP_SIGN   [label=" + ∨ -"];
+        STATE_DOUBLE_EXP      -> STATE_DOUBLE_EXP_DIGITS [label=" 0-9"];
+        STATE_DOUBLE_EXP_SIGN -> STATE_DOUBLE_EXP_DIGITS [label=" 0-9"];
+
+        STATE_DOUBLE_EXP_DIGITS -> STATE_DOUBLE_EXP_DIGITS     [label=" 0-9"];
+        STATE_DOUBLE_EXP_DIGITS -> STATE_DOUBLE_EXP_UNDERSCORE [label=" _"];
+        STATE_DOUBLE_EXP_DIGITS -> STATE_DOUBLE_EXP_UNDERSCORE [label=" 0-9", dir=back];
+        STATE_DOUBLE_EXP_DIGITS -> TOK_DOUBLE_SUFFIX           [label=" d ∨ D"];
+    }
+
+    // =========================================================================
+    // VSTUPNE HRANY ZO STATE_START
+    // =========================================================================
+    START -> STATE_STRING_START [label=" \""];
+    START -> TOK_DOT            [label=" ."];
+    START -> TOK_ZERO           [label=" 0"];
+    START -> STATE_INT          [label=" 1-9"];
+
+    // Strucne slovne poznamky k implementacii na spodnom okraji
+    labelloc="b";
+    labeljust="l";
+    label=<
+        <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="5" BGCOLOR="#F8FAFC" COLOR="#94A3B8">
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9.5" COLOR="#1E293B"><B>Poznámky (zdieľa počiatočný stav STATE_START s 1. časťou DKA):</B></FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• Bodka za celým číslom (Int.):</B> ak po bodke nenasleduje číslica (napr. prístup k členu), bodka ostane pre ďalší token a vydá sa celé číslo.</FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• Desatinné čísla (Double):</B> po sufixe d/D nesmie nasledovať písmeno, číslica ani _ , pri prevode hodnoty sa kontroluje pretečenie rozsahu.</FONT></TD></TR>
+            <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="9" COLOR="#1E293B"><B>• Viacriadkové reťazce:</B> nepodporujú escape sekvencie a priamo zachovávajú konce riadkov; interpolované reťazce rieši samostatný režim z 1. časti DKA.</FONT></TD></TR>
+        </TABLE>
+    >;
+}

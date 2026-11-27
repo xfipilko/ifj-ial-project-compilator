@@ -1,0 +1,17 @@
+// kod: 0
+// spec: 1.2 Odsadenie, konce prikazov a ciarky
+// popis: koncova ciarka pred uzatvaracou zatvorkou na novom riadku
+import ifj26.*
+
+def add(
+    a: Int,
+    b: Int,
+  ): Int = a + b
+
+@main def run(): Unit =
+  val r = add(
+      1,
+      2,
+    )
+  print(r)
+  print("\n")

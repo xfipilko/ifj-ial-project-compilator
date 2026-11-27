@@ -1,0 +1,7 @@
+// kod: 3
+// spec: 2.3 Definicie a volanie funkcii
+// popis: volanie nedefinovanej funkcie
+import ifj26.*
+
+@main def run(): Unit =
+  foo(1)

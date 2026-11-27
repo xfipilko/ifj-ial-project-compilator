@@ -1,0 +1,71 @@
+// kod: 0
+// spec: 3 Relacne operatory
+// popis: vsetkych sest relacnych operatorov nad Int
+import ifj26.*
+
+@main def run(): Unit =
+  if 3 < 5 then
+    print("1")
+  else
+    print("0")
+  if 5 < 5 then
+    print("1")
+  else
+    print("0")
+  if 7 < 5 then
+    print("1")
+  else
+    print("0")
+  if 3 <= 5 then
+    print("1")
+  else
+    print("0")
+  if 5 <= 5 then
+    print("1")
+  else
+    print("0")
+  if 7 <= 5 then
+    print("1")
+  else
+    print("0")
+  if 3 > 5 then
+    print("1")
+  else
+    print("0")
+  if 7 > 5 then
+    print("1")
+  else
+    print("0")
+  if 5 > 5 then
+    print("1")
+  else
+    print("0")
+  if 3 >= 5 then
+    print("1")
+  else
+    print("0")
+  if 5 >= 5 then
+    print("1")
+  else
+    print("0")
+  if 7 >= 5 then
+    print("1")
+  else
+    print("0")
+  if 5 == 5 then
+    print("1")
+  else
+    print("0")
+  if 3 == 5 then
+    print("1")
+  else
+    print("0")
+  if 5 != 5 then
+    print("1")
+  else
+    print("0")
+  if 3 != 5 then
+    print("1")
+  else
+    print("0")
+  print("\n")

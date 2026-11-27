@@ -1,0 +1,9 @@
+// kod: 6
+// spec: 2.3 Definicie a volanie funkcii
+// popis: priama rekurzia vyzaduje explicitny navratovy typ
+import ifj26.*
+
+def loop(n: Int) = loop(n)
+
+@main def run(): Unit =
+  print("ok")

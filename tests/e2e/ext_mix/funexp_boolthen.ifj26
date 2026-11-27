@@ -1,0 +1,15 @@
+// kod: 0
+// spec: 5 kombinacia rozsireni FUNEXP + BOOLTHEN
+// popis: volania vo vyraze s &&
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+def isPositive(n: Int): Boolean = n > 0
+
+@main def run(): Unit =
+  val x = 5
+  if isPositive(x) && sq(x) > 10 then
+    print("yes")
+  else
+    print("no")
+  print("\n")

@@ -1,0 +1,25 @@
+// kod: 0
+// spec: 3 Vyrazy
+// popis: lava asociativita - a /, rovnaka priorita * a /, unarne - pred * a /
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 100 - 30 - 20 - 10 - 5
+  val b = 144 / 12 / 3 / 2
+  val c = 24 / 3 * 2 / 4 * 5
+  val d = -12 / -3 * -2
+  val e = 64.0 / 4.0 / 2.0
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")
+  print(d)
+  print("\n")
+  print(e)
+  print("\n")
+  if 2 + 3 * 4 == 20 - 12 / 2 then
+    print("1\n")
+  else
+    print("0\n")

@@ -1,0 +1,9 @@
+// kod: 5
+// spec: 2.3 Definicie a volanie funkcii
+// popis: druhy argument ma zly typ
+import ifj26.*
+
+def f(a: Int, b: Int): Int = a
+
+@main def run(): Unit =
+  val r = f(1, "x")

@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 2.3 Definicie a volanie funkcii
+// popis: ciarka pred prvym parametrom
+import ifj26.*
+
+def f(, a: Int): Int = a
+
+@main def run(): Unit =
+  print("ok")

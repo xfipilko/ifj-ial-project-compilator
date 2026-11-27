@@ -1,0 +1,11 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii, pravidlo 4
+// popis: Int vrateny z funkcie Double sa rozsiri
+import ifj26.*
+
+def one(): Double = 1
+
+@main def run(): Unit =
+  val r = one()
+  print(r)
+  print("\n")

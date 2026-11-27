@@ -11,6 +11,15 @@
 #include <stdio.h>
 #include <string.h>
 
+/*
+ * AI bolo vyuzite pri hladani a oprave chyb v generovani kodu pre rozsirenia
+ * a pri doplneni a uprave Doxygen komentarov (@brief, @param, @return).
+ * Navrh riesenia, implementacia a testovanie boli vykonane samostatne.
+ * Model: Claude Opus 5.5 - Claude Code
+ * Pouzity prompt: "Skontroluj generovanie kodu pre rozsirenia a najdi chyby, ktore sposobuju
+ * zly vystup v interpreteri." a "Skontroluj Doxygen komentare a dopln chybajuce @param."
+ */
+
 static unsigned long label_counter = 0;       // pocita pocet if/while v celom programe
 static bool current_function_is_unit = false; // true ak je aktualna funkcia typu unit, false inak
 static unsigned long for_id_counter = 0;      // unikatne ID pre kazdy for cyklus v ramci funkcie
@@ -135,9 +144,9 @@ static bool codegen_emit_conversion(AstType from, AstType to) {
 }
 
 /**
- * @brief Nájde parametre funkcie podľa jej mena.
+ * @brief Najde parametre funkcie podla jej mena.
  * @param name Meno funkcie.
- * @return Ukazovatel na zoznam parametrov, alebo NULL ak funkcia nebola najdená.
+ * @return Ukazovatel na zoznam parametrov, alebo NULL ak funkcia nebola najdena.
  */
 static const AstParam *codegen_find_params(const char *name) {
     if (current_program == NULL) {
@@ -154,18 +163,20 @@ static const AstParam *codegen_find_params(const char *name) {
 /**
  * @brief Vygeneruje volanie funkcie s danymi argumentami.
  * @param args Zoznam argumentov.
- * @param arg_list_count Pocet zoznamov argumentov.
+ * @param arg_list_count Pocet zoznamov argumentov. ze napr foo(0,1)(2) ma 2 zoznamy argumentov.
  * @param params Zoznam parametrov funkcie.
  * @param is_builtin_to_int Priznak, ci sa jedna o builtin funkciu na konverziu na integer.
  * @return true pri uspechu, false pri chybe.
  */
 static bool codegen_emit_call_args(const AstExpr *args, int arg_list_count, const AstParam *params,
                                    bool is_builtin_to_int) {
-    if (args == NULL) {
+    if (args == NULL) { // ak funkcia nema ziadne argumenty, tak sa nic nevygeneruje a vrati sa true
         return true;
     }
-    int lists = (arg_list_count > 0) ? arg_list_count : 1;
-    const AstParam *param = params;
+    int lists = (arg_list_count > 0)
+                    ? arg_list_count
+                    : 1; // nula je ak je to bez zatvoriek a vtedy cyklus prebehne aspon raz ako poistka
+    const AstParam *param = params; // aktualny parameter, s ktorym sa paruje argument
 
     for (int list_idx = 0; list_idx < lists; list_idx++) {
         while (param != NULL && arg_list_count > 0 && param->list_index < list_idx) {
@@ -175,10 +186,13 @@ static bool codegen_emit_call_args(const AstExpr *args, int arg_list_count, cons
             if (arg_list_count > 0 && arg->list_index != list_idx) {
                 continue;
             }
-            if (!codegen_emit_expression(arg)) {
+            if (!codegen_emit_expression(arg)) { // argument sa vyhodnoti
                 return false;
             }
-            if (param != NULL && (arg_list_count == 0 || param->list_index == list_idx)) {
+            if (param != NULL &&
+                (arg_list_count == 0 ||
+                 param->list_index ==
+                     list_idx)) { // ak je parameter definovany, tak sa skontroluje ci je potrebna konverzia
                 if (!codegen_emit_conversion(arg->type, param->type)) {
                     return false;
                 }
@@ -1034,6 +1048,10 @@ static bool codegen_emit_builtins(void) {
 /**
  * @brief Vygeneruje IFJcode26 pre zoznam prikazov, ktore sa maju vykonat v poradi, a to aj rekurzivne pre
  * vnoreny blok prikazov.
+ * @param stmt Prvy prikaz zoznamu.
+ * @param isTail Priznak, ci ide o posledny prikaz tela, ktoreho hodnota zostava na zasobniku ako navratova
+ * hodnota.
+ * @param expected_type Ocakavany typ vysledku (kvoli konverzii Int na Double).
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, AstType expected_type) {
@@ -1050,6 +1068,10 @@ static bool codegen_generate_statement_list(const AstStmt *stmt, bool isTail, As
 
 /**
  * @brief Vygeneruje IFJcode26 pre jeden prikaz.
+ * @param stmt Prikaz, ktory sa ma vygenerovat.
+ * @param isTail Priznak, ci ide o posledny prikaz tela, ktoreho hodnota zostava na zasobniku ako navratova
+ * hodnota.
+ * @param expected_type Ocakavany typ vysledku (kvoli konverzii Int na Double).
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType expected_type) {
@@ -1216,7 +1238,7 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType
     }
 
     case AST_STMT_FOR: {
-        unsigned long fid = for_id_counter++;
+        unsigned long fid = for_id_counter++; // vytvara id pre kazdy for cyklus
         if (!codegen_emit_expression(stmt->as.for_stmt.start_expr)) {
             return false;
         }
@@ -1226,25 +1248,27 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType
         if (printf("POPS LF@$$for_end_%lu\n", fid) < 0) {
             return false;
         }
-        if (stmt->as.for_stmt.step_expr != NULL) {
+        if (stmt->as.for_stmt.step_expr != NULL) { // ak je definovany krok tak sa vygeneruje vyraz pre krok
             if (!codegen_emit_expression(stmt->as.for_stmt.step_expr)) {
                 return false;
             }
             if (printf("POPS LF@$$for_step_%lu\n", fid) < 0) {
                 return false;
             }
+            // ak je krok 0 tak sa skonci program s chybou
             if (printf("JUMPIFNEQ $$for_step_ok_%lu LF@$$for_step_%lu int@0\nEXIT int@40\nLABEL "
                        "$$for_step_ok_%lu\n",
                        fid, fid, fid) < 0) {
                 return false;
             }
-        } else {
+        } else { // ak krok nie je definovany tak sa nastavi na 1
             if (printf("MOVE LF@$$for_step_%lu int@1\n", fid) < 0) {
                 return false;
             }
         }
-        int saved = var_stack_top;
-        int var_id = register_local_var(stmt->as.for_stmt.var_name, AST_TYPE_INT);
+        int saved = var_stack_top; // ulozi sa stav zasobnika premennych pred generovanim for cyklu
+        int var_id = register_local_var(stmt->as.for_stmt.var_name,
+                                        AST_TYPE_INT); // zaregistruje sa lokalna premenna pre for cyklus
         if (var_id < 0) {
             return false;
         }
@@ -1291,7 +1315,8 @@ static bool codegen_generate_statement(const AstStmt *stmt, bool isTail, AstType
         if (printf("LABEL $$for_guards_%lu\n", fid) < 0) {
             return false;
         }
-        for (const AstExpr *g = stmt->as.for_stmt.guards; g != NULL; g = g->next) {
+        for (const AstExpr *g = stmt->as.for_stmt.guards; g != NULL;
+             g = g->next) { // prejde sa cez vsetky guards a ak je jeden false tak sa skoci na dalsi cyklus
             if (!codegen_emit_expression(g)) {
                 return false;
             }
@@ -1368,6 +1393,7 @@ static bool codegen_emit_locals_in_expr(const AstExpr *expr) {
 
 /**
  * @brief Vygeneruje IFJcode26 pre lokalne premenne.
+ * @param stmt Zoznam prikazov, v ktorom sa hladaju definicie premennych.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_emit_locals(const AstStmt *stmt) {
@@ -1448,16 +1474,19 @@ static bool codegen_emit_locals(const AstStmt *stmt) {
  * @brief Vygeneruje IFJcode26 pre parametre v zozname.
  * @param param Zoznam parametrov.
  * @param target_list_idx Index cieloveho zoznamu parametrov.
- * @param filter_by_list Priznak, ci sa ma filtrovat podla zoznamu.
+ * @param filter_by_list Ak je false, berie vsetky parametre, ak je true, berie len tie, ktore su v cielovom
+ * zozname.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_emit_params_in_list(const AstParam *param, int target_list_idx, bool filter_by_list) {
     if (param == NULL) {
         return true;
     }
+    // rekurzivne sa zavola na dalsi parameter, aby sa parametre generovali v opacnom poradi
     if (!codegen_emit_params_in_list(param->next, target_list_idx, filter_by_list)) {
         return false;
     }
+    // ak je v cielovom zozname alebo sa nefiltruje, tak sa vygeneruje
     if (!filter_by_list || param->list_index == target_list_idx) {
         return printf("DEFVAR LF@%s\nPOPS LF@%s\n", param->name, param->name) >= 0;
     }
@@ -1486,20 +1515,22 @@ static bool codegen_emit_params(const AstParam *param, int param_list_count) {
 }
 
 /**
- * @brief Vygeneruje IFJcode26 pre metodu rozsirenia.
+ * @brief Vygeneruje IFJcode26 pre metodu rozsirenia: 5.pripocitaj(10)
  * @param receiver Prijimac metody.
- * @param method Metoda, ktorá sa má vygenerovať.
+ * @param method Metoda, ktora sa ma vygenerovat.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_extension_method(const AstParam *receiver, const AstFunc *method) {
-    if (receiver == NULL || method == NULL) {
+    if (receiver == NULL || method == NULL) { // reciever je obejekt pred bodkou a method je metoda za bodkou
         return false;
     }
-    const char *type_str = codegen_type_name(receiver->type);
+    const char *type_str = codegen_type_name(receiver->type); // ziska sa nazov typu reiceivera
     if (printf("LABEL $%s$%s\nCREATEFRAME\nPUSHFRAME\n", type_str, method->name) < 0) {
         return false;
     }
-    if (!codegen_emit_params(method->params, method->param_list_count)) {
+    if (!codegen_emit_params(
+            method->params,
+            method->param_list_count)) { // parametre sa vyberu zo zasobnika do lokalnych premennych
         return false;
     }
     if (printf("DEFVAR LF@%s\nPOPS LF@%s\n", receiver->name, receiver->name) < 0) {
@@ -1508,20 +1539,21 @@ static bool codegen_generate_extension_method(const AstParam *receiver, const As
     var_next_id = 0;
     var_stack_top = 0;
     unsigned long for_base = for_id_counter;
-    if (!codegen_emit_locals(method->body)) {
+    if (!codegen_emit_locals(method->body)) { // vygeneruje na zaciatok ramca vsetky DEFVAR
         return false;
     }
-    current_function_params = method->params;
-    current_extension_receiver = receiver;
-    current_function_is_unit = (method->ret_type == AST_TYPE_UNIT);
-    current_function_ret_type = method->ret_type;
+    current_function_params = method->params; // ulozi sa zoznam parametrov do globalnej premennej
+    current_extension_receiver = receiver;    // ulozi sa prijimac metody do globalnej premennej
+    current_function_is_unit =
+        (method->ret_type == AST_TYPE_UNIT);      // ulozi sa do globalnej premennej ci je navratovy typ unit
+    current_function_ret_type = method->ret_type; // ulozi sa do globalnej premennej navratovy typ metody
     var_stack_top = 0;
     var_next_id = 0;
-    for_id_counter = for_base;
+    for_id_counter = for_base; // pocitadlo sa vracia na hodnotu rped prvym cyklom
 
     bool ok = true;
 
-    if (method->body != NULL) {
+    if (method->body != NULL) { // ak telo metody nie je prazdne, tak sa vygeneruje zoznam prikazov
         ok = codegen_generate_statement_list(method->body, !current_function_is_unit,
                                              current_function_ret_type);
         if (ok) {
@@ -1541,7 +1573,7 @@ static bool codegen_generate_extension_method(const AstParam *receiver, const As
 
 /**
  * @brief Vygeneruje IFJcode26 pre rozsirenie.
- * @param ext Rozsirenie, ktoré sa má vygenerovať.
+ * @param ext Rozsirenie, ktore sa ma vygenerovat.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_extension(const AstExtension *ext) {
@@ -1561,6 +1593,7 @@ static bool codegen_generate_extension(const AstExtension *ext) {
 
 /**
  * @brief Vygeneruje IFJcode26 pre funkciu.
+ * @param func Funkcia, ktora sa ma vygenerovat.
  * @return true pri uspechu, false pri chybe zapisu na stdout.
  */
 static bool codegen_generate_function(const AstFunc *func) {

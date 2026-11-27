@@ -1,0 +1,7 @@
+// kod: 5
+// spec: 4 Vstavane funkcie
+// popis: ord len s jednym argumentom
+import ifj26.*
+
+@main def run(): Unit =
+  val n = ord("abc")

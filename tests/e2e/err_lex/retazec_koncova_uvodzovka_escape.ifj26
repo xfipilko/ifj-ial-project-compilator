@@ -1,0 +1,7 @@
+// kod: 1
+// spec: 1.1 Lexikalne jednotky
+// popis: posledna uvodzovka je escapovana
+import ifj26.*
+
+@main def run(): Unit =
+  print("abc\")

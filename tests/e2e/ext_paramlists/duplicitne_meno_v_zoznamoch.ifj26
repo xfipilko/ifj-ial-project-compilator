@@ -1,0 +1,9 @@
+// kod: 4
+// spec: 5.10 PARAMLISTS
+// popis: mena parametrov musia byt jedinecne napriec vsetkymi zoznamami
+import ifj26.*
+
+def f(a: Int)(a: Int): Int = a
+
+@main def run(): Unit =
+  print("ok")

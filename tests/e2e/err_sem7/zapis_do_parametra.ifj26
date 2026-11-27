@@ -1,0 +1,11 @@
+// kod: 7
+// spec: 2.3 Definicie a volanie funkcii
+// popis: priradenie do parametra funkcie
+import ifj26.*
+
+def f(a: Int): Int =
+  a = 5
+  a
+
+@main def run(): Unit =
+  print("ok")

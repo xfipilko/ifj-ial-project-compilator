@@ -1,0 +1,55 @@
+// kod: 0
+// spec: 3 Relacne operatory
+// popis: lexikograficke porovnanie retazcov
+import ifj26.*
+
+@main def run(): Unit =
+  if "abc" < "abd" then
+    print("1")
+  else
+    print("0")
+  if "b" > "a" then
+    print("1")
+  else
+    print("0")
+  if "a" == "a" then
+    print("1")
+  else
+    print("0")
+  if "a" != "b" then
+    print("1")
+  else
+    print("0")
+  if "" < "a" then
+    print("1")
+  else
+    print("0")
+  if "Z" < "a" then
+    print("1")
+  else
+    print("0")
+  if "abc" < "ab" then
+    print("1")
+  else
+    print("0")
+  if "abc" <= "abc" then
+    print("1")
+  else
+    print("0")
+  if "A" > "a" then
+    print("1")
+  else
+    print("0")
+  if "abc" == "ab" then
+    print("1")
+  else
+    print("0")
+  if "x" >= "x" then
+    print("1")
+  else
+    print("0")
+  if "ab" < "abc" then
+    print("1")
+  else
+    print("0")
+  print("\n")

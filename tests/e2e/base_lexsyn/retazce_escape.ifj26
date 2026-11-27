@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 1.1 Retazcovy literal
+// popis: escape sekvencie \\ \" \n \r \t
+import ifj26.*
+
+@main def run(): Unit =
+  print("a\tb\n")
+  print("q\"q\n")
+  print("back\\slash\n")
+  print("cr\rx\n")

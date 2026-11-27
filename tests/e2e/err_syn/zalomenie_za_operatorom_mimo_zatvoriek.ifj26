@@ -1,0 +1,8 @@
+// kod: 2
+// spec: 1.2 Odsadenie, demo cvicenie slide 33
+// popis: koniec riadku za binarnym operatorom mimo zatvoriek ukoncuje vyraz
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 1 +
+    2

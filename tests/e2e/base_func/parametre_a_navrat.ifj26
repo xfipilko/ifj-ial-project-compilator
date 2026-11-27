@@ -1,0 +1,15 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: funkcia s parametrami a navratovou hodnotou
+import ifj26.*
+
+def add(a: Int, b: Int): Int = a + b
+
+@main def run(): Unit =
+  val r = add(2, 3)
+  val s = add(r, r)
+  add(1, 1)
+  print(r)
+  print("\n")
+  print(s)
+  print("\n")

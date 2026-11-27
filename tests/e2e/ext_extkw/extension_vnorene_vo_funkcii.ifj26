@@ -1,0 +1,9 @@
+// kod: 2
+// spec: 5.9 EXTKW
+// popis: blok extension je povoleny iba na najvyssej urovni, nie vnutri funkcie
+import ifj26.*
+
+@main def run(): Unit =
+  extension (v: Int)
+    def twice: Int = v * 2
+  print("ok")

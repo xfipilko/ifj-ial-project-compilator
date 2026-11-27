@@ -1,0 +1,69 @@
+// kod: 0
+// spec: 2.3 Rekurzia, 2.5 while, 4 readInt subStr toStr
+// popis: prevod celych cisel zo vstupu do dvojkovej (rekurzivne) a sestnastkovej (iteracne) sustavy
+import ifj26.*
+
+def toBinPos(n: Int): String =
+  val q = n / 2
+  val r = n - q * 2
+  val digit = toStr(r)
+  if q == 0 then
+    return digit
+  else
+    val prefix = toBinPos(q)
+    return prefix + digit
+
+def toBin(n: Int): String =
+  if n == 0 then
+    return "0"
+  else
+    if n < 0 then
+      val pos = 0 - n
+      val bits = toBinPos(pos)
+      return "-" + bits
+    else
+      val bits = toBinPos(n)
+      return bits
+
+def hexDigit(d: Int): String =
+  val table = "0123456789ABCDEF"
+  val next = d + 1
+  subStr(table, d, next)
+
+def toHex(n: Int): String =
+  if n == 0 then
+    return "0"
+  else
+    var neg = 0
+    var cur = n
+    if cur < 0 then
+      neg = 1
+      cur = 0 - cur
+    else
+      ()
+    var res = ""
+    while cur > 0 do
+      val q = cur / 16
+      val r = cur - q * 16
+      val ch = hexDigit(r)
+      res = ch + res
+      cur = q
+    if neg == 1 then
+      return "-" + res
+    else
+      return res
+
+@main def run(): Unit =
+  val count = readInt()
+  var i = 0
+  while i < count do
+    val n = readInt()
+    val b = toBin(n)
+    val h = toHex(n)
+    print(n)
+    print(" | ")
+    print(b)
+    print(" | ")
+    print(h)
+    print("\n")
+    i = i + 1

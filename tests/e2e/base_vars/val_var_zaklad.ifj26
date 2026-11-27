@@ -1,0 +1,23 @@
+// kod: 0
+// spec: 2.2 Premenne
+// popis: val, var, s typom aj bez typu
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 1
+  var b: Int = 2
+  val c: Double = 3.5
+  val d: String = "s"
+  var e = "t"
+  b = b + a
+  e = e + d
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")
+  print(d)
+  print("\n")
+  print(e)
+  print("\n")

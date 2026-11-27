@@ -1,0 +1,10 @@
+// kod: 0
+// beh: 40 58
+// spec: 4 Vstavane funkcie (chr, report ERR_RUNTIME), 7.4.3 INT2CHAR
+// popis: chr(128): INT2CHAR mimo 0 az 127 (chyba 40 alebo 58)
+import ifj26.*
+
+@main def run(): Unit =
+  print("before\n")
+  val r = chr(128)
+  print(r)

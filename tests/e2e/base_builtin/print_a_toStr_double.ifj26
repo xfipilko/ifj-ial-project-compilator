@@ -1,0 +1,12 @@
+// kod: 0
+// spec: 4 Vestavane funkcie print, toStr
+// popis: print(Double) je %a, toStr(Double) je %.2f
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 2.5
+  print(x)
+  print(" ")
+  val s = toStr(x)
+  print(s)
+  print("\n")

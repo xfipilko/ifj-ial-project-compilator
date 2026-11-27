@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 5.10 PARAMLISTS
+// popis: tri zoznamy parametrov
+import ifj26.*
+
+def add(a: Int)(b: Int)(c: Int): Int = a + b + c
+
+@main def run(): Unit =
+  val r = add(1)(2)(3)
+  val s = add(10)(20)(30)
+  print(r)
+  print(" ")
+  print(s)
+  print("\n")

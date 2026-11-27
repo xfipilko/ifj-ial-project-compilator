@@ -16,6 +16,15 @@
 
 **[7]** *Understanding this hash function* [online]. Reddit, r/C_Programming [cit. 2026-11-27]. Dostupné z: <https://www.reddit.com/r/C_Programming/comments/2syijd/understanding_this_hash_function/> *(Vysvetlenie princípu hašovacej funkcie djb2.)*
 
-## Využitie nástrojov AI
+## Využitie nástrojov umelej inteligencie
 
-Pri vývoji a úprave dokumentácie boli využité **AI** nástroje. Presný rozsah pomoci a použité prompty sú uvedené priamo v komentároch jednotlivých zdrojových súborov.
+Pri vývoji a príprave dokumentácie boli čiastočne využité nástroje umelej inteligencie. Presný rozsah pomoci a použité prompty sú uvedené priamo v komentároch jednotlivých zdrojových súborov.
+
+| Nástroj / model | Použitie | Súbory |
+| :--- | :--- | :--- |
+| Gemini 3.8 Flash, Gemini 4 Hydrogen | pomocné funkcie, štruktúrovanie a refaktorovanie, debugging, kontrola okrajových prípadov, prázdna kostra `switch(state)`, formátovanie Markdownu | `parser.c`, `ast.c`, `scanner.c/h`, `str.c/h`, `error.c/h`, `main.c`, `.md` |
+| Gemini Flash | návrh riešenia prekrývania lokálnych premenných a formátu interných návestí | `codegen.c` |
+| Claude Sonnet 5 / 5.5, Claude Opus 5.5 (Claude Code) | doplnenie a úprava komentárov, čiastkové refaktorovanie, pomoc s rozšírením `EXTKW`, hľadanie a oprava chýb pri generovaní kódu pre rozšírenia | `parser.c/h`, `ast.c/h`, `codegen.c` |
+| Claude (Anthropic) | konzultácia postupu, kontrola kódu a hľadanie chýb, návrh rozšírení, preusporiadanie súboru a komentáre | `semantic.c` |
+| GitHub Copilot / Copilot Pro (inline návrhy) | dopĺňanie kódu a pomoc s komentármi | celý projekt |
+| Claude Fable 5.2, Claude Opus 5.5, Gemini 4 Carbon, Gemini 4 Neon | analýza zadania, špecifikácie a podkladov predmetu, analýza kódu a ladenie (debug) | celý projekt |

@@ -1,0 +1,8 @@
+// kod: 7
+// spec: 5.3 CONTROL, 6 Kody chyb
+// popis: riadiaca premenna cyklu for je nemodifikovatelna (chyba 7)
+import ifj26.*
+
+@main def run(): Unit =
+  for i <- 1 to 5 do
+    i = 3

@@ -1,0 +1,11 @@
+// kod: 0
+// spec: 2.3 Definicie a volanie funkcii
+// popis: volanie funkcie ako prikaz, vysledok sa zahodi
+import ifj26.*
+
+def add(a: Int, b: Int): Int = a + b
+
+@main def run(): Unit =
+  add(1, 2)
+  add(3, 4)
+  print("ok\n")

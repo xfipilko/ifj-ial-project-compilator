@@ -1,0 +1,11 @@
+// kod: 7
+// spec: 5.10 PARAMLISTS, 6 Kody chyb
+// popis: parametre vo vsetkych zoznamoch su nemodifikovatelne (chyba 7)
+import ifj26.*
+
+def add(a: Int)(b: Int): Int =
+  b = 10
+  a + b
+
+@main def run(): Unit =
+  val r = add(1)(2)

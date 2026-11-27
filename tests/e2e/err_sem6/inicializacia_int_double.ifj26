@@ -1,0 +1,7 @@
+// kod: 6
+// spec: 1.3 Datove typy
+// popis: Double nema implicitnu konverziu na Int
+import ifj26.*
+
+@main def run(): Unit =
+  val x: Int = 1.5

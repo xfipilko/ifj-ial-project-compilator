@@ -1,0 +1,14 @@
+// kod: 0
+// spec: 5.1 FUNEXP
+// popis: volanie funkcie ako operand vyrazu
+import ifj26.*
+
+def sq(n: Int): Int = n * n
+
+@main def run(): Unit =
+  val r = 2 * sq(3) + 1
+  val s = sq(2) + sq(3)
+  print(r)
+  print(" ")
+  print(s)
+  print("\n")

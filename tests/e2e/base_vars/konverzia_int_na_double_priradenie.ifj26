@@ -1,0 +1,25 @@
+// kod: 0
+// spec: 1.3 a 2.2 Premenne
+// popis: implicitna konverzia Int na Double pri inicializacii a priradeni z premennej, vyrazu a volania
+import ifj26.*
+
+def seven(): Int = 7
+
+@main def run(): Unit =
+  val i = 6
+  val d1: Double = i
+  val d2: Double = i * 2 + 1
+  var m: Double = 1.5
+  m = 10
+  print(d1)
+  print("\n")
+  print(d2)
+  print("\n")
+  print(m)
+  print("\n")
+  m = i + 3
+  print(m)
+  print("\n")
+  m = seven()
+  print(m)
+  print("\n")

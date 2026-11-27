@@ -1,0 +1,19 @@
+// kod: 0
+// spec: 3 Vyrazy
+// popis: unarne minus bezprostredne za binarnym operatorom
+import ifj26.*
+
+@main def run(): Unit =
+  val a = 5
+  val x = 4 * -2
+  val y = 4 - -2
+  val z = 4 + -2
+  val w = -a * -a
+  print(x)
+  print("\n")
+  print(y)
+  print("\n")
+  print(z)
+  print("\n")
+  print(w)
+  print("\n")

@@ -1,0 +1,57 @@
+// kod: 0
+// spec: 3 Vyrazy, 4 Vestavane funkcie strLength
+// popis: vsetky styri kombinacie znamienok celociselneho delenia k nule a konkatenacia prazdnych retazcov
+import ifj26.*
+
+def divInt(a: Int, b: Int): Int = a / b
+
+@main def run(): Unit =
+  val d1 = 7 / 2
+  val d2 = -7 / 2
+  val d3 = 7 / -2
+  val d4 = -7 / -2
+  print(d1)
+  print("\n")
+  print(d2)
+  print("\n")
+  print(d3)
+  print("\n")
+  print(d4)
+  print("\n")
+
+  val p7 = 7
+  val m7 = -7
+  val p2 = 2
+  val m2 = -2
+  val r1 = divInt(p7, p2)
+  val r2 = divInt(m7, p2)
+  val r3 = divInt(p7, m2)
+  val r4 = divInt(m7, m2)
+  print(r1)
+  print("\n")
+  print(r2)
+  print("\n")
+  print(r3)
+  print("\n")
+  print(r4)
+  print("\n")
+
+  val e1 = "" + ""
+  val len1 = strLength(e1)
+  print(len1)
+  print("\n")
+  if e1 == "" then
+    print("eq\n")
+  else
+    print("neq\n")
+
+  val a = ""
+  val b = ""
+  val e2 = a + b
+  val len2 = strLength(e2)
+  print(len2)
+  print("\n")
+  if e2 == "" then
+    print("eq\n")
+  else
+    print("neq\n")

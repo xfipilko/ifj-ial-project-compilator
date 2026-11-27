@@ -1,0 +1,21 @@
+// kod: 0
+// spec: 5.2 BOOLTHEN
+// popis: retazec else if s koncovym else
+import ifj26.*
+
+def classify(n: Int): Unit =
+  if n < 0 then
+    print("negative\n")
+  else if n == 0 then
+    print("zero\n")
+  else if n < 10 then
+    print("small\n")
+  else
+    print("large\n")
+
+@main def run(): Unit =
+  val m = -3
+  classify(m)
+  classify(0)
+  classify(7)
+  classify(42)

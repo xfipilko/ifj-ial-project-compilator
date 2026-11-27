@@ -1,0 +1,11 @@
+// kod: 7
+// spec: 2.2 Premenne
+// popis: val zapisovane v cykle
+import ifj26.*
+
+@main def run(): Unit =
+  val x = 0
+  var i = 0
+  while i < 3 do
+    x = x + 1
+    i = i + 1

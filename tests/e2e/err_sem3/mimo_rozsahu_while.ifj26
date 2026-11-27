@@ -1,0 +1,11 @@
+// kod: 3
+// spec: 2.2 Premenne a rozsahy
+// popis: premenna z tela cyklu pouzita za cyklom
+import ifj26.*
+
+@main def run(): Unit =
+  var i = 0
+  while i < 2 do
+    val t = 5
+    i = i + 1
+  print(t)

@@ -1,0 +1,9 @@
+ENC:Khoor, Zruog! 123
+DEC:Hello, World! 123
+OK
+ENC:ABC abc [def] {GHI}
+DEC:XYZ xyz [abc] {DEF}
+OK
+ENC:LIM26 - Whvw!
+DEC:IFJ26 - Test!
+OK

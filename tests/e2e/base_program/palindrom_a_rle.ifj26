@@ -1,0 +1,74 @@
+// kod: 0
+// spec: 2.3 Rekurzia, 2.5 while, 4 readLine strLength subStr ord toStr
+// popis: rekurzivne overenie palindromu a run-length encoding pre riadky zo vstupu
+import ifj26.*
+
+def stripNewline(s: String): String =
+  val n = strLength(s)
+  if n == 0 then
+    return s
+  else
+    val lastIdx = n - 1
+    val lastChar = ord(s, lastIdx)
+    if lastChar == 10 then
+      return subStr(s, 0, lastIdx)
+    else
+      return s
+
+def isPalindrome(s: String, left: Int, right: Int): Int =
+  if left >= right then
+    return 1
+  else
+    val c1 = ord(s, left)
+    val c2 = ord(s, right)
+    if c1 != c2 then
+      return 0
+    else
+      val nextLeft = left + 1
+      val nextRight = right - 1
+      return isPalindrome(s, nextLeft, nextRight)
+
+def rle(s: String): String =
+  val n = strLength(s)
+  if n == 0 then
+    return ""
+  else
+    var res = ""
+    var i = 0
+    while i < n do
+      val cur = ord(s, i)
+      val nextI = i + 1
+      val ch = subStr(s, i, nextI)
+      var count = 1
+      var j = i + 1
+      var same = 1
+      while same == 1 do
+        if j < n then
+          val cj = ord(s, j)
+          if cj == cur then
+            count = count + 1
+            j = j + 1
+          else
+            same = 0
+        else
+          same = 0
+      val cntStr = toStr(count)
+      res = res + ch + cntStr
+      i = j
+    return res
+
+@main def run(): Unit =
+  var line = readLine()
+  while line != "" do
+    val word = stripNewline(line)
+    val n = strLength(word)
+    val last = n - 1
+    val pal = isPalindrome(word, 0, last)
+    val enc = rle(word)
+    if pal == 1 then
+      print("YES:")
+    else
+      print("NO:")
+    print(enc)
+    print("\n")
+    line = readLine()

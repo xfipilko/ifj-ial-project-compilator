@@ -1,0 +1,9 @@
+// kod: 5
+// spec: 2.3 Definicie a volanie funkcii
+// popis: dopredne volanie funkcie so zlym typom argumentu
+import ifj26.*
+
+@main def run(): Unit =
+  val r = neskor("x")
+
+def neskor(a: Int): Int = a

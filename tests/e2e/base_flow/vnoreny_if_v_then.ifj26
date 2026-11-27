@@ -1,0 +1,27 @@
+// kod: 0
+// spec: 1.2 Odsadenie, 2.4 Podmineny prikaz
+// popis: vnoreny if/else priamo vo vetve then a overenie vsetkych troch priechodov
+import ifj26.*
+
+def classify(x: Int): String =
+  var res = ""
+  if x >= 0 then
+    if x == 0 then
+      res = "zero"
+    else
+      res = "pos"
+  else
+    res = "neg"
+  res
+
+@main def run(): Unit =
+  val a = classify(0)
+  val b = classify(7)
+  val neg = 0 - 5
+  val c = classify(neg)
+  print(a)
+  print("\n")
+  print(b)
+  print("\n")
+  print(c)
+  print("\n")

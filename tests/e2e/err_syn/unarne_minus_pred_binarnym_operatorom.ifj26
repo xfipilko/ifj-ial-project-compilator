@@ -1,0 +1,7 @@
+// kod: 2
+// spec: 3 Vyrazy
+// popis: unarne minus nasledovane binarnym operatorom *
+import ifj26.*
+
+@main def run(): Unit =
+  val x = - * 2

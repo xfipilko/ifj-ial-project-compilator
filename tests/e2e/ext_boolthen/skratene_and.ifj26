@@ -1,0 +1,10 @@
+// kod: 0
+// spec: 5.2 BOOLTHEN
+// popis: && nevyhodnoti pravy operand, ked je lavy nepravdivy (inak delenie nulou)
+import ifj26.*
+
+@main def run(): Unit =
+  val d = 0
+  val r = d != 0 && 10 / d > 1
+  print(r)
+  print("\n")

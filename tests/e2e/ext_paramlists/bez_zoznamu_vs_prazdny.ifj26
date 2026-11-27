@@ -1,0 +1,15 @@
+// kod: 0
+// spec: 5.10 PARAMLISTS
+// popis: def f: T sa vola bez zatvoriek, def f(): T so zatvorkami
+import ifj26.*
+
+def foo(): Int = 42
+def bar: Int = 42
+
+@main def run(): Unit =
+  val a = foo()
+  val b = bar
+  print(a)
+  print(" ")
+  print(b)
+  print("\n")

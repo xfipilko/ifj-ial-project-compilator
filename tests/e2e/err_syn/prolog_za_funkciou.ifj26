@@ -1,0 +1,12 @@
+// kod: 2
+// spec: 2 Struktura programu
+// popis: import az po definicii funkcie
+import ifj26.*
+
+def f(): Unit =
+  print("a")
+
+import ifj26.*
+
+@main def run(): Unit =
+  print("ok")
